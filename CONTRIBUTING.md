@@ -80,7 +80,7 @@ cd tests/ChebyshevSharp.Tests
 dotnet stryker
 ```
 
-The configured Stryker thresholds are high 80, low 60, break 70. Treat mutation
+The configured Stryker thresholds are high 80, low 70, break 70. Treat mutation
 score as a release-readiness signal for now. The workflow runs on pull requests
 that change those files and can be started manually. Changes in tensor shape arithmetic, Tensor Train kernels,
 slicing/extrusion, and other numerical core paths should not introduce

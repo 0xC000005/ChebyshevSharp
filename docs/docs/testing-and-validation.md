@@ -72,7 +72,7 @@ dotnet stryker
 ```
 
 The mutation workflow targets high-risk numerical code first. Current thresholds
-are high 80, low 60, break 70. Treat mutation score as a release-readiness signal:
+are high 80, low 70, break 70. Treat mutation score as a release-readiness signal:
 changes in tensor shape arithmetic, Tensor Train kernels, slicing/extrusion, or
 other numerical core paths should not introduce unexplained surviving mutants.
 

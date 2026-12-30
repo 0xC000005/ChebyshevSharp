@@ -62,7 +62,7 @@ cd tests/ChebyshevSharp.Tests
 dotnet stryker
 ```
 
-Current thresholds are high 80, low 60, break 70. The mutation workflow runs
+Current thresholds are high 80, low 70, break 70. The mutation workflow runs
 on pull requests that change those files and can be started manually. For numerical core changes, address
 surviving mutants in touched code or explain why they are equivalent,
 unreachable, or intentionally deferred.
