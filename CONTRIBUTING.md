@@ -45,7 +45,7 @@ dotnet format --verify-no-changes --verbosity minimal
 dotnet build --configuration Release --no-restore
 dotnet test --configuration Release --no-build --verbosity minimal --collect:"XPlat Code Coverage"
 dotnet pack src/ChebyshevSharp --configuration Release --no-build --output artifacts/packages
-docfx docs/docfx.json
+docfx docs/docfx.json --warningsAsErrors
 ```
 
 Install DocFX first if needed:
@@ -59,6 +59,20 @@ For targeted iteration:
 ```bash
 dotnet test --filter "FullyQualifiedName~TtSobolIndicesTests"
 ```
+
+CI runs the full test suite on .NET 10 and smoke-tests QuickStart and
+TensorTrainHighDim on .NET 8. Changes to the fixture generator also need
+a separate build because the tool is outside the solution.
+
+```bash
+dotnet build tools/GenerateFixtures --configuration Release
+```
+
+For cross-language checks, initialize the pinned reference with
+`git submodule update --init ref/PyChebyshev` and follow the
+[fixture instructions](tests/fixtures/REGENERATE.md). Each repository has
+its own examples. The C# two-dimensional fixture uses `x + y` on a 3×3 grid.
+The Python fixture with the same name uses `x * y` on a 4×4 grid.
 
 ## Coverage and Mutation Requirements
 
@@ -81,12 +95,17 @@ dotnet stryker
 ```
 
 The configured Stryker thresholds are high 80, low 70, break 70. Treat mutation
-score as a release-readiness signal for now. The workflow runs on pull requests
-that change those files and can be started manually. Changes in tensor shape arithmetic, Tensor Train kernels,
+scores below 70% as failures. The workflow runs manually or when a PR changes
+a targeted source file, the Stryker configuration or the workflow itself. Changes in tensor shape arithmetic, Tensor Train kernels,
 slicing/extrusion, and other numerical core paths should not introduce
 unexplained surviving mutants or reduce the baseline without a PR note.
 
 ## Pull Request Checklist
+
+Update the branch against `main`, resolve review conversations and wait for
+`All Tests Passed` and `codecov/patch`. Review CodeQL findings before merging.
+DocFX deploys automatically after changes to docs or source land on `main`.
+
 
 - Link the relevant issue with `Fixes #123` or `Refs #123`.
 - Summarize the behavior change and any mathematical convention involved.
