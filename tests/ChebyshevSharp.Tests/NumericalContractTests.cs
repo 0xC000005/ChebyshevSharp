@@ -3,6 +3,45 @@ namespace ChebyshevSharp.Tests;
 public class NumericalContractTests
 {
     private static double T3(double x) => x * (4 * x * x - 3);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AdaptiveValidationStaysInsideOpenDomain(int dimensions)
+    {
+        double F(double[] p, object? _)
+        {
+            Assert.All(p, x => Assert.InRange(x, double.Epsilon, Math.BitDecrement(1.0)));
+            return p.Sum();
+        }
+        var a = new ChebyshevApproximation(F, dimensions,
+            Enumerable.Range(0, dimensions).Select(_ => new[] { 0.0, 1.0 }).ToArray(),
+            errorThreshold: 1e-6, maxN: dimensions == 1 ? 3 : 12);
+        a.Build(false);
+        Assert.Equal(0.25 * dimensions, a.Eval(Enumerable.Repeat(0.25, dimensions).ToArray()), 12);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BinarySaveFollowsRelativeLink(bool existing)
+    {
+        if (OperatingSystem.IsWindows()) return; // Creating links can require elevation.
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(dir.CreateSubdirectory("models").FullName, "fit.pcb");
+            if (existing) File.WriteAllText(target, "old");
+            var link = Path.Combine(dir.FullName, "alias.pcb");
+            File.CreateSymbolicLink(link, "models/fit.pcb");
+            var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+            a.Build(false);
+            a.Save(link, "binary");
+            Assert.Equal("models/fit.pcb", new FileInfo(link).LinkTarget);
+            Assert.Equal(0.25, ChebyshevApproximation.Load(target).Eval([0.25]), 12);
+        }
+        finally { dir.Delete(true); }
+    }
     [Fact]
     public void AdaptiveSplineCountsAllCalls()
     {
