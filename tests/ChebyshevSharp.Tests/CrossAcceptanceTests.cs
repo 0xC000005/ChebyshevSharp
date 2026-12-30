@@ -34,5 +34,44 @@ public class CrossAcceptanceTests
                     norm += F(p) * F(p);
                 }
         Assert.True(Math.Sqrt(error / norm) < tolerance);
+
+        var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
+        Assert.Equal("tolerance", report.StopReason);
+        Assert.Equal(64, report.SelectionCount);
+        Assert.Null(report.VerificationError);
+        Assert.Equal(Math.Sqrt(error / norm), report.SelectionError, 13);
+    }
+
+    [Fact]
+    public void SeparateSampleCanRejectAnApparentSuccess()
+    {
+        // Only the upper right corner is nonzero. Seed 0 misses it during selection.
+        var tt = new ChebyshevTT(x => x.Min() > 0.95 ? 1 : 0, 2,
+            [[-1, 1], [-1, 1]], [9, 9], maxRank: 1);
+        tt.Build(verbose: false, seed: 0);
+        var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
+        Assert.Equal("verification_failed", report.StopReason);
+        Assert.NotNull(tt.BuildWarning);
+        Assert.Equal(32, report.SelectionCount);
+        Assert.Equal(32, report.VerificationCount);
+        Assert.Equal(0, report.SelectionError);
+        Assert.Equal(1.0, report.VerificationError);
+        tt.Build(verbose: false, method: "svd");
+        Assert.Null(tt.CrossDiagnostics);
+        Assert.Null(tt.BuildWarning);
+    }
+
+    [Theory]
+    [InlineData(1, "sweep_limit")]
+    [InlineData(10, "stagnation")]
+    public void RankCapPreventsConvergence(int sweeps, string reason)
+    {
+        var tt = new ChebyshevTT(x => 1 + 1e-4 * x[0] * x[1], 2,
+            [[-1, 1], [-1, 1]], [6, 6], maxRank: 1, maxSweeps: sweeps);
+        tt.Build(verbose: false, seed: 0);
+        var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
+        Assert.Equal(reason, report.StopReason);
+        Assert.True(report.SelectionError > 1e-6);
+        Assert.NotNull(tt.BuildWarning);
     }
 }

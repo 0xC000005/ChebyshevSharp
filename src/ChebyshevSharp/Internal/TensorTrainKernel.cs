@@ -264,7 +264,7 @@ internal static class TensorTrainKernel
     /// Build TT value cores via alternating TT-Cross with maxvol pivoting.
     /// Returns value cores (not coefficient cores) and the number of unique function evaluations.
     /// </summary>
-    internal static (TtCore[] Cores, int TotalEvals) TtCross(
+    internal static (TtCore[] Cores, int TotalEvals, CrossDiagnostics Diagnostics) TtCross(
         Func<double[], double> func,
         double[][] grids,
         int maxRank,
@@ -363,50 +363,72 @@ internal static class TensorTrainKernel
         int[][,] J_left = new int[d][,];
         J_left[0] = new int[1, 0];
 
-        // Best-cores tracking
+        // Compare every candidate on the same points. Reserve a disjoint
+        // sample for the winner only. Check tiny grids exhaustively.
+        var selection = new List<int[]>();
+        var verification = new List<int[]>();
+        long size = ProductAtMost(n, 0, d, 65);
+        if (size <= 64)
+        {
+            for (int flat = 0; flat < size; flat++)
+            {
+                var point = new int[d];
+                int remaining = flat;
+                for (int k = d - 1; k >= 0; k--)
+                    remaining = Math.DivRem(remaining, n[k], out point[k]);
+                selection.Add(point);
+            }
+        }
+        else
+        {
+            var seen = new HashSet<TupleKey>();
+            while (seen.Count < 64)
+            {
+                var point = new int[d];
+                for (int k = 0; k < d; k++) point[k] = rng.Next(n[k]);
+                if (seen.Add(new TupleKey(point)))
+                    (selection.Count < 32 ? selection : verification).Add(point);
+            }
+        }
+
+        double CheckError(TtCore[] candidate, List<int[]> points, out int[] worst)
+        {
+            double refNorm = 0, errNorm = 0, largest = -1;
+            worst = points[0];
+            foreach (var point in points)
+            {
+                double exact = EvalFunc(point);
+                double diff = Math.Abs(EvalTt(candidate, point) - exact);
+                refNorm = double.Hypot(refNorm, exact);
+                errNorm = double.Hypot(errNorm, diff);
+                if (diff > largest)
+                {
+                    largest = diff;
+                    worst = point;
+                }
+            }
+            return refNorm > 0 ? errNorm / refNorm : errNorm;
+        }
+
         double bestError = double.PositiveInfinity;
         TtCore[]? bestCores = null;
         int staleChecks = 0;
-        int nTest = Math.Min(20, Math.Max(5, d));
+        string reason = "sweep_limit";
 
-        double CheckError(TtCore[] coresList, out int[] worst)
+        bool Consider(TtCore[] candidate, double error)
         {
-            int[][] pts = new int[nTest][];
-            for (int t = 0; t < nTest; t++)
+            // The 10% threshold controls patience only. Keep every improvement.
+            staleChecks = error < bestError * 0.9 ? 0 : staleChecks + 1;
+            if (bestCores == null || error < bestError)
             {
-                pts[t] = new int[d];
-                for (int dim = 0; dim < d; dim++)
-                    pts[t][dim] = rng.Next(n[dim]);
+                bestError = error;
+                bestCores = Array.ConvertAll(candidate, core => core.Copy());
             }
-
-            double[] ttV = new double[nTest];
-            double[] exV = new double[nTest];
-            for (int t = 0; t < nTest; t++)
-            {
-                ttV[t] = EvalTt(coresList, pts[t]);
-                exV[t] = EvalFunc(pts[t]);
-            }
-
-            double refNorm = 0;
-            for (int t = 0; t < nTest; t++) refNorm += exV[t] * exV[t];
-            refNorm = Math.Sqrt(refNorm);
-
-            double errNorm = 0;
-            double largest = -1;
-            worst = pts[0];
-            for (int t = 0; t < nTest; t++)
-            {
-                double diff = ttV[t] - exV[t];
-                if (Math.Abs(diff) > largest)
-                {
-                    largest = Math.Abs(diff);
-                    worst = pts[t];
-                }
-                errNorm += diff * diff;
-            }
-            errNorm = Math.Sqrt(errNorm);
-
-            return refNorm > 0 ? errNorm / refNorm : errNorm;
+            if (bestError < tol)
+                reason = "tolerance";
+            else if (staleChecks >= 3 && bestError < 1e-3)
+                reason = "stagnation";
+            return reason != "sweep_limit";
         }
 
         // Sweep loop
@@ -538,7 +560,7 @@ internal static class TensorTrainKernel
             }
 
             // Half-sweep convergence check
-            double relErrorLR = CheckError(cores, out _);
+            double relErrorLR = CheckError(cores, selection, out _);
 
             if (verbose)
             {
@@ -548,30 +570,8 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}, ranks = [{ranksStr}]");
             }
 
-            if (relErrorLR < bestError * 0.9)
+            if (Consider(cores, relErrorLR))
             {
-                bestError = relErrorLR;
-                bestCores = new TtCore[d];
-                for (int i = 0; i < d; i++) bestCores[i] = cores[i].Copy();
-                staleChecks = 0;
-            }
-            else
-            {
-                staleChecks++;
-            }
-
-            if (relErrorLR < tol)
-            {
-                if (verbose) Console.WriteLine($"    Converged after {sweep + 1} sweeps (L->R)");
-                cores = bestCores!;
-                sweepProgress?.Report(sweep + 1);
-                break;
-            }
-
-            if (staleChecks >= 3 && bestError < 1e-3)
-            {
-                if (verbose) Console.WriteLine($"    No improvement in {staleChecks} checks (best = {bestError:E2}) — stopping");
-                cores = bestCores!;
                 sweepProgress?.Report(sweep + 1);
                 break;
             }
@@ -712,7 +712,7 @@ internal static class TensorTrainKernel
             }
 
             // Full convergence check after R→L
-            double relError = CheckError(cores, out var worst);
+            double relError = CheckError(cores, selection, out var worst);
 
             if (verbose)
             {
@@ -720,31 +720,8 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}");
             }
 
-            if (relError < bestError * 0.9)
+            if (Consider(cores, relError))
             {
-                bestError = relError;
-                bestCores = new TtCore[d];
-                for (int i = 0; i < d; i++) bestCores[i] = cores[i].Copy();
-                staleChecks = 0;
-            }
-            else
-            {
-                staleChecks++;
-            }
-
-            if (relError < tol)
-            {
-                if (verbose) Console.WriteLine($"    Converged after {sweep + 1} sweeps");
-                cores = bestCores!;
-                sweepProgress?.Report(sweep + 1);
-                break;
-            }
-
-            if (staleChecks >= 3 && bestError < 1e-3)
-            {
-                if (verbose)
-                    Console.WriteLine($"    No improvement in {staleChecks} checks (best = {bestError:E2}) — stopping");
-                cores = bestCores!;
                 sweepProgress?.Report(sweep + 1);
                 break;
             }
@@ -773,14 +750,20 @@ internal static class TensorTrainKernel
                 }
             }
 
-            // If max_sweeps exhausted on the last iteration, use best cores
-            if (sweep == maxSweeps - 1 && bestCores != null)
-                cores = bestCores;
-
             sweepProgress?.Report(sweep + 1);
         }
 
-        return (cores, cache.Count);
+        double? verificationError = null;
+        if (verification.Count > 0)
+        {
+            verificationError = CheckError(bestCores!, verification, out _);
+            if (reason == "tolerance" && !(verificationError < tol))
+                reason = "verification_failed";
+        }
+        var diagnostics = new CrossDiagnostics(reason, bestError, selection.Count,
+            verificationError, verification.Count);
+        if (verbose) Console.WriteLine($"    TT-Cross: {diagnostics}");
+        return (bestCores!, cache.Count, diagnostics);
     }
 
     private static long ProductAtMost(int[] values, int startInclusive, int endExclusive, long cap)

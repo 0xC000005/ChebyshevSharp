@@ -140,11 +140,25 @@ replacement to keep the columns distinct. After a full sweep, the point with
 the largest sampled residual supplies a candidate column for the next sweep
 at each bond below its rank cap. This can recover a missing direction.
 
-The implementation stops when the relative error measured on a small random set
-of grid-index checks drops below the requested tolerance, or when the
-sweep/improvement limits are reached. This is an internal convergence diagnostic,
-not a certified bound on the continuous function error. An evaluation cache
-avoids redundant function calls across sweeps.
+Every half-sweep scores candidates on the same points. Grids with at most
+64 entries are checked exhaustively. On larger grids, 32 distinct random points
+guide selection and enrichment. Another 32 points outside that set check the
+winning fit once. Either set can overlap sampled fibers. Caching limits the
+extra function calls for these checks to 64.
+
+Inspect `tt.CrossDiagnostics` after a cross build. The residual is the L2 norm of the error
+divided by the L2 norm of the function on the check set, or the absolute L2
+error when that denominator is zero. It measures the selected value cores
+before the coefficient transform. The stop reason is one of the following.
+
+- `tolerance` means all applicable grid checks passed.
+- `verification_failed` means the second sample rejected an apparent success.
+- `stagnation` means three checks without a 10% improvement while the best
+  error was below 0.001.
+- `sweep_limit` means the sweep budget ran out.
+
+The best candidate is retained even when its improvement is below 10%.
+Check the fit on separate physical inputs before relying on it off the grid.
 
 **Complexity:** TT-Cross targets about $O(d \cdot n \cdot r^2)$ function evaluations for bounded rank, where $d$ is the number of dimensions, $n$ is the typical node count, and $r$ is the TT rank. The exact count depends on ranks, sweeps, cache reuse, seed, and stopping behavior.
 
@@ -387,7 +401,7 @@ If the file was saved with a different library version, a `LoadWarning` property
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"`, `"svd"`, or `"als"` |
-| `BuildWarning` | Warning from ALS when `maxRank` is reached before tolerance is satisfied |
+| `BuildWarning` | Warning when TT-Cross misses tolerance or ALS reaches its rank cap |
 | `LoadWarning` | Version mismatch warning (null if none) |
 
 ## Build Modes
@@ -525,7 +539,7 @@ Node counts follow the same guidelines as `ChebyshevApproximation`: 7--15 nodes 
 
 ### tolerance
 
-The convergence tolerance for TT-Cross (default $10^{-6}$). The algorithm stops when its internal relative error diagnostic on random grid-index checks drops below this threshold. Lower tolerance may require more sweeps and higher effective rank, and it does not replace held-out validation on physical points.
+The convergence tolerance for TT-Cross (default $10^{-6}$). A successful build meets this threshold on its fixed check set and any additional verification sample. Lower tolerance may require more sweeps and higher effective rank, and it does not replace held-out validation on physical points.
 
 ### seed
 

@@ -45,7 +45,10 @@ public class ChebyshevTT
     /// <summary>Warning message set when loading from a different library version.</summary>
     public string? LoadWarning { get; private set; }
 
-    /// <summary>Warning emitted by Build() if maxRank was reached before tolerance was satisfied during ALS. Null otherwise.</summary>
+    /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
+    public CrossDiagnostics? CrossDiagnostics { get; private set; }
+
+    /// <summary>Warning if TT-Cross missed tolerance or ALS reached its rank cap.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -244,6 +247,7 @@ public class ChebyshevTT
         var function = GetRequiredFunction(nameof(Build));
         Method = method;
         BuildWarning = null;
+        CrossDiagnostics = null;
 
         var sw = Stopwatch.StartNew();
         _cachedErrorEstimate = null;
@@ -269,8 +273,10 @@ public class ChebyshevTT
         if (method == "cross")
         {
             if (verbose) Console.WriteLine("  Running TT-Cross...");
-            (valueCores, nEvals) = TensorTrainKernel.TtCross(
+            (valueCores, nEvals, CrossDiagnostics) = TensorTrainKernel.TtCross(
                 finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, verbose, seed, _progress);
+            if (CrossDiagnostics.StopReason != "tolerance")
+                BuildWarning = $"TT-Cross stopped ({CrossDiagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
         else if (method == "svd")
         {
@@ -2658,6 +2664,7 @@ public class ChebyshevTT
         copy.Method = Method;
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
+        copy.CrossDiagnostics = CrossDiagnostics;
         copy.LoadWarning = LoadWarning;
         copy._descriptor = _descriptor;
         copy._additionalData = _additionalData;

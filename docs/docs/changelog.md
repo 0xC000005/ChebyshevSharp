@@ -26,6 +26,10 @@ how-to guides, and API reference.
   a different fit and evaluation count than in earlier versions.
 
 ### Fixed
+
+- TT-Cross compares candidates on a fixed set, keeps small improvements
+  and checks every entry on grids of up to 64 points. Larger grids use a
+  second sample for verification. Inspect `tt.CrossDiagnostics` for residuals and stop reason.
 - All four `Integrate` methods now pair bounds with dimensions in caller order.
   If you previously sorted bounds separately, pass the dimensions in that same order.
 - `ChebyshevSpline.SobolIndices()` no longer throws `ArgumentOutOfRangeException` on constant
