@@ -42,6 +42,20 @@ public class NumericalReferenceTests
         Assert.Equal(0.25, (double)integrate([1, 0], [(0, 0.5), (0, 1)]), 12);
     }
 
+    [Fact]
+    public void DuplicateAxesKeepFirstOccurrenceAndLeaveInputsUntouched()
+    {
+        var a = new ChebyshevApproximation((p, _) => p[0] + p[1],
+            2, [[0, 1], [2, 4]], [4, 4]);
+        a.Build(verbose: false);
+        int[] axes = [1, 0, 1];
+        (double, double)[] bounds = [(2, 3), (0, 0.5)];
+        Assert.Equal(1.375, (double)a.Integrate(axes, bounds), 12);
+        Assert.Equal(new[] { 1, 0, 1 }, axes);
+        Assert.Equal(new[] { (2d, 3d), (0d, 0.5) }, bounds);
+        Assert.Throws<ArgumentException>(() => a.Integrate(axes, [(2, 3)]));
+    }
+
     [Theory]
     [InlineData(0.0)]
     [InlineData(1e8)]

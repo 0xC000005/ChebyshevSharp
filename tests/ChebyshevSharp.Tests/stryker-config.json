@@ -4,6 +4,7 @@
     "test-case-filter": "FullyQualifiedName!~ChebyshevSharp.Tests.Finance.",
     "mutate": [
       "**/Internal/TensorShape.cs",
+      "**/Internal/Calculus.cs",
       "**/Internal/ExtrudeSlice.cs",
       "**/ChebyshevTT.cs",
       "**/Internal/TensorTrainKernel.cs"
