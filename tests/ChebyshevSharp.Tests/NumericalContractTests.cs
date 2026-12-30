@@ -1,0 +1,179 @@
+namespace ChebyshevSharp.Tests;
+
+public class NumericalContractTests
+{
+    private static double T3(double x) => x * (4 * x * x - 3);
+
+    [Fact]
+    public void CappedGridChecksOffNodeValues()
+    {
+        // T3 vanishes at all three roots but T3(1) = 1.
+        var a = new ChebyshevApproximation((p, _) => T3(p[0]), 1, [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
+        a.Build(false);
+        Assert.NotNull(a.BuildWarning);
+        Assert.True(a.ErrorEstimate() >= 0.99);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void HiddenModesRefineWithoutRepeatingProbes(int dim)
+    {
+        var seen = new List<double>();
+        double F(double[] p, object? _) { seen.Add(p[0]); return p.Aggregate(1.0, (v, x) => v * T3(x)); }
+        var a = new ChebyshevApproximation(F, dim,
+            Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(), errorThreshold: 1e-8, maxN: 12);
+        a.Build(false);
+        Assert.Equal(1, a.Eval(Enumerable.Repeat(1.0, dim).ToArray()), 10);
+        Assert.Equal(seen.Count, a.NEvaluations);
+        if (dim == 1) Assert.Equal(seen.Count, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public void MixedGridRejectsInvalidCount() =>
+        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation((_, _) => 0, 2,
+            [[-1, 1], [-1, 1]], new int?[] { 0, null }, errorThreshold: 1e-4));
+
+    [Fact]
+    public void WeakRankTwoModeSurvivesTightTolerance()
+    {
+        var t = new ChebyshevTT(p => 1 + 8e-13 * p[0] * p[1], 2,
+            [[-1, 1], [-1, 1]], [6, 6], maxRank: 2, tolerance: 1e-14);
+        t.Build(false, 2);
+        Assert.Equal(1.6e-12, t.Eval([1, 1]) - t.Eval([1, -1]), tolerance: 2e-14);
+        Assert.Equal("tolerance", t.CrossDiagnostics!.StopReason);
+    }
+
+    private static ChebyshevTT Model(int rank, object? data = null)
+    {
+        var t = new ChebyshevTT(p => p.Sum(), 2, [[-1, 1], [-1, 1]], [5, 5],
+            maxRank: rank, additionalData: data, maxDerivativeOrder: 1);
+        t.SetDescriptor("sum");
+        t.Build(false, method: "svd");
+        return t.Reorder([1, 0]);
+    }
+
+    [Fact]
+    public void DerivedTrainsKeepContext()
+    {
+        var data = new object();
+        var a = Model(2, data);
+        var b = Model(5);
+        foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude(1, (0, 1), 3), a.Slice(0, 0.2) })
+        {
+            Assert.Equal("sum", t.GetDescriptor());
+            Assert.Same(data, t.GetAdditionalData());
+            Assert.Equal(1, t.GetMaxDerivativeOrder());
+        }
+    }
+
+    [Fact]
+    public void BinaryOperationsKeepLargerRankBudget()
+    {
+        var a = Model(2);
+        var b = Model(5);
+        Assert.Equal(5, (a + b).MaxRank);
+        Assert.Equal(5, (a - b).MaxRank);
+        a.AddInPlace(b);
+        Assert.Equal(5, a.MaxRank);
+        var c = Model(2);
+        c.SubInPlace(b);
+        Assert.Equal(5, c.MaxRank);
+    }
+
+    [Theory]
+    [InlineData(3, 3)]
+    [InlineData(-1, 3)]
+    [InlineData(0, 1)]
+    public void ReorderedExtrusionValidatesAxisAndCount(int axis, int n) =>
+        Assert.ThrowsAny<ArgumentException>(() => Model(2).Extrude(axis, (0, 1), n));
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("slider")]
+    [InlineData("tt")]
+    public void DomainArithmeticAcceptsRoundingOnly(string kind)
+    {
+        void Add(double hi)
+        {
+            double[][] D(double end) => [[100, end], [0, 1]];
+            static double F(double[] x, object? _) => x.Sum();
+            int[] nodes = [4, 4];
+            switch (kind)
+            {
+                case "dense":
+                    ChebyshevApproximation A(double end) => new(F, 2, D(end), nodes);
+                    var a = A(200); var b = A(hi); a.Build(false); b.Build(false); _ = a + b;
+                    break;
+                case "spline":
+                    ChebyshevSpline S(double end) => new(F, 2, D(end), nodes, [[], []]);
+                    var s = S(200); var t = S(hi); s.Build(false); t.Build(false); _ = s + t;
+                    break;
+                case "slider":
+                    ChebyshevSlider L(double end) => new(F, 2, D(end), nodes, [[0], [1]], [150, 0.5]);
+                    var l = L(200); var m = L(hi); l.Build(false); m.Build(false); _ = l + m;
+                    break;
+                default:
+                    ChebyshevTT T(double end) => new(x => x.Sum(), 2, D(end), nodes);
+                    var u = T(200); var v = T(hi); u.Build(false, 0); v.Build(false, 0);
+                    _ = u + v;
+                    _ = u.InnerProduct(v);
+                    break;
+            }
+        }
+        Add(Math.BitIncrement(200));
+        var ex = Record.Exception(() => Add(200.001));
+        Assert.NotNull(ex);
+        Assert.Contains("domain", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FailedBinarySavePreservesPreviousFile(bool spline)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        string path = Path.Combine(dir.FullName, "fit.pcb");
+        try
+        {
+            Action save;
+            double[] values;
+            if (spline)
+            {
+                var s = new ChebyshevSpline((p, _) => p[0], 1, [[-1, 1]], [5], [[0]]);
+                s.Build(false);
+                save = () => s.Save(path, "binary");
+                values = s.Pieces[^1]!.TensorValuesStorage!;
+            }
+            else
+            {
+                var a = new ChebyshevApproximation((p, _) => p[0], 1, [[-1, 1]], [5]);
+                a.Build(false);
+                save = () => a.Save(path, "binary");
+                values = a.TensorValuesStorage!;
+            }
+            save();
+            byte[] original = File.ReadAllBytes(path);
+            values[^1] = double.PositiveInfinity;
+            Assert.ThrowsAny<ArgumentException>(save);
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.Single(dir.GetFiles());
+        }
+        finally { dir.Delete(true); }
+    }
+
+    [Fact]
+    public void RectangularUnfoldingAvoidsSquareWorkspace()
+    {
+        // At the first split the tensor has four rows and 512 columns.
+        static double Root(int i, int n) => -Math.Cos(Math.PI * (i + 0.5) / n);
+        double[] values = Enumerable.Range(0, 2048).Select(i =>
+            Root(i / 512, 4) + Root(i / 32 % 16, 16) * Root(i % 32, 32)).ToArray();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var t = ChebyshevTT.FromValues(values, 3, [[-1, 1], [-1, 1], [-1, 1]], [4, 16, 32], maxRank: 3);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0.22, t.Eval([0.3, -0.2, 0.4]), 11);
+        Assert.True(bytes < 512 * 512 * sizeof(double), $"Allocated {bytes} bytes");
+    }
+}
