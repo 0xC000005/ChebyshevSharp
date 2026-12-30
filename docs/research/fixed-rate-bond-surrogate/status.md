@@ -86,7 +86,6 @@ justified by evidence.
 ## Phase 12 Notes
 
 - Plan: [Phase 12 Accuracy Recipe Search Plan](plans/phase-12-accuracy-recipe-search.md).
-- Implementation plan path: `docs/superpowers/plans/2026-05-22-phase12-accuracy-recipe-search.md`.
 - Report draft: [Phase 12 Report: Accuracy Recipe Search](reports/phase-12-accuracy-recipe-search.md).
 - Working branch: `phase12-accuracy-recipe-search`.
 - Phase PR: [#203](https://github.com/0xC000005/ChebyshevSharp/pull/203).
@@ -162,7 +161,6 @@ justified by evidence.
 ## Phase 9 Notes
 
 - Plan: [Phase 9 Maturity Special Points Plan](plans/phase-9-maturity-special-points.md).
-- Implementation plan path: `docs/superpowers/plans/2026-05-21-phase9-maturity-special-points.md`.
 - Report draft: [Phase 9 Report: Maturity Special Points](reports/phase-9-maturity-special-points.md).
 - Phase PR: [#200](https://github.com/0xC000005/ChebyshevSharp/pull/200).
 - Working branch: `phase9-maturity-special-points`.
@@ -187,7 +185,6 @@ justified by evidence.
 ## Phase 10 Notes
 
 - Plan: [Phase 10 Schedule-Aware Piecewise Router Plan](plans/phase-10-schedule-aware-router.md).
-- Implementation plan path: `docs/superpowers/plans/2026-05-21-phase10-schedule-aware-router.md`.
 - Phase PR: [#201](https://github.com/0xC000005/ChebyshevSharp/pull/201).
 - Working branch: `phase10-schedule-aware-router`.
 - Scope boundary: prototype a schedule-aware high-dimensional router inside the fixed-rate bond harness first; do not add a generic automatic kink-detection API in this phase.
@@ -211,7 +208,6 @@ justified by evidence.
 ## Phase 11 Notes
 
 - Plan: [Phase 11 Fixed-Rate Bond Tutorial Plan](plans/phase-11-fixed-rate-bond-tutorial.md).
-- Implementation plan path: `docs/superpowers/plans/2026-05-22-phase11-fixed-rate-bond-tutorial.md`.
 - Working branch: `phase11-fixed-rate-bond-tutorial`.
 - Scope boundary: create public-facing tutorial and documentation only; do not change surrogate algorithms, expose new APIs, bump versions, or release packages in this phase.
 - Required narrative: start from the QLNet reference pricer and pinned Federal Reserve fixture, then show why a naive global surrogate is insufficient before introducing progressively more structured models.
