@@ -148,13 +148,17 @@ internal static class AdaptiveBuild
             bool capped = current[dim] >= approx.MaxN;
             int n = current[dim];
             var bounds = approx.DomainStorage[dim];
-            // At the cap, extrema interlace the build roots and include both endpoints.
+            // At the cap, interlace the roots without sampling either boundary.
             double[] axis = capped
                 ? Enumerable.Range(0, checked(n + 1)).Select(i =>
                     bounds[0] + (bounds[1] - bounds[0]) * (0.5 - 0.5 * Math.Cos(Math.PI * i / n))).ToArray()
                 : BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], (int)Math.Min(2L * n, approx.MaxN));
-            axis[0] = capped ? bounds[0] : Math.Max(bounds[0], axis[0]);
-            axis[^1] = capped ? bounds[1] : Math.Min(bounds[1], axis[^1]);
+            if (capped)
+            {
+                var roots = approx.NodeArraysStorage[dim];
+                axis[0] = bounds[0] + (roots[0] - bounds[0]) / 2;
+                axis[^1] = bounds[1] - (bounds[1] - roots[^1]) / 2;
+            }
             var shape = (int[])current.Clone();
             shape[dim] = axis.Length;
             int count = TensorShape.RequireArrayLength(
@@ -187,8 +191,8 @@ internal static class AdaptiveBuild
         // A product of hidden modes can vanish on every single-axis probe.
         if (autoDims.Length > 1 && perDim.Max() <= approx.ErrorThreshold)
         {
-            var corner = approx.DomainStorage.Select(bounds => bounds[1]).ToArray();
-            double diff = Residual(corner, approx.Function!(corner, approx.AdditionalData));
+            var probe = approx.DomainStorage.Select(b => 0.25 * b[0] + 0.75 * b[1]).ToArray();
+            double diff = Residual(probe, approx.Function!(probe, approx.AdditionalData));
             evaluations = checked(evaluations + 1);
             if (diff > approx.ErrorThreshold)
             {

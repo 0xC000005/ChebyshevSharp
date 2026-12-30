@@ -22,8 +22,8 @@ how-to guides, and API reference.
   scale- and width-dependent domain comparison. Reuse identical bounds when
   building models to combine. Previously accepted grid shifts may now raise an
   error, while small rounding differences can pass formerly exact comparisons.
-- Adaptive construction checks values outside the build grid, including
-  endpoints. Evaluation counts and selected grid sizes may increase.
+- Adaptive construction checks values at interior points off the build
+  grid. Evaluation counts and selected grid sizes may increase.
 
 - **Breaking numerical change.** Sobol variance now uses a probability measure.
   To convert prior dense or TT results, divide by π^d for d dimensions.
@@ -33,6 +33,10 @@ how-to guides, and API reference.
   a different fit and evaluation count than in earlier versions.
 
 ### Fixed
+
+- Adaptive validation avoids exact boundaries, including at the node cap.
+- Atomic binary saves follow symbolic links and respect the Unix creation mask
+  for new files.
 
 - TT-Cross preserves weak interactions at tight tolerances by lowering the
   relative singular value cutoff when the requested tolerance is below 1e-12.

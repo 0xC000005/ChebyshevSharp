@@ -28,7 +28,8 @@ internal static class PcbFormat
 
     internal static void WriteAtomically(string path, Action<BinaryWriter> write)
     {
-        string target = Path.GetFullPath(path);
+        var file = new FileInfo(path);
+        string target = file.LinkTarget == null ? file.FullName : file.ResolveLinkTarget(true)!.FullName;
         string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows() && File.Exists(target))

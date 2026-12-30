@@ -18,9 +18,10 @@ Dense and spline binary saves write a temporary file in the destination
 directory. The writer checks the tensor size and rejects non-finite values.
 Only a successful close allows replacement of the named path. An interrupted
 write leaves the previous file intact. Allow space for both files and write
-access to the directory. Replacement changes the file identity, including
-when the destination is a symbolic link. Atomic visibility depends on the
-filesystem. There is no guarantee of durability after power loss.
+access to the directory. A symbolic link stays in place. The writer replaces
+its target in the target directory. Existing hard links still point to
+the old file. New files follow the process creation mask on Unix.
+Atomic visibility depends on the filesystem. There is no guarantee of durability after power loss.
 
 ## When to use which format
 
