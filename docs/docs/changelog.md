@@ -16,6 +16,15 @@ how-to guides, and API reference.
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking numerical change.** Sobol variance now uses a probability measure.
+  To convert prior dense or TT results, divide by π^d for d dimensions.
+  For splines, also divide by the domain volume. The index ratios need no rescaling.
+- TT-Cross now starts with distinct columns and can recover missing directions
+  using the largest sampled residual on later sweeps. A fixed seed can produce
+  a different fit and evaluation count than in earlier versions.
+
 ### Fixed
 - All four `Integrate` methods now pair bounds with dimensions in caller order.
   If you previously sorted bounds separately, pass the dimensions in that same order.

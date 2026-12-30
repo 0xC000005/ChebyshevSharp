@@ -344,16 +344,17 @@ internal static class TensorTrainKernel
         {
             int rk = r[k + 1];
             int nRight = d - k - 1;
-            if (nRight == 0)
+            // rk <= n[k+1]. A partial Fisher-Yates shuffle makes the suffixes
+            // distinct without allocating the full Cartesian product.
+            J_right[k] = new int[rk, nRight];
+            var indices = Enumerable.Range(0, n[k + 1]).ToArray();
+            for (int row = 0; row < rk; row++)
             {
-                J_right[k] = new int[1, 0];
-            }
-            else
-            {
-                J_right[k] = new int[rk, nRight];
-                for (int row = 0; row < rk; row++)
-                    for (int col = 0; col < nRight; col++)
-                        J_right[k][row, col] = rng.Next(n[k + 1 + col]);
+                int pick = rng.Next(row, indices.Length);
+                J_right[k][row, 0] = indices[pick];
+                indices[pick] = indices[row];
+                for (int col = 1; col < nRight; col++)
+                    J_right[k][row, col] = rng.Next(n[k + 1 + col]);
             }
         }
         J_right[d - 1] = new int[1, 0];
@@ -368,7 +369,7 @@ internal static class TensorTrainKernel
         int staleChecks = 0;
         int nTest = Math.Min(20, Math.Max(5, d));
 
-        double CheckError(TtCore[] coresList)
+        double CheckError(TtCore[] coresList, out int[] worst)
         {
             int[][] pts = new int[nTest][];
             for (int t = 0; t < nTest; t++)
@@ -391,9 +392,16 @@ internal static class TensorTrainKernel
             refNorm = Math.Sqrt(refNorm);
 
             double errNorm = 0;
+            double largest = -1;
+            worst = pts[0];
             for (int t = 0; t < nTest; t++)
             {
                 double diff = ttV[t] - exV[t];
+                if (Math.Abs(diff) > largest)
+                {
+                    largest = Math.Abs(diff);
+                    worst = pts[t];
+                }
                 errNorm += diff * diff;
             }
             errNorm = Math.Sqrt(errNorm);
@@ -530,7 +538,7 @@ internal static class TensorTrainKernel
             }
 
             // Half-sweep convergence check
-            double relErrorLR = CheckError(cores);
+            double relErrorLR = CheckError(cores, out _);
 
             if (verbose)
             {
@@ -704,7 +712,7 @@ internal static class TensorTrainKernel
             }
 
             // Full convergence check after R→L
-            double relError = CheckError(cores);
+            double relError = CheckError(cores, out var worst);
 
             if (verbose)
             {
@@ -739,6 +747,30 @@ internal static class TensorTrainKernel
                 cores = bestCores!;
                 sweepProgress?.Report(sweep + 1);
                 break;
+            }
+
+            // A deficient cross can only shrink on subsequent SVDs. Give the
+            // next sweep one extra column from the largest observed residual.
+            if (sweep + 1 < maxSweeps)
+            {
+                for (int k = 0; k < d - 1; k++)
+                {
+                    var right = J_right[k];
+                    int rows = right.GetLength(0), width = right.GetLength(1);
+                    if (rows >= rankCaps[k + 1]) continue;
+                    bool present = false;
+                    for (int row = 0; row < rows && !present; row++)
+                    {
+                        int j = 0;
+                        while (j < width && right[row, j] == worst[k + 1 + j]) j++;
+                        present = j == width;
+                    }
+                    if (present) continue;
+                    var expanded = new int[rows + 1, width];
+                    Array.Copy(right, expanded, right.Length);
+                    for (int j = 0; j < width; j++) expanded[rows, j] = worst[k + 1 + j];
+                    J_right[k] = expanded;
+                }
             }
 
             // If max_sweeps exhausted on the last iteration, use best cores

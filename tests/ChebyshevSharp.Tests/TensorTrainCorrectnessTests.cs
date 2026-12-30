@@ -218,7 +218,7 @@ public class TensorTrainCorrectnessTests
         double exact = pt.Sum();
         double approx = tt.Eval(pt);
         _out.WriteLine($"7D sum: exact={exact:E10}  approx={approx:E10}  err={Math.Abs(exact - approx):E2}");
-        Assert.True(Math.Abs(approx - exact) < 0.1,
+        Assert.True(Math.Abs(approx - exact) < 1e-11,
             $"7D error {Math.Abs(approx - exact):E2}");
     }
 

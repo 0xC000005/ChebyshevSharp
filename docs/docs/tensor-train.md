@@ -135,6 +135,11 @@ TT-Cross builds the TT decomposition from a subset of function evaluations using
 3. Applies the maxvol algorithm to select the most informative rows (pivot indices)
 4. Updates the TT core and index sets for the next mode
 
+TT-Cross samples the first coordinate of each initial right index set without
+replacement to keep the columns distinct. After a full sweep, the point with
+the largest sampled residual supplies a candidate column for the next sweep
+at each bond below its rank cap. This can recover a missing direction.
+
 The implementation stops when the relative error measured on a small random set
 of grid-index checks drops below the requested tolerance, or when the
 sweep/improvement limits are reached. This is an internal convergence diagnostic,

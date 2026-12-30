@@ -66,7 +66,7 @@ public class NumericalReferenceTests
         s.Build(verbose: false);
         var result = s.SobolIndices();
         // E[X|interval] = ±1/2, Var[X|interval] = 1/8, so E[X²] = 3/8.
-        Assert.Equal(4 * Math.PI * Math.PI * 9 / 64, result.Variance, 5);
+        Assert.Equal(9.0 / 64, result.Variance, tolerance: 1e-7);
         Assert.All(result.FirstOrder, v => Assert.Equal(0, v, 10));
         Assert.All(result.TotalOrder, v => Assert.Equal(1, v, 10));
     }
