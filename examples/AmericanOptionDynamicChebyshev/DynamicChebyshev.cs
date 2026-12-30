@@ -10,10 +10,8 @@ public sealed record DynamicChebyshevSettings(
     double SpotUpper = 250.0,
     int QuadratureOrder = 8,
     bool ClosedFormTerminalStep = false,
-    // Stage F1 front-fixing: interpolate the continuation in x = log(S) instead of linear S. The GBM
-    // transition is additive in x, so the Gauss-Hermite images stay bounded; the narrow uniform-in-x
-    // grid is also far better conditioned at high node counts, curing the high-n non-finite build
-    // failure seen on the wide linear [5,250] grid. Default off; the OFF path is bit-identical.
+    // The GBM transition is additive in log spot. This changes node placement
+    // and the chain rule for Greeks. The default uses linear spot.
     bool LogSpot = false);
 
 public sealed record DynamicChebyshevResult(

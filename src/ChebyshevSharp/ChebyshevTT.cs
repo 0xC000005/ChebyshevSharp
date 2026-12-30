@@ -1667,7 +1667,8 @@ public class ChebyshevTT
             coeffCores: cores,
             ttRanks: ttRanks,
             buildTime: 0.0,
-            totalBuildEvals: 0);
+            totalBuildEvals: 0,
+            maxDerivativeOrder: _maxDerivativeOrder);
         tt.Method = Method;
         return tt;
     }

@@ -35,4 +35,13 @@ public class GridRegressionTests
         t.Build(verbose: false, seed: 0);
         Assert.Equal(1, t.Reorder([1, 0]).GetMaxDerivativeOrder());
     }
+
+    [Fact]
+    public void AdaptiveGridNeedsResolvedCountsBeforeQuery()
+    {
+        var a = new ChebyshevApproximation((x, _) => x[0], 1, [[0, 1]], errorThreshold: 1e-6);
+        Assert.Throws<InvalidOperationException>(() => a.GetEvaluationPoints());
+        a.Build(verbose: false);
+        Assert.Equal(a.GetNumEvaluationPoints(), a.GetEvaluationPoints().Length);
+    }
 }

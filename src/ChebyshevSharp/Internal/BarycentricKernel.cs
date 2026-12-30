@@ -9,24 +9,17 @@ namespace ChebyshevSharp.Internal;
 internal static class BarycentricKernel
 {
     private static readonly IBlasOperations Blas = new BlasSharp.OpenBlas.OpenBlasOperations();
-    /// <summary>
-    /// Compute barycentric weights for given interpolation nodes.
-    /// w_i = 1 / prod_{j!=i} (x_i - x_j)
-    /// </summary>
-    internal static double[] ComputeBarycentricWeights(double[] nodes)
-    {
-        int n = nodes.Length;
-        double[] weights = new double[n];
-        for (int i = 0; i < n; i++)
-            weights[i] = 1.0;
 
-        for (int i = 0; i < n; i++)
+    /// <summary>Weights for ascending first-kind roots on any affine interval.</summary>
+    internal static double[] RootWeights(int n)
+    {
+        // 1/T_n'(cos(theta_j)) is proportional to (-1)^j sin(theta_j).
+        // The interval scale and a common sign cancel in all weight ratios.
+        var weights = new double[n];
+        for (int j = 0; j < n; j++)
         {
-            for (int j = 0; j < n; j++)
-            {
-                if (j != i)
-                    weights[i] /= (nodes[i] - nodes[j]);
-            }
+            double magnitude = Math.Sin(Math.PI * (Math.Min(j, n - 1 - j) + 0.5) / n);
+            weights[j] = (j & 1) == 0 ? magnitude : -magnitude;
         }
         return weights;
     }

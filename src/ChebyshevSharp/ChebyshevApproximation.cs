@@ -193,19 +193,16 @@ public class ChebyshevApproximation
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
-        if (!deferBuild)
-        {
-            // Generate Chebyshev nodes for each dimension
-            _nodeArrays = new double[numDimensions][];
-            for (int d = 0; d < numDimensions; d++)
-            {
-                _nodeArrays[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
-            }
-        }
-        else
-        {
-            _nodeArrays = Array.Empty<double[]>();
-        }
+        if (!deferBuild) EnsureGridNodes();
+    }
+
+    private void EnsureGridNodes()
+    {
+        if (_nodeArrays.Length != 0) return;
+        var nodes = new double[NumDimensions][];
+        for (int d = 0; d < NumDimensions; d++)
+            nodes[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
+        _nodeArrays = nodes;
     }
 
     // Internal parameterless constructor for factories
@@ -367,6 +364,7 @@ public class ChebyshevApproximation
             TensorShape.CheckedProduct(_nNodes, nameof(BuildFixedGrid)),
             nameof(BuildFixedGrid),
             _nNodes);
+        EnsureGridNodes();
 
         if (verbose)
             Console.WriteLine($"Building {NumDimensions}D Chebyshev approximation ({total:N0} evaluations)...");
@@ -400,7 +398,7 @@ public class ChebyshevApproximation
         // Step 2: Pre-compute barycentric weights
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.ComputeBarycentricWeights(_nodeArrays[d]);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d].Length);
 
         // Step 3: Pre-compute differentiation matrices
         _diffMatrices = new double[NumDimensions][,];
@@ -1316,7 +1314,7 @@ public class ChebyshevApproximation
         // Barycentric weights
         obj._weights = new double[numDimensions][];
         for (int d = 0; d < numDimensions; d++)
-            obj._weights[d] = BarycentricKernel.ComputeBarycentricWeights(obj._nodeArrays[d]);
+            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d].Length);
 
         // Differentiation matrices
         obj._diffMatrices = new double[numDimensions][,];
@@ -1389,7 +1387,7 @@ public class ChebyshevApproximation
             shape = shapeList.ToArray();
 
             var newNodes = BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], n);
-            var newWeights = BarycentricKernel.ComputeBarycentricWeights(newNodes);
+            var newWeights = BarycentricKernel.RootWeights(newNodes.Length);
             var newDiffMat = BarycentricKernel.ComputeDifferentiationMatrix(newNodes, newWeights);
             nodes.Insert(dimIdx, newNodes);
             weights.Insert(dimIdx, newWeights);
@@ -1931,6 +1929,8 @@ public class ChebyshevApproximation
     /// <returns>The total count of Chebyshev nodes in the tensor grid.</returns>
     public int GetNumEvaluationPoints()
     {
+        if (_nNodes.Length != NumDimensions)
+            throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
         return TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(_nNodes, nameof(GetNumEvaluationPoints)),
             nameof(GetNumEvaluationPoints),
@@ -1952,6 +1952,7 @@ public class ChebyshevApproximation
             TensorShape.CheckedProduct(new[] { num, ndim }, nameof(GetEvaluationPoints)),
             nameof(GetEvaluationPoints),
             new[] { num, ndim });
+        EnsureGridNodes();
         var points = new double[coordinateCount];
         var indices = new int[ndim];
 
@@ -2008,20 +2009,14 @@ public class ChebyshevApproximation
                 throw new ArgumentException("values contains NaN or Inf", nameof(values));
         }
 
-        // Materialize node arrays now if deferred.
-        if (_nodeArrays.Length == 0)
-        {
-            _nodeArrays = new double[NumDimensions][];
-            for (int d = 0; d < NumDimensions; d++)
-                _nodeArrays[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
-        }
+        EnsureGridNodes();
 
         // Mirror FromValues numerical precomputation.
         _tensorValues = (double[])values.Clone();
 
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.ComputeBarycentricWeights(_nodeArrays[d]);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d].Length);
 
         _diffMatrices = new double[NumDimensions][,];
         for (int d = 0; d < NumDimensions; d++)

@@ -27,6 +27,11 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- Barycentric interpolation on first-kind roots uses scale-independent
+  weights, avoiding non-finite values on wide and narrow intervals.
+- Deferred fixed grids now materialize their nodes on demand. Unresolved
+  adaptive grids require a build before querying evaluation points.
+- Derived tensor trains retain the configured derivative limit.
 - TT-Cross compares candidates on a fixed set, keeps small improvements
   and checks every entry on grids of up to 64 points. Larger grids use a
   second sample for verification. Inspect `tt.CrossDiagnostics` for residuals and stop reason.

@@ -174,7 +174,7 @@ internal static class TensorTrainExtrude
         else
         {
             // Compute barycentric weights for nodes.
-            double[] baryW = BarycentricKernel.ComputeBarycentricWeights(nodes);
+            double[] baryW = BarycentricKernel.RootWeights(nodes.Length);
             double[] wOverDiff = new double[n];
             double sum = 0;
             for (int j = 0; j < n; j++)
