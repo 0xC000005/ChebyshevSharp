@@ -117,4 +117,57 @@ public class NumericalReferenceTests
         Assert.Equal(1, result.TotalOrder[0], 12);
         Assert.Equal(0.75, result.TotalOrder[1], 12);
     }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    public void ProbabilityVarianceOnRectangularDomain(string kind)
+    {
+        // X=3+2cos(U), Y=1+3cos(V) for independent uniform angles on [0,pi].
+        // Var(X+2Y) = 4/2 + 36/2.
+        static double F(double[] x, object? _) => x[0] + 2 * x[1];
+        double[][] domain = [[1, 5], [-2, 4]];
+        int[] nodes = [6, 6];
+        SobolResult result;
+        if (kind == "dense")
+        {
+            var dense = new ChebyshevApproximation(F, 2, domain, nodes);
+            dense.Build(verbose: false);
+            result = dense.SobolIndices();
+        }
+        else if (kind == "spline")
+        {
+            var spline = new ChebyshevSpline(F, 2, domain, nodes, [[], []]);
+            spline.Build(verbose: false);
+            result = spline.SobolIndices();
+        }
+        else
+        {
+            var tt = new ChebyshevTT(x => F(x, null), 2, domain, nodes);
+            tt.Build(method: "svd", verbose: false);
+            result = tt.SobolIndices();
+        }
+        Assert.Equal(20, result.Variance, 10);
+        Assert.Equal(0.1, result.FirstOrder[0], 10);
+        Assert.Equal(0.9, result.FirstOrder[1], 10);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(96)]
+    public void CrossPreservesFourIndependentPolynomialModes(int seed)
+    {
+        // Any four distinct columns give an invertible Vandermonde system.
+        static double Polynomial(double[] x)
+        {
+            double z = x[0] * x[1];
+            return 1 + z + z * z + z * z * z;
+        }
+        var tt = new ChebyshevTT(Polynomial, 2, [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
+        tt.Build(verbose: false, seed: seed);
+        foreach (double[] point in new double[][] { [0.3, -0.4], [-1, 1], [1, 1] })
+            Assert.Equal(Polynomial(point), tt.Eval(point), 11);
+    }
 }
