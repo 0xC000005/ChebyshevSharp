@@ -82,4 +82,44 @@ public class KernelReferenceTests
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(2, 0, new() { [1] = double.NaN }, domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(1, 0, new() { [0] = 0 }, [[0, 1]]));
     }
+
+    [Fact]
+    public void OrthogonalizationPreservesValuesAndRelativeResidual()
+    {
+        // Outer product [1, 2] x [3, 0]. Against [1, 2] x [3, 4] the common
+        // first factor cancels in the Frobenius ratio, giving 4/5.
+        TensorTrainKernel.TtCore[] cores = [new(1, 2, 1, [1, 2]), new(1, 2, 1, [3, 0])];
+        double Residual() => TensorTrainKernel.GridResidual(cores, [3, 4, 6, 8], [2, 2]);
+        Assert.Equal(0.8, Residual(), 12);
+        TensorTrainKernel.OrthLeftSweep(cores, 1);
+        Assert.Equal(0.8, Residual(), 12);
+        TensorTrainKernel.OrthRightSweep(cores, 0);
+        Assert.Equal(0.8, Residual(), 12);
+    }
+
+    [Theory]
+    [InlineData(0.001)]
+    [InlineData(1000)]
+    public void SvdTruncationIsRelativeToTheLeadingSingularValue(double scale)
+    {
+        // On the two-point grid the constant and xy modes are orthogonal,
+        // with singular values 2 * scale and 0.0002 * scale.
+        var (cores, _) = TensorTrainKernel.TtSvd(
+            p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3, false);
+        Assert.Equal(1, cores[0].RRight);
+        foreach (double v in TensorTrainKernel.ReconstructDense(cores, [2, 2]))
+            Assert.Equal(1, v / scale, 12);
+    }
+
+    [Fact]
+    public void IndependentVerificationAcceptsAnExactRankOneFit()
+    {
+        var fit = new ChebyshevTT(p => (1 + p[0]) * (2 + p[1]), 2,
+            [[-1, 1], [-1, 1]], [9, 9], maxRank: 1);
+        fit.Build(false, seed: 0);
+        var report = Assert.IsType<CrossDiagnostics>(fit.CrossDiagnostics);
+        Assert.Equal("tolerance", report.StopReason);
+        Assert.True(report.VerificationError < 1e-12);
+        Assert.Equal(2.25, fit.Eval([0.5, -0.5]), 12);
+    }
 }
