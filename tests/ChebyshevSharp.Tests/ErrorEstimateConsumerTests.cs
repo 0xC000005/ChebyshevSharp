@@ -2,6 +2,7 @@ using ChebyshevSharp.Tests.Helpers;
 
 namespace ChebyshevSharp.Tests;
 
+[Collection("ConsoleCapture")]
 public class TestErrorEstimateConsumers
 {
     [Fact]

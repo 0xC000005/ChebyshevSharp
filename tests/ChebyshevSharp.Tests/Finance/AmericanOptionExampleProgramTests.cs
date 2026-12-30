@@ -2,6 +2,7 @@ using AmericanOptionDynamicChebyshev;
 
 namespace ChebyshevSharp.Tests.Finance;
 
+[Collection("ConsoleCapture")]
 public sealed class AmericanOptionExampleProgramTests
 {
     [Fact]

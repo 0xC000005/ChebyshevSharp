@@ -136,7 +136,7 @@ double[] results = cheb.VectorizedEvalMulti(
 | `ChebyshevSlider` | Partitioned high-dimensional approximation with parallel build, progress reporting, and sensitivity diagnostics |
 | `ChebyshevTT` | Tensor Train build/eval, finite-difference derivatives, integration, roots, optimization, algebra, slicing/extrusion, reordering, and guarded dense materialization |
 | `ChebyshevSharp.DynamicProgramming` | Finite-horizon Bellman collocation for continuous-state, discrete-action problems |
-| Validation | xUnit regression suite, deterministic FsCheck properties, Codecov patch gate, package validation, DocFX build, and scheduled/manual mutation testing |
+| Validation | xUnit regression suite, deterministic FsCheck properties, Codecov patch gate, package validation, DocFX build, and mutation testing of core kernels |
 
 See the [changelog](https://0xc000005.github.io/ChebyshevSharp/docs/changelog.html) for release-by-release changes, fixes, and validation notes.
 
