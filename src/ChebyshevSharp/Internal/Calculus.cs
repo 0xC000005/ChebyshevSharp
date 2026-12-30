@@ -84,6 +84,21 @@ internal static class Calculus
         return weights;
     }
 
+    // Keep the caller's dimension-bound pairs together when ordering contraction axes.
+    internal static (int[], (double lo, double hi)[]?) IntegrationAxes(
+        int[]? dims, (double lo, double hi)[]? bounds, int count)
+    {
+        int[] axes = dims == null
+            ? Enumerable.Range(0, count).ToArray()
+            : dims.Where(new HashSet<int>().Add).ToArray();
+        if (bounds != null && bounds.Length != axes.Length)
+            throw new ArgumentException($"bounds length {bounds.Length} != dims length {axes.Length}");
+
+        var intervals = bounds?.ToArray();
+        Array.Sort(axes, intervals);
+        return (axes, intervals);
+    }
+
     /// <summary>
     /// Normalize bounds parameter for integrate().
     /// </summary>

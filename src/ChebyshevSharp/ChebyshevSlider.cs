@@ -526,7 +526,7 @@ public class ChebyshevSlider
     /// Each slide's integral is computed via <see cref="ChebyshevApproximation.Integrate"/>.
     /// </summary>
     /// <param name="dims">Dimensions to integrate out. Null = all (full integration → scalar).</param>
-    /// <param name="bounds">Sub-interval bounds per dim (positional with sorted dims). Null = full domain.</param>
+    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
     /// <returns>A boxed <c>double</c> when every dim is integrated; otherwise a new <see cref="ChebyshevSlider"/> over surviving dims.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     /// <exception cref="ArgumentException">If <paramref name="dims"/> contains out-of-range indices, or <paramref name="bounds"/> are invalid. Duplicate <paramref name="dims"/> entries are silently deduplicated (matches <see cref="ChebyshevApproximation.Integrate"/>).</exception>
@@ -535,12 +535,7 @@ public class ChebyshevSlider
         if (!Built)
             throw new InvalidOperationException("Call Build() before Integrate().");
 
-        // Normalize dims: null = all, sort + deduplicate, validate range.
-        int[] sortedDims;
-        if (dims == null)
-            sortedDims = Enumerable.Range(0, NumDimensions).ToArray();
-        else
-            sortedDims = dims.Distinct().OrderBy(d => d).ToArray();
+        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
 
         foreach (int d in sortedDims)
         {

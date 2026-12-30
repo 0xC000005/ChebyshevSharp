@@ -827,7 +827,7 @@ public class ChebyshevTT
     /// <see cref="TensorTrainKernel.CoeffCoreToValueCore"/> before contraction).
     /// </summary>
     /// <param name="dims">Dimensions to integrate out. Null = all (full integration → scalar).</param>
-    /// <param name="bounds">Sub-interval bounds per dim (positional with sorted dims). Null = full domain.</param>
+    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
     /// <returns>A boxed <c>double</c> when every dim is integrated; otherwise a new <see cref="ChebyshevTT"/> over surviving dims.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     /// <exception cref="ArgumentException">If <paramref name="dims"/> contains out-of-range indices, or <paramref name="bounds"/> are invalid. Duplicate <paramref name="dims"/> entries are silently deduplicated (matches <see cref="ChebyshevApproximation.Integrate"/>).</exception>
@@ -835,13 +835,7 @@ public class ChebyshevTT
     {
         CheckBuilt();
 
-        // Normalize dims: null = all, sort + deduplicate, validate range.
-        // dims are in USER (original-dim) frame; translate to storage positions.
-        int[] sortedUserDims;
-        if (dims == null)
-            sortedUserDims = Enumerable.Range(0, _numDimensions).ToArray();
-        else
-            sortedUserDims = dims.Distinct().OrderBy(d => d).ToArray();
+        (var sortedUserDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, _numDimensions);
 
         foreach (int d in sortedUserDims)
         {
@@ -877,9 +871,6 @@ public class ChebyshevTT
         // would otherwise report storage-frame indices when _dimOrder is non-identity.
         if (bounds != null && bounds.Length > 0)
         {
-            if (bounds.Length != sortedUserDims.Length)
-                throw new ArgumentException(
-                    $"bounds length {bounds.Length} != dims length {sortedUserDims.Length}");
             for (int i = 0; i < bounds.Length; i++)
             {
                 int userDim = sortedUserDims[i];

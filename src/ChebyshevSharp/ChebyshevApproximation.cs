@@ -1494,17 +1494,14 @@ public class ChebyshevApproximation
     /// Integrate the represented interpolant over one or more dimensions.
     /// </summary>
     /// <param name="dims">Dimensions to integrate out. Null = all.</param>
-    /// <param name="bounds">Sub-interval bounds per dim. Null = full domain.</param>
+    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
     /// <returns>Scalar if all dims integrated, otherwise a lower-dimensional interpolant.</returns>
     public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");
 
-        if (dims == null)
-            dims = Enumerable.Range(0, NumDimensions).ToArray();
-
-        var sortedDims = dims.Distinct().OrderBy(d => d).ToArray();
+        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
 
         foreach (int d in sortedDims)
         {

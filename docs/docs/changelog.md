@@ -17,6 +17,8 @@ how-to guides, and API reference.
 ## [Unreleased]
 
 ### Fixed
+- All four `Integrate` methods now pair bounds with dimensions in caller order.
+  If you previously sorted bounds separately, pass the dimensions in that same order.
 - `ChebyshevSpline.SobolIndices()` no longer throws `ArgumentOutOfRangeException` on constant
   splines, and no longer reports rounding noise as variance for functions with a large constant
   offset. The piecewise variance is now a sum of non-negative within-piece and between-piece

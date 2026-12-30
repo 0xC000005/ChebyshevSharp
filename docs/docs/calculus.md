@@ -214,8 +214,9 @@ double partial = (double)tt.Integrate(
 - Multi-dimensional `Roots`, `Minimize`, and `Maximize` require `dim` plus
   `fixedDims` for every other dimension.
 - `fixedDims` and integration `bounds` must be finite and inside the domain.
-- `bounds` are positional with the sorted `dims` array.
-- Duplicate integration dimensions are deduplicated.
+- Supply one bound per distinct dimension in first-occurrence order. With
+  `dims = [1, 0]`, the first bound applies to dimension 1 and the second to dimension 0.
+  Earlier releases paired bounds with sorted dimensions instead.
 - A lower-dimensional result has `Function = null`; it can be evaluated,
   saved, or further transformed, but it cannot be rebuilt from the original
   function.

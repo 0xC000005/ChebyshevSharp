@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\FixedRateBondSurrogate\Data\*.json" Link="Data\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\FixedRateBondSurrogate\Data\*.json" Link="Data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>
