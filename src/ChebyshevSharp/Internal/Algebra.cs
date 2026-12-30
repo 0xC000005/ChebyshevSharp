@@ -18,28 +18,16 @@ internal static class Algebra
             throw new DivideByZeroException("Cannot divide a Chebyshev interpolant by zero.");
     }
 
-    /// <summary>
-    /// Numerical equality test for two double arrays. Mirrors NumPy's
-    /// <c>np.allclose(a, b, rtol, atol)</c>: <c>|a - b| &lt;= atol + rtol * |b|</c>
-    /// elementwise.
-    /// </summary>
-    /// <remarks>
-    /// Python source: <c>ref/PyChebyshev/src/pychebyshev/_algebra.py:46-49</c>.
-    /// Used to tolerate sub-ULP floating-point drift between equivalent
-    /// allocations (e.g., <c>tuple-of-tuples</c> vs <c>list-of-lists</c>
-    /// in upstream Python).
-    /// </remarks>
-    internal static bool DoublesAllClose(double[] a, double[] b,
-        double rtol = 1e-5, double atol = 1e-8)
+    // Use a symmetric roundoff budget, limited by the smaller interval's
+    // width so a large coordinate offset cannot hide a different grid.
+    internal static bool SameInterval(double[] a, double[] b)
     {
-        if (a.Length != b.Length) return false;
-        for (int i = 0; i < a.Length; i++)
-        {
-            double diff = Math.Abs(a[i] - b[i]);
-            double bound = atol + rtol * Math.Abs(b[i]);
-            if (diff > bound) return false;
-        }
-        return true;
+        const double eps = 2.220446049250313e-16;
+        double scale = Math.Max(Math.Max(Math.Abs(a[0]), Math.Abs(a[1])),
+            Math.Max(Math.Abs(b[0]), Math.Abs(b[1])));
+        double width = Math.Min(a[1] - a[0], b[1] - b[0]);
+        double tolerance = Math.Min(8 * eps * scale, Math.Sqrt(eps) * width);
+        return Math.Abs(a[0] - b[0]) <= tolerance && Math.Abs(a[1] - b[1]) <= tolerance;
     }
 
     /// <summary>
@@ -70,13 +58,11 @@ internal static class Algebra
             throw new ArgumentException(
                 $"Node count mismatch: [{string.Join(", ", aNNodes)}] vs [{string.Join(", ", bNNodes)}]");
 
-        // v0.21.1: numerical comparison on Domain[d] (was SequenceEqual = exact).
-        // Tolerates sub-ULP drift between equivalent allocations.
         double[][] aDomain = a.DomainStorage;
         double[][] bDomain = b.DomainStorage;
         for (int d = 0; d < a.NumDimensions; d++)
         {
-            if (!DoublesAllClose(aDomain[d], bDomain[d]))
+            if (!SameInterval(aDomain[d], bDomain[d]))
                 throw new ArgumentException(
                     $"Domain mismatch at dim {d}: " +
                     $"[{aDomain[d][0]}, {aDomain[d][1]}] vs [{bDomain[d][0]}, {bDomain[d][1]}]");

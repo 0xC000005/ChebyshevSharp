@@ -78,15 +78,18 @@ public class Phase7CoverageGapTests
     }
 
     [Fact]
-    public void Test_doubles_all_close_handles_empty_arrays()
+    public void Domain_comparison_is_symmetric_at_roundoff_scale()
     {
-        Assert.True(Internal.Algebra.DoublesAllClose(Array.Empty<double>(), Array.Empty<double>()));
+        double[] a = [50, 150], b = [50, Math.BitIncrement(150)];
+        Assert.True(Internal.Algebra.SameInterval(a, b));
+        Assert.True(Internal.Algebra.SameInterval(b, a));
     }
 
     [Fact]
-    public void Test_doubles_all_close_handles_length_mismatch()
+    public void Domain_comparison_rejects_disjoint_small_and_large_intervals()
     {
-        Assert.False(Internal.Algebra.DoublesAllClose(new[] { 1.0 }, new[] { 1.0, 2.0 }));
+        Assert.False(Internal.Algebra.SameInterval([0, 1e-12], [2e-12, 3e-12]));
+        Assert.False(Internal.Algebra.SameInterval([1e9, 1e9 + 1], [1e9 + 2, 1e9 + 3]));
     }
 
     [Fact]

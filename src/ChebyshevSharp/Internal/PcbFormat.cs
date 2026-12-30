@@ -26,6 +26,38 @@ internal static class PcbFormat
 
     private const int LargeAllocationPreflightThreshold = 1_000_000;
 
+    internal static void WriteAtomically(string path, Action<BinaryWriter> write)
+    {
+        string target = Path.GetFullPath(path);
+        string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows() && File.Exists(target))
+            options.UnixCreateMode = File.GetUnixFileMode(target);
+        var stream = new FileStream(temp, options);
+        try
+        {
+            using (stream)
+            using (var writer = new BinaryWriter(stream))
+                write(writer);
+            File.Move(temp, target, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(temp);
+            throw;
+        }
+    }
+
+    private static void WriteValues(BinaryWriter writer, double[] values)
+    {
+        foreach (double value in values)
+        {
+            if (!double.IsFinite(value))
+                throw new ArgumentException("Binary tensor values must be finite.");
+            writer.Write(value);
+        }
+    }
+
     static PcbFormat()
     {
         // .pcb format is fixed little-endian. .NET supports big-endian platforms
@@ -242,7 +274,7 @@ internal static class PcbFormat
             throw new ArgumentException(
                 $"tensorValues.Length={tensorValues.Length} does not match prod(nNodes)={total}");
 
-        for (int i = 0; i < total; i++) w.Write(tensorValues[i]);
+        WriteValues(w, tensorValues);
     }
 
     /// <summary>
@@ -348,7 +380,7 @@ internal static class PcbFormat
             if (piece.Length != perPieceFloats)
                 throw new ArgumentException(
                     $"piece tensor length {piece.Length} != prod(nNodes)={perPieceFloats}");
-            for (int j = 0; j < piece.Length; j++) w.Write(piece[j]);
+            WriteValues(w, piece);
         }
     }
 

@@ -37,7 +37,7 @@ internal static class TensorTrainExtrude
                 for (int j = 0; j < cols; j++)
                     Cm.At(i, j, C[i * cols + j]);
 
-            var svd = Cm.Svd(computeVectors: true);
+            var svd = MatrixFactorization.ThinSvd(Cm);
             var U = svd.U;     // (rows, min)
             var S = svd.S;     // (min)
             var Vt = svd.VT;   // (min, cols)

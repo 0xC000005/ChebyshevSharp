@@ -58,11 +58,18 @@ int n = ChebyshevApproximation.GetOptimalN1(
 
 ## Acceptance Check
 
-The coefficient-tail estimate is a fast convergence heuristic, not a proof.
-Before auto-N accepts a candidate grid, ChebyshevSharp evaluates the original
-function on denser Type-I probe nodes along each auto-sized dimension and
-compares those values with the interpolant. This catches aliasing cases where
-the last coefficient is accidentally small on an under-resolved grid.
+A small coefficient tail can hide a mode such as T₃(x) = 4x³ − 3x,
+which vanishes at all three initial roots. Before accepting a grid, the
+builder varies one automatic axis at a time over its next set of roots.
+At the cap it uses n + 1 extrema, including both endpoints. If multiple
+automatic axes pass, the builder also checks the upper corner to catch
+products such as T₃(x)T₃(y). The function must be finite at these points.
+
+The cached estimate after construction includes the larger of the tail sum
+and the maximum observed validation residual. Probes count toward total
+function calls. When a failed axis probe selects the next grid, its samples
+are reused. Finite checks can still miss features between probes. Validate
+important results at independent points.
 
 The validation pass adds function evaluations to `NEvaluations`, so an auto-N
 build can report more evaluations than the final dense grid size alone.

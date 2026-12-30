@@ -140,6 +140,13 @@ replacement to keep the columns distinct. After a full sweep, the point with
 the largest sampled residual supplies a candidate column for the next sweep
 at each bond below its rank cap. This can recover a missing direction.
 
+Both sweep directions use a relative singular value cutoff of
+`min(1e-12, tolerance)`, subject to the rank cap. This keeps a fixed
+cutoff from discarding weak interactions above a tight target.
+Rectangular factorizations use thin QR followed by SVD of the small
+square factor. Tightening the tolerance cannot recover information
+already lost to floating-point rounding.
+
 Every half-sweep scores candidates on the same points. Grids with at most
 64 entries are checked exhaustively. On larger grids, 32 distinct random points
 guide selection and enrichment. Another 32 points outside that set check the

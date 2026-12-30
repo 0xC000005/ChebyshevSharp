@@ -363,6 +363,10 @@ internal static class TensorTrainKernel
         int[][,] J_left = new int[d][,];
         J_left[0] = new int[1, 0];
 
+        // A fixed 1e-12 cutoff can erase a mode larger than the requested
+        // residual. Keep the default for loose fits and respect tighter ones.
+        double rankCutoff = Math.Min(1e-12, tol);
+
         // Compare every candidate on the same points. Reserve a disjoint
         // sample for the winner only. Check tiny grids exhaustively.
         var selection = new List<int[]>();
@@ -468,12 +472,12 @@ internal static class TensorTrainKernel
 
                 // SVD-based adaptive rank
                 var matC = DenseMatrix.OfArray(C);
-                var svd = matC.Svd(true);
+                var svd = MatrixFactorization.ThinSvd(matC);
                 var S = svd.S;
                 int effective = 1;
                 if (S[0] > 0)
                 {
-                    double threshold = 1e-12 * S[0];
+                    double threshold = rankCutoff * S[0];
                     effective = 0;
                     for (int i = 0; i < S.Count; i++)
                         if (S[i] > threshold) effective++;
@@ -612,12 +616,12 @@ internal static class TensorTrainKernel
                         Ct[jj, ii] = C[ii, jj];
 
                 var matCt = DenseMatrix.OfArray(Ct);
-                var svd = matCt.Svd(true);
+                var svd = MatrixFactorization.ThinSvd(matCt);
                 var S = svd.S;
                 int effective = 1;
                 if (S[0] > 0)
                 {
-                    double threshold = 1e-12 * S[0];
+                    double threshold = rankCutoff * S[0];
                     effective = 0;
                     for (int i = 0; i < S.Count; i++)
                         if (S[i] > threshold) effective++;
@@ -869,7 +873,7 @@ internal static class TensorTrainKernel
                 for (int j = 0; j < cols; j++)
                     matC[i, j] = C[i * cols + j];
 
-            var svd = matC.Svd(true);
+            var svd = MatrixFactorization.ThinSvd(matC);
             var S = svd.S;
 
             int rank = Math.Min(maxRank, S.Count);

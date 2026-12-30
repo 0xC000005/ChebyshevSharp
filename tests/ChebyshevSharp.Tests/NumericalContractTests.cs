@@ -3,6 +3,47 @@ namespace ChebyshevSharp.Tests;
 public class NumericalContractTests
 {
     private static double T3(double x) => x * (4 * x * x - 3);
+    [Fact]
+    public void AdaptiveSplineCountsAllCalls()
+    {
+        int calls = 0;
+        var spline = new ChebyshevSpline((p, _) => { calls++; return p[0]; }, 1,
+            [[-1, 1]], new int?[] { null }, [[0]], errorThreshold: 1e-6);
+        spline.Build(false);
+        Assert.Equal(calls, spline.TotalBuildEvals);
+    }
+
+    [Theory]
+    [InlineData(4, 11)]
+    [InlineData(11, 4)]
+    public void ReducedFactorsReconstructRankDeficientMatrix(int m, int n)
+    {
+        var a = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.Create(m, n, (i, j) => i + j * 2);
+        var (u, s, vt) = Internal.MatrixFactorization.ThinSvd(a);
+        Assert.Equal(Math.Min(m, n), u.ColumnCount);
+        Assert.Equal(Math.Min(m, n), vt.RowCount);
+        var diagonal = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.OfDiagonalVector(s);
+        Assert.True((a - u * diagonal * vt).FrobeniusNorm() < 1e-12);
+    }
+
+    [Fact]
+    public void InterruptedWriteLeavesOriginalIntact()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        string path = Path.Combine(dir.FullName, "fit.pcb");
+        try
+        {
+            File.WriteAllText(path, "previous");
+            Assert.Throws<IOException>(() => Internal.PcbFormat.WriteAtomically(path, writer =>
+            {
+                writer.Write(42);
+                throw new IOException("Interrupted");
+            }));
+            Assert.Equal("previous", File.ReadAllText(path));
+            Assert.Single(dir.GetFiles());
+        }
+        finally { dir.Delete(true); }
+    }
 
     [Fact]
     public void CappedGridChecksOffNodeValues()

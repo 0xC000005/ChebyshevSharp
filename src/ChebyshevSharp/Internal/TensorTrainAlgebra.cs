@@ -244,7 +244,7 @@ internal static class TensorTrainAlgebra
                     for (int p = 0; p < rR; p++)
                         Mat.At(i * n + j, p, result[k][i, j, p]);
 
-            var svd = Mat.Svd(computeVectors: true);
+            var svd = MatrixFactorization.ThinSvd(Mat);
             var U = svd.U; var S = svd.S; var Vt = svd.VT;
             int sLen = S.Count;
             int keep = Math.Min(maxRank, sLen);
@@ -358,7 +358,7 @@ internal static class TensorTrainAlgebra
                 matData[row, col] = Mt[row * cols + col];
 
         var matrix = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.OfArray(matData);
-        var svd = matrix.Svd(true);
+        var svd = MatrixFactorization.ThinSvd(matrix);
         var U = svd.U;
         var S = svd.S;
         var Vh = svd.VT;

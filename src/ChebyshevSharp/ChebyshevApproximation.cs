@@ -263,6 +263,8 @@ public class ChebyshevApproximation
             if (resolved.Length != numDimensions)
                 throw new ArgumentException(
                     $"len(nNodes)={resolved.Length} must equal numDimensions={numDimensions}");
+            if (resolved.Any(n => n <= 0))
+                throw new ArgumentException("Explicit nNodes entries must be positive.", nameof(nNodes));
             if (resolved.Any(n => n == null) && errorThreshold == null)
                 throw new ArgumentException(
                     "Null entries in nNodes require errorThreshold to be set (auto-N mode).");
@@ -358,7 +360,7 @@ public class ChebyshevApproximation
     /// Build on the already-resolved (all-int) grid. The original Build() body,
     /// extracted so the doubling loop can call it once per iteration.
     /// </summary>
-    internal void BuildFixedGrid(bool verbose = true)
+    internal void BuildFixedGrid(bool verbose = true, double[]? sampled = null)
     {
         int total = TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(_nNodes, nameof(BuildFixedGrid)),
@@ -372,28 +374,10 @@ public class ChebyshevApproximation
         var sw = Stopwatch.StartNew();
         _cachedErrorEstimate = null;
 
-        // Step 1: Materialize the full points array (C-order / ndindex), then
-        // evaluate sequentially or in parallel via ParallelBuild.
-        var points = new double[total][];
-        int[] indices = new int[NumDimensions];
-        for (int flat = 0; flat < total; flat++)
-        {
-            int rem = flat;
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
-            }
-            var pt = new double[NumDimensions];
-            for (int d = 0; d < NumDimensions; d++)
-                pt[d] = _nodeArrays[d][indices[d]];
-            points[flat] = pt;
-        }
-        var tensorValues = Internal.ParallelBuild.EvaluateInParallel(
-            Function!, points, _additionalData, _nWorkers, _progress);
+        var tensorValues = sampled ?? SampleFixedGrid(total);
         ValidateFiniteBuildValues(tensorValues);
         _tensorValues = tensorValues;
-        NEvaluations = total;
+        NEvaluations = sampled == null ? total : 0;
 
         // Step 2: Pre-compute barycentric weights
         _weights = new double[NumDimensions][];
@@ -418,6 +402,31 @@ public class ChebyshevApproximation
         }
 
         _isConstructionFinished = true;
+    }
+
+    internal double[] EvaluateGrid(double[][] points, IProgress<int>? progress = null) =>
+        Internal.ParallelBuild.EvaluateInParallel(Function!, points, _additionalData, _nWorkers, progress);
+
+    private double[] SampleFixedGrid(int total)
+    {
+        // Step 1: Materialize the full points array (C-order / ndindex), then
+        // evaluate sequentially or in parallel via ParallelBuild.
+        var points = new double[total][];
+        int[] indices = new int[NumDimensions];
+        for (int flat = 0; flat < total; flat++)
+        {
+            int rem = flat;
+            for (int d = NumDimensions - 1; d >= 0; d--)
+            {
+                indices[d] = rem % _nNodes[d];
+                rem /= _nNodes[d];
+            }
+            var pt = new double[NumDimensions];
+            for (int d = 0; d < NumDimensions; d++)
+                pt[d] = _nodeArrays[d][indices[d]];
+            points[flat] = pt;
+        }
+        return EvaluateGrid(points, _progress);
     }
 
     private static void ValidateFiniteBuildValues(double[] values)
@@ -856,6 +865,8 @@ public class ChebyshevApproximation
     /// <summary>
     /// Estimate the supremum-norm interpolation error using Chebyshev coefficient decay.
     /// Sums per-dimension max last-coefficient magnitudes.
+    /// After adaptive construction the cached estimate also includes the largest
+    /// validation residual on the accepted or capped grid.
     /// </summary>
     /// <returns>Estimated maximum interpolation error.</returns>
     public double ErrorEstimate()
@@ -968,10 +979,11 @@ public class ChebyshevApproximation
 
     private void SaveBinary(string path)
     {
-        using var fs = File.Create(path);
-        using var w = new BinaryWriter(fs);
-        Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagApproximation);
-        Internal.PcbFormat.WriteApproximationBody(w, _domain, _nNodes, _tensorValues!);
+        Internal.PcbFormat.WriteAtomically(path, w =>
+        {
+            Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagApproximation);
+            Internal.PcbFormat.WriteApproximationBody(w, _domain, _nNodes, _tensorValues!);
+        });
     }
 
     /// <summary>

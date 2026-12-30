@@ -1499,8 +1499,7 @@ public class ChebyshevSlider
             throw new InvalidOperationException("Node count mismatch.");
         for (int d = 0; d < NumDimensions; d++)
         {
-            if (Math.Abs(_domain[d][0] - other._domain[d][0]) > 1e-14 ||
-                Math.Abs(_domain[d][1] - other._domain[d][1]) > 1e-14)
+            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
                 throw new InvalidOperationException($"Domain mismatch at dimension {d}.");
         }
         if (MaxDerivativeOrder != other.MaxDerivativeOrder)

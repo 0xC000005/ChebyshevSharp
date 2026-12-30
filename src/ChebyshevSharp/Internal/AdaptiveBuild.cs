@@ -45,6 +45,7 @@ internal static class AdaptiveBuild
         double totalBuildTime = 0.0;
         approx.BuildWarning = null;
 
+        double[]? sampled = null;
         while (true)
         {
             // Apply current grid
@@ -54,8 +55,9 @@ internal static class AdaptiveBuild
                 approx.NodeArraysStorage[d] = BarycentricKernel.MakeNodesForDim(
                     approx.DomainStorage[d][0], approx.DomainStorage[d][1], current[d]);
 
-            approx.BuildFixedGrid(verbose: false);
-            totalEvals += approx.NEvaluations;
+            approx.BuildFixedGrid(verbose: false, sampled);
+            sampled = null;
+            totalEvals = checked(totalEvals + approx.NEvaluations);
             totalBuildTime += approx.BuildTime;
 
             double[] perDim = approx.ErrorEstimatePerDim();
@@ -71,7 +73,7 @@ internal static class AdaptiveBuild
                 var validationSw = System.Diagnostics.Stopwatch.StartNew();
                 var validation = ValidationErrorPerAutoDim(approx, current, autoDims);
                 validationSw.Stop();
-                totalEvals += validation.Evaluations;
+                totalEvals = checked(totalEvals + validation.Evaluations);
                 totalBuildTime += validationSw.Elapsed.TotalSeconds;
 
                 double[] validationPerDim = validation.PerDim;
@@ -85,12 +87,9 @@ internal static class AdaptiveBuild
                 if (combinedErr <= threshold)
                     break;
 
-                int validationWorstDim = PickWorstGrowableDim(validationPerDim, autoDims, current, maxN);
-                System.Diagnostics.Debug.Assert(
-                    validationWorstDim >= 0,
-                    "Validation above threshold requires at least one growable auto dimension.");
-                current[validationWorstDim] = Math.Min(2 * current[validationWorstDim], maxN);
-                continue;
+                err = combinedErr;
+                perDim = validationPerDim;
+                sampled = validation.NextValues;
             }
 
             // Pick the worst auto-dim not at maxN. Tie: lowest index first.
@@ -104,7 +103,7 @@ internal static class AdaptiveBuild
                 break;
             }
 
-            current[worstDim] = Math.Min(2 * current[worstDim], maxN);
+            current[worstDim] = (int)Math.Min(2L * current[worstDim], maxN);
         }
 
         approx.NEvaluations = totalEvals;
@@ -127,58 +126,77 @@ internal static class AdaptiveBuild
         return worstDim;
     }
 
-    private static (double[] PerDim, int Evaluations) ValidationErrorPerAutoDim(
+    private static (double[] PerDim, int Evaluations, double[]? NextValues) ValidationErrorPerAutoDim(
         ChebyshevApproximation approx, int[] current, int[] autoDims)
     {
-        var perDim = new double[approx.NumDimensions];
-        var function = approx.Function!;
-        var derivativeOrder = new int[approx.NumDimensions];
+        var perDim = new double[current.Length];
+        var orders = new int[current.Length];
         int evaluations = 0;
+        double[]? nextValues = null;
+        double worst = -1;
+
+        double Residual(double[] point, double expected)
+        {
+            double diff = Math.Abs(expected - approx.VectorizedEval(point, orders));
+            if (!double.IsFinite(diff))
+                throw new ArgumentException("Adaptive validation produced a non-finite residual.");
+            return diff;
+        }
 
         foreach (int dim in autoDims)
         {
-            int probeN = current[dim] < approx.MaxN
-                ? Math.Min(2 * current[dim], approx.MaxN)
-                : current[dim];
-
-            var validationShape = (int[])current.Clone();
-            validationShape[dim] = probeN;
-            int total = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(validationShape, nameof(ValidationErrorPerAutoDim)),
-                nameof(ValidationErrorPerAutoDim),
-                validationShape);
-
-            double[] probeNodes = BarycentricKernel.MakeNodesForDim(
-                approx.DomainStorage[dim][0], approx.DomainStorage[dim][1], probeN);
-
-            double maxErr = 0.0;
-            for (int flat = 0; flat < total; flat++)
+            bool capped = current[dim] >= approx.MaxN;
+            int n = current[dim];
+            var bounds = approx.DomainStorage[dim];
+            // At the cap, extrema interlace the build roots and include both endpoints.
+            double[] axis = capped
+                ? Enumerable.Range(0, checked(n + 1)).Select(i =>
+                    bounds[0] + (bounds[1] - bounds[0]) * (0.5 - 0.5 * Math.Cos(Math.PI * i / n))).ToArray()
+                : BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], (int)Math.Min(2L * n, approx.MaxN));
+            axis[0] = capped ? bounds[0] : Math.Max(bounds[0], axis[0]);
+            axis[^1] = capped ? bounds[1] : Math.Min(bounds[1], axis[^1]);
+            var shape = (int[])current.Clone();
+            shape[dim] = axis.Length;
+            int count = TensorShape.RequireArrayLength(
+                TensorShape.CheckedProduct(shape, nameof(ValidationErrorPerAutoDim)),
+                nameof(ValidationErrorPerAutoDim), shape);
+            var points = new double[count][];
+            for (int flat = 0; flat < count; flat++)
             {
-                var point = new double[approx.NumDimensions];
+                var point = new double[current.Length];
                 int rem = flat;
-                for (int d = approx.NumDimensions - 1; d >= 0; d--)
+                for (int d = current.Length - 1; d >= 0; d--)
                 {
-                    int idx = rem % validationShape[d];
-                    rem /= validationShape[d];
-                    point[d] = d == dim ? probeNodes[idx] : approx.NodeArraysStorage[d][idx];
+                    rem = Math.DivRem(rem, shape[d], out int index);
+                    point[d] = (d == dim ? axis : approx.NodeArraysStorage[d])[index];
                 }
-
-                double expected = function(point, approx.AdditionalData);
-                evaluations++;
-                double actual = approx.VectorizedEval(point, derivativeOrder);
-                if (!double.IsFinite(expected))
-                    throw new ArgumentException(
-                        "function returned non-finite values during adaptive validation; " +
-                        "build cannot proceed with NaN/Infinity in validation samples");
-
-                double diff = Math.Abs(expected - actual);
-                if (diff > maxErr)
-                    maxErr = diff;
+                points[flat] = point;
             }
 
-            perDim[dim] = maxErr;
+            var values = approx.EvaluateGrid(points);
+            evaluations = checked(evaluations + count);
+            for (int i = 0; i < count; i++)
+                perDim[dim] = Math.Max(perDim[dim], Residual(points[i], values[i]));
+            if (!capped && perDim[dim] > worst)
+            {
+                worst = perDim[dim];
+                nextValues = values;
+            }
         }
 
-        return (perDim, evaluations);
+        // A product of hidden modes can vanish on every single-axis probe.
+        if (autoDims.Length > 1 && perDim.Max() <= approx.ErrorThreshold)
+        {
+            var corner = approx.DomainStorage.Select(bounds => bounds[1]).ToArray();
+            double diff = Residual(corner, approx.Function!(corner, approx.AdditionalData));
+            evaluations = checked(evaluations + 1);
+            if (diff > approx.ErrorThreshold)
+            {
+                int dim = autoDims.OrderBy(d => current[d]).First();
+                perDim[dim] = diff;
+                nextValues = null;
+            }
+        }
+        return (perDim, evaluations, nextValues);
     }
 }

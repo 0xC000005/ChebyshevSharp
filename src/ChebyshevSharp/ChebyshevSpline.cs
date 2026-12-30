@@ -828,7 +828,7 @@ public class ChebyshevSpline
                 if (Pieces == null || Pieces.All(p => p == null)) return 0;
                 long sum = 0;
                 foreach (var piece in Pieces)
-                    if (piece != null) sum = checked(sum + piece.GetNumEvaluationPoints());
+                    if (piece != null) sum = checked(sum + piece.NEvaluations);
                 return TensorShape.RequireArrayLength(sum, nameof(TotalBuildEvals));
             }
 
@@ -1008,11 +1008,12 @@ public class ChebyshevSpline
 
     private void SaveBinary(string path)
     {
-        using var fs = File.Create(path);
-        using var w = new BinaryWriter(fs);
-        Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagSpline);
-        var pieceTensors = Pieces.Select(p => p!.TensorValuesStorage!).ToArray();
-        Internal.PcbFormat.WriteSplineBody(w, _domain, _nNodes, _knots, pieceTensors);
+        Internal.PcbFormat.WriteAtomically(path, w =>
+        {
+            Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagSpline);
+            var pieceTensors = Pieces.Select(p => p!.TensorValuesStorage!).ToArray();
+            Internal.PcbFormat.WriteSplineBody(w, _domain, _nNodes, _knots, pieceTensors);
+        });
     }
 
     /// <summary>
@@ -2207,7 +2208,7 @@ public class ChebyshevSpline
                 $"Node count mismatch: [{string.Join(", ", _nNodes)}] vs [{string.Join(", ", other._nNodes)}]");
         for (int d = 0; d < NumDimensions; d++)
         {
-            if (!_domain[d].SequenceEqual(other._domain[d]))
+            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
                 throw new ArgumentException($"Domain mismatch at dim {d}");
         }
         if (MaxDerivativeOrder != other.MaxDerivativeOrder)
