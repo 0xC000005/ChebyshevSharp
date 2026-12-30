@@ -88,11 +88,9 @@ internal static class Calculus
     internal static (int[], (double lo, double hi)[]?) IntegrationAxes(
         int[]? dims, (double lo, double hi)[]? bounds, int count)
     {
-        if (dims == null)
-            return (Enumerable.Range(0, count).ToArray(), bounds);
-
-        var seen = new HashSet<int>();
-        int[] axes = dims.Where(seen.Add).ToArray();
+        int[] axes = dims == null
+            ? Enumerable.Range(0, count).ToArray()
+            : dims.Where(new HashSet<int>().Add).ToArray();
         if (bounds != null && bounds.Length != axes.Length)
             throw new ArgumentException($"bounds length {bounds.Length} != dims length {axes.Length}");
 

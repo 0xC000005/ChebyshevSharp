@@ -83,6 +83,18 @@ public class NumericalReferenceTests
         Assert.Equal(1.25, tt.Eval(Enumerable.Repeat(0.25, dim).ToArray()), 10);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void DefaultTtAxesRequireOneBoundPerDimension(int count)
+    {
+        var tt = new ChebyshevTT(x => x[0] + x[1], 3, [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
+        tt.Build(verbose: false, method: "svd");
+        var bounds = Enumerable.Repeat((0.0, 1.0), count).ToArray();
+        var ex = Assert.Throws<ArgumentException>(() => tt.Integrate(bounds: bounds));
+        Assert.Contains($"bounds length {count} != dims length 3", ex.Message);
+    }
+
     [Fact]
     public void PartialIntegralKeepsTheMiddleCoordinate()
     {
