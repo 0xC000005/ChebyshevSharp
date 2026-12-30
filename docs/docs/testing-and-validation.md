@@ -71,10 +71,13 @@ cd tests/ChebyshevSharp.Tests
 dotnet stryker
 ```
 
-The mutation workflow targets high-risk numerical code first. Current thresholds
-are high 80, low 70, break 70. Treat mutation score as a release-readiness signal:
-changes in tensor shape arithmetic, Tensor Train kernels, slicing/extrusion, or
-other numerical core paths should not introduce unexplained surviving mutants.
+The workflow mutates tensor shape arithmetic, calculus, slicing and extrusion,
+tensor trains, adaptive construction and Sobol sensitivity. It excludes the
+finance example tests. Scores below 75% fail the job. Aim for 90% on critical
+kernels. The score counts detected mutations, including timeouts, divided by
+all eligible mutations, including uncovered ones. Review surviving changes
+against independent numerical examples. The score alone cannot establish
+interpolation accuracy.
 
 ## Release Gate
 

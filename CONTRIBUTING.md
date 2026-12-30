@@ -98,11 +98,17 @@ cd tests/ChebyshevSharp.Tests
 dotnet stryker
 ```
 
-The configured Stryker thresholds are high 80, low 70, break 70. Treat mutation
-scores below 70% as failures. The workflow runs manually or when a PR changes
-a targeted source file, the Stryker configuration or the workflow itself. Changes in tensor shape arithmetic, Tensor Train kernels,
-slicing/extrusion, and other numerical core paths should not introduce
-unexplained surviving mutants or reduce the baseline without a PR note.
+Stryker fails below 75% overall. The green target is 90%. Three previous
+runs cleared 75% on narrower scopes. Raise the floor in small increments
+after repeated passes on comparable code. Review each file separately when
+the scope changes, because an aggregate can hide a weak kernel.
+
+The PR workflow tracks the configured sources, kernel reference tests and
+configuration files. You can also run it manually. Inspect the uploaded
+report for surviving and uncovered changes to numerical expressions.
+Prefer a closed-form example or an independent invariant. Explain equivalent
+mutations, such as reversing a derivative sign when only its zeros are used.
+Avoid tests tied to incidental error text or the choice between equal pivots.
 
 ## Pull Request Checklist
 

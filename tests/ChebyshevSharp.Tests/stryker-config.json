@@ -3,6 +3,8 @@
     "project": "ChebyshevSharp.csproj",
     "test-case-filter": "FullyQualifiedName!~ChebyshevSharp.Tests.Finance.",
     "mutate": [
+      "**/Internal/AdaptiveBuild.cs",
+      "**/Internal/Sensitivity.cs",
       "**/Internal/TensorShape.cs",
       "**/Internal/Calculus.cs",
       "**/Internal/ExtrudeSlice.cs",
@@ -15,9 +17,9 @@
       "json"
     ],
     "thresholds": {
-      "high": 80,
-      "low": 70,
-      "break": 70
+      "high": 90,
+      "low": 75,
+      "break": 75
     }
   }
 }
