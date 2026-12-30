@@ -75,13 +75,14 @@ Codecov runs on pull requests. The current policy is:
 Mutation testing uses Stryker.NET for high-risk numerical paths:
 
 ```bash
-dotnet tool install --global dotnet-stryker --version 4.14.1
-dotnet stryker --config-file stryker-config.json
+dotnet tool install --global dotnet-stryker --version 5.2.0
+cd tests/ChebyshevSharp.Tests
+dotnet stryker
 ```
 
-The configured Stryker thresholds are high 80, low 60, break 0. Treat mutation
-score as a release-readiness signal for now. The workflow runs weekly and can be
-started manually. Changes in tensor shape arithmetic, Tensor Train kernels,
+The configured Stryker thresholds are high 80, low 60, break 70. Treat mutation
+score as a release-readiness signal for now. The workflow runs on pull requests
+that change those files and can be started manually. Changes in tensor shape arithmetic, Tensor Train kernels,
 slicing/extrusion, and other numerical core paths should not introduce
 unexplained surviving mutants or reduce the baseline without a PR note.
 

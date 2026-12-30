@@ -57,12 +57,13 @@ coverage drop. Add focused tests for modified coverable lines, and wait for the
 Stryker.NET mutation testing targets high-risk numerical code:
 
 ```bash
-dotnet tool install --global dotnet-stryker --version 4.14.1
-dotnet stryker --config-file stryker-config.json
+dotnet tool install --global dotnet-stryker --version 5.2.0
+cd tests/ChebyshevSharp.Tests
+dotnet stryker
 ```
 
-Current thresholds are high 80, low 60, break 0. The mutation workflow runs
-weekly and can be started manually. For numerical core changes, address
+Current thresholds are high 80, low 60, break 70. The mutation workflow runs
+on pull requests that change those files and can be started manually. For numerical core changes, address
 surviving mutants in touched code or explain why they are equivalent,
 unreachable, or intentionally deferred.
 

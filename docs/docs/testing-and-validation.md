@@ -30,9 +30,8 @@ dotnet run --project examples/ContinuousStateDynamicProgramming/ContinuousStateD
 The [Examples](examples.md) page explains what each project is meant to validate
 and how the output should be interpreted.
 
-CI runs the examples in the validation job. The test matrix pins the selected
-SDK inside each job: .NET 8 builds the library target, and .NET 10 runs the
-full xUnit suite with coverage upload. VSTest parallelization is disabled for
+CI runs the examples in the validation job, two of them on .NET 8 as well. The
+xUnit suite runs on .NET 10 with coverage upload. VSTest parallelization is disabled for
 the xUnit suite because several legacy verbose-output tests capture
 `Console.Out`; running those tests concurrently with other verbose builds can
 produce nondeterministic writer-disposal failures.
@@ -42,9 +41,9 @@ produce nondeterministic writer-disposal failures.
 Every pull request to `main` runs:
 
 - `Format, Pack, and Docs`: restore, format verification, Release build,
-  runnable examples, package validation, and DocFX.
-- `.NET 8 library build`: builds `src/ChebyshevSharp/ChebyshevSharp.csproj`
-  for `net8.0`.
+  runnable examples, package validation, DocFX (warnings fail the build), and a
+  .NET 8 smoke test. The smoke test checks that the `net8.0` assembly loads and
+  runs; it does not check accuracy.
 - `.NET 10 tests`: builds and runs the xUnit test project for `net10.0` with
   coverage collection and Codecov upload.
 - `All Tests Passed`: summary gate that fails if either validation or tests
@@ -62,15 +61,18 @@ Property tests live in `tests/ChebyshevSharp.Tests/PropertyTests.cs` and run
 with the normal xUnit suite. They use deterministic FsCheck seeds and small
 grids so failures are reproducible and fast to debug.
 
-Mutation testing is available as a manual or scheduled workflow. To run it locally:
+Mutation testing runs on pull requests that change the mutated files, and can
+be started manually. It skips the `Finance` tests, which exercise the example
+apps. To run it locally:
 
 ```bash
-dotnet tool install --global dotnet-stryker --version 4.14.1
-dotnet stryker --config-file stryker-config.json
+dotnet tool install --global dotnet-stryker --version 5.2.0
+cd tests/ChebyshevSharp.Tests
+dotnet stryker
 ```
 
 The mutation workflow targets high-risk numerical code first. Current thresholds
-are high 80, low 60, break 0. Treat mutation score as a release-readiness signal:
+are high 80, low 60, break 70. Treat mutation score as a release-readiness signal:
 changes in tensor shape arithmetic, Tensor Train kernels, slicing/extrusion, or
 other numerical core paths should not introduce unexplained surviving mutants.
 

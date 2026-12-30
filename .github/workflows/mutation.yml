@@ -2,8 +2,15 @@ name: Mutation Tests
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 9 * * 1"
+  pull_request:
+    branches: [main]
+    paths:
+      - src/ChebyshevSharp/ChebyshevTT.cs
+      - src/ChebyshevSharp/Internal/ExtrudeSlice.cs
+      - src/ChebyshevSharp/Internal/TensorShape.cs
+      - src/ChebyshevSharp/Internal/TensorTrainKernel.cs
+      - tests/ChebyshevSharp.Tests/stryker-config.json
+      - .github/workflows/mutation.yml
 
 permissions:
   contents: read
@@ -13,19 +20,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-        with:
-          submodules: recursive
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "10.0.x"
 
       - name: Restore dependencies
-        run: dotnet restore
+        run: dotnet restore tests/ChebyshevSharp.Tests
 
       - name: Install Stryker.NET
-        run: dotnet tool install --global dotnet-stryker --version 4.14.1
+        run: dotnet tool install --global dotnet-stryker --version 5.2.0
 
       - name: Run mutation tests
-        run: dotnet stryker --config-file stryker-config.json
+        working-directory: tests/ChebyshevSharp.Tests
+        run: dotnet stryker
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report
+          path: tests/ChebyshevSharp.Tests/StrykerOutput/**/reports
