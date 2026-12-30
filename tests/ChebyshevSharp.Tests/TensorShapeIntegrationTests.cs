@@ -2,6 +2,7 @@ using ChebyshevSharp.Internal;
 
 namespace ChebyshevSharp.Tests;
 
+[Collection("ConsoleCapture")]
 public class TensorShapeIntegrationTests
 {
     private static readonly double[][] UnitSquare =
