@@ -16,16 +16,24 @@ how-to guides, and API reference.
 
 ## [Unreleased]
 
+### Added
+
+- `CrossDiagnostics` records TT-Cross residuals and the reason the build stopped.
+  `BuildWarning` reports an unmet tolerance. Adaptive `ErrorEstimate()` includes
+  the validation residual.
+
 ### Changed
 
 - **Compatibility change.** Arithmetic and TT inner products now use the same
-  scale- and width-dependent domain comparison. Reuse identical bounds when
-  building models to combine. Previously accepted grid shifts may now raise an
-  error, while small rounding differences can pass formerly exact comparisons.
-- Adaptive construction checks values at interior points off the build
-  grid. Evaluation counts and selected grid sizes may increase.
+  domain comparison. Endpoint differences must be at most both 8ε times
+  the largest absolute endpoint and √ε times the smaller interval width,
+  where ε is double-precision machine epsilon. Reuse identical bounds when
+  combining models.
+- Adaptive construction now checks for interactions that can vanish on
+  every single-axis probe. Earlier off-grid checks could miss these terms.
 
-- **Breaking numerical change.** Sobol variance now uses a probability measure.
+- **Breaking numerical change.** Sobol variance now uses the normalized
+  arcsine distribution on each interval.
   To convert prior dense or TT results, divide by π^d for d dimensions.
   For splines, also divide by the domain volume. The index ratios need no rescaling.
 - TT-Cross now starts with distinct columns and can recover missing directions
@@ -33,6 +41,12 @@ how-to guides, and API reference.
   a different fit and evaluation count than in earlier versions.
 
 ### Fixed
+
+- Saves serialize the model once in memory before opening the destination.
+  Serialization errors leave existing files intact. A failed or interrupted
+  write can leave a partial file.
+- A failed fixed-grid build with coincident nodes no longer exposes a partial
+  fit. A failed tensor-train rebuild keeps the previous method and diagnostics.
 
 - Evaluation and slicing now rescale barycentric terms near nodes. A finite
   query just beside a root could otherwise produce infinity or NaN even
@@ -53,10 +67,6 @@ how-to guides, and API reference.
 - ALS uses scaled least-squares targets and stable relative norms. Very small
   signals could stop at too low a rank, and large signals could overflow
   during a sweep or residual check.
-
-- Atomic binary saves follow symbolic links and respect the Unix creation mask
-  for new files. Relative file links reached through a directory alias now
-  resolve from the physical directory, avoiding writes to an unrelated file.
 
 - TT-Cross preserves weak interactions at tight tolerances by lowering the
   relative singular value cutoff when the requested tolerance is below 1e-12.
@@ -79,7 +89,8 @@ how-to guides, and API reference.
   and checks every entry on grids of up to 64 points. Larger grids use a
   second sample for verification. Inspect `tt.CrossDiagnostics` for residuals and stop reason.
 - All four `Integrate` methods now pair bounds with dimensions in caller order.
-  If you previously sorted bounds separately, pass the dimensions in that same order.
+  Recompute integrals that used unsorted dimensions with explicit bounds.
+  Keep each bound paired with its dimension when sorting.
 - `ChebyshevSpline.SobolIndices()` no longer throws `ArgumentOutOfRangeException` on constant
   splines, and no longer reports rounding noise as variance for functions with a large constant
   offset. The piecewise variance is now a sum of non-negative within-piece and between-piece

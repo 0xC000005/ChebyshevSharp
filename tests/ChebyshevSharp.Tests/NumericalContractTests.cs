@@ -92,12 +92,12 @@ public class NumericalContractTests
             File.CreateSymbolicLink(path, "alias/fit.pcb");
             File.CreateSymbolicLink(Path.Combine(alias.FullName, "fit.pcb"), "../models/fit.pcb");
             var target = Path.Combine(models.FullName, "fit.pcb");
-            Internal.PcbFormat.WriteAtomically(path, w => w.Write((byte)42));
+            Internal.ModelFile.WriteBinary(path, w => w.Write((byte)42));
             Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(target));
 
             File.Delete(target);
             File.CreateSymbolicLink(target, path);
-            Assert.Throws<IOException>(() => Internal.PcbFormat.WriteAtomically(path, w => w.Write(0)));
+            Assert.Throws<IOException>(() => Internal.ModelFile.WriteBinary(path, w => w.Write(0)));
             Assert.Equal(path, new FileInfo(target).LinkTarget);
         }
         finally { dir.Delete(true); }
@@ -127,17 +127,17 @@ public class NumericalContractTests
     }
 
     [Fact]
-    public void InterruptedWriteLeavesOriginalIntact()
+    public void FailedBinarySerializationLeavesOriginalIntact()
     {
         var dir = Directory.CreateTempSubdirectory();
         string path = Path.Combine(dir.FullName, "fit.pcb");
         try
         {
             File.WriteAllText(path, "previous");
-            Assert.Throws<IOException>(() => Internal.PcbFormat.WriteAtomically(path, writer =>
+            Assert.Throws<IOException>(() => Internal.ModelFile.WriteBinary(path, writer =>
             {
                 writer.Write(42);
-                throw new IOException("Interrupted");
+                throw new IOException("Failed");
             }));
             Assert.Equal("previous", File.ReadAllText(path));
             Assert.Single(dir.GetFiles());

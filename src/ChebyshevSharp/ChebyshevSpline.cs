@@ -992,9 +992,7 @@ public class ChebyshevSpline
                 : null,
         };
 
-        var options = new JsonSerializerOptions { WriteIndented = false };
-        string json = JsonSerializer.Serialize(state, options);
-        File.WriteAllText(path, json);
+        Internal.ModelFile.WriteJson(path, state);
     }
 
     private void EnsureBinarySerializable()
@@ -1009,7 +1007,7 @@ public class ChebyshevSpline
 
     private void SaveBinary(string path)
     {
-        Internal.PcbFormat.WriteAtomically(path, w =>
+        Internal.ModelFile.WriteBinary(path, w =>
         {
             Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagSpline);
             var pieceTensors = Pieces.Select(p => p!.TensorValuesStorage!).ToArray();

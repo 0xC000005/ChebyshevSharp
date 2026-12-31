@@ -3,6 +3,7 @@
     "project": "ChebyshevSharp.csproj",
     "test-case-filter": "FullyQualifiedName!~ChebyshevSharp.Tests.Finance.",
     "mutate": [
+      "**/Internal/ModelFile.cs",
       "**/Internal/AdaptiveBuild.cs",
       "**/Internal/Sensitivity.cs",
       "**/Internal/TensorShape.cs",

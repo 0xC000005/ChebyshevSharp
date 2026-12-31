@@ -68,6 +68,16 @@ metadata. `Nodes()` and `FromValues()` are available for TT workflows;
 saved with a different library version, a `LoadWarning` property is set. See
 [Tensor Train Interpolation](tensor-train.md) for details.
 
+### Replacing an existing model
+
+Save to an ordinary file. The model is serialized once in memory before the
+destination is opened. If serialization fails, the old file stays intact.
+Allow enough memory for the serialized model.
+
+The write is not atomic. A crash or a full disk can leave a partial file, and
+readers can see an incomplete model. To protect an existing file, save under a
+new name in the same directory and replace the old file after the save succeeds.
+
 ## FromValues
 
 If you already have function values at Chebyshev nodes, use `FromValues` to construct an interpolant directly without providing a function:
