@@ -122,4 +122,60 @@ public class KernelReferenceTests
         Assert.True(report.VerificationError < 1e-12);
         Assert.Equal(2.25, fit.Eval([0.5, -0.5]), 12);
     }
+
+    [Fact]
+    public void PivotInitializationRejectsCollinearRows()
+    {
+        // The two largest rows are parallel. The small row supplies the missing direction.
+        double[,] a = { { 0, 10 }, { 0, 9 }, { 1, 0 } };
+        var rows = TensorTrainKernel.Maxvol(a, maxIters: 0);
+        Assert.Contains(2, rows);
+    }
+
+    [Fact]
+    public void FixedSeedReproducesTheSampledGrid()
+    {
+        static HashSet<(double, double)> Sample()
+        {
+            var points = new HashSet<(double, double)>();
+            var fit = new ChebyshevTT(p =>
+            {
+                points.Add((p[0], p[1]));
+                return (1 + p[0]) * (2 + p[1]);
+            }, 2, [[-1, 1], [-1, 1]], [17, 19], maxRank: 1);
+            fit.Build(false, seed: 42);
+            return points;
+        }
+        var first = Sample();
+        Assert.InRange(first.Count, 64, 17 * 19 - 1);
+        Assert.True(first.SetEquals(Sample()));
+    }
+
+    [Fact]
+    public void GroupingIndependentPairsReducesTheMiddleRank()
+    {
+        // Grouping (x,z) and (y,w) makes the middle unfolding an outer product.
+        static double F(double[] p) => (1 + p[0] * p[2]) * (1 + p[1] * p[3]);
+        var fit = ChebyshevTT.WithAutoOrder(F, 4, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]],
+            [4, 4, 4, 4], maxRank: 4, seed: 42);
+        Assert.Equal(1, fit.TtRanks[2]);
+        double[] point = [0.2, 0.3, 0.4, 0.5];
+        Assert.Equal(F(point), fit.Eval(point), 10);
+    }
+
+    [Fact]
+    public void CappedValidationInterlacesRootsOnTranslatedIntervals()
+    {
+        var samples = new List<double>();
+        var fit = new ChebyshevApproximation((p, _) =>
+        {
+            samples.Add(p[0]);
+            return p[0];
+        }, 1, [[2, 6]], errorThreshold: 1e-6, maxN: 3);
+        fit.Build(false);
+        // Roots are 4 - sqrt(3), 4, 4 + sqrt(3). Probe every gap once.
+        double[] edges = [2, 4 - Math.Sqrt(3), 4, 4 + Math.Sqrt(3), 6];
+        for (int i = 1; i < edges.Length; i++)
+            Assert.Single(samples, x => x > edges[i - 1] + 1e-12 && x < edges[i] - 1e-12);
+    }
 }
