@@ -6,6 +6,44 @@ public sealed class StateIntegrityTests : IDisposable
     public void Dispose() => _directory.Delete(true);
 
     [Theory]
+    [InlineData("json")]
+    [InlineData("binary")]
+    public void SaveRejectsNamedPipe(string format)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string path = Path.Combine(_directory.FullName, "fit");
+        var start = new System.Diagnostics.ProcessStartInfo("mkfifo") { ArgumentList = { path } };
+        using var mkfifo = System.Diagnostics.Process.Start(start)!;
+        mkfifo.WaitForExit();
+        Assert.Equal(0, mkfifo.ExitCode);
+
+        // Keep a reader attached so a regression fails instead of hanging.
+        using var pipe = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+        fit.Build(false);
+        Assert.ThrowsAny<IOException>(() => fit.Save(path, format));
+        using var original = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        Assert.False(original.CanSeek);
+    }
+
+    [Theory]
+    [InlineData("missing/../fit")]
+    [InlineData("plain/../fit")]
+    [InlineData("fit/.")]
+    [InlineData("fit/")]
+    public void InvalidSavePathCannotReplaceExistingFile(string route)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        string target = Path.Combine(_directory.FullName, "fit");
+        File.WriteAllText(target, "keep");
+        File.WriteAllText(Path.Combine(_directory.FullName, "plain"), "file");
+        var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+        fit.Build(false);
+        Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(_directory.FullName, route)));
+        Assert.Equal("keep", File.ReadAllText(target));
+    }
+
+    [Theory]
     [InlineData("dense")]
     [InlineData("spline")]
     [InlineData("slider")]

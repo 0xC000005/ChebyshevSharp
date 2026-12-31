@@ -37,6 +37,7 @@ public class CrossAcceptanceTests
 
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
         Assert.Equal("tolerance", report.StopReason);
+        Assert.Null(tt.BuildWarning);
         Assert.Equal(64, report.SelectionCount);
         Assert.Null(report.VerificationError);
         Assert.Equal(Math.Sqrt(error / norm), report.SelectionError, 13);
@@ -51,7 +52,7 @@ public class CrossAcceptanceTests
         tt.Build(verbose: false, seed: 0);
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
         Assert.Equal("verification_failed", report.StopReason);
-        Assert.NotNull(tt.BuildWarning);
+        Assert.Contains(report.StopReason, tt.BuildWarning);
         Assert.Equal(32, report.SelectionCount);
         Assert.Equal(32, report.VerificationCount);
         Assert.Equal(0, report.SelectionError);
@@ -72,6 +73,6 @@ public class CrossAcceptanceTests
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
         Assert.Equal(reason, report.StopReason);
         Assert.True(report.SelectionError > 1e-6);
-        Assert.NotNull(tt.BuildWarning);
+        Assert.Contains(report.StopReason, tt.BuildWarning);
     }
 }
