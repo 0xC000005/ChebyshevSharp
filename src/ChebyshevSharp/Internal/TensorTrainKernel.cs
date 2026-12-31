@@ -1173,16 +1173,19 @@ internal static class TensorTrainKernel
     /// </summary>
     internal static double GridResidual(TtCore[] cores, double[] target, int[] nNodes)
     {
-        // Reconstruct the dense tensor from cores.
-        double[] dense = ReconstructDense(cores, nNodes);
-        double num = 0, den = 0;
-        for (int i = 0; i < target.Length; i++)
+        return RelativeDifference(ReconstructDense(cores, nNodes), target);
+    }
+
+    private static double RelativeDifference(double[] current, double[] reference)
+    {
+        double difference = 0, norm = 0;
+        for (int i = 0; i < reference.Length; i++)
         {
-            double diff = dense[i] - target[i];
-            num += diff * diff;
-            den += target[i] * target[i];
+            difference = double.Hypot(difference, current[i] - reference[i]);
+            norm = double.Hypot(norm, reference[i]);
         }
-        return Math.Sqrt(num) / Math.Sqrt(Math.Max(den, 1e-60));
+        if (norm == 0) return difference == 0 ? 0 : double.PositiveInfinity;
+        return difference / norm;
     }
 
     /// <summary>
@@ -1265,6 +1268,12 @@ internal static class TensorTrainKernel
             }
         }
 
+        if (maxIter <= 0) return;
+        // Keep large target values out of the QR sweeps. Every local solve
+        // uses the same right-hand side, so scale it once without changing b.
+        double scale = b.Max(Math.Abs);
+        if (scale == 0) scale = 1;
+        var bVec = DenseVector.Create(total, i => b[i] / scale);
         double[] prevDense = ReconstructDense(cores, nNodes);
 
         for (int outer = 0; outer < maxIter; outer++)
@@ -1368,7 +1377,6 @@ internal static class TensorTrainKernel
                     }
 
                     // Solve LS: A @ vec(C_k) = b. MathNet QR().Solve handles tall systems.
-                    var bVec = MathNet.Numerics.LinearAlgebra.Double.DenseVector.OfArray(b);
                     var solved = A.QR().Solve(bVec);
 
                     // Pack back into core[k]
@@ -1383,18 +1391,15 @@ internal static class TensorTrainKernel
 
             // Check convergence by comparing reconstructed tensor change.
             double[] newDense = ReconstructDense(cores, nNodes);
-            double num = 0, den = 0;
-            for (int i = 0; i < total; i++)
-            {
-                double diff = newDense[i] - prevDense[i];
-                num += diff * diff;
-                den += prevDense[i] * prevDense[i];
-            }
-            double relChange = Math.Sqrt(num) / Math.Sqrt(Math.Max(den, 1e-60));
+            for (int i = 0; i < total; i++) newDense[i] *= scale;
+            double relChange = RelativeDifference(newDense, prevDense);
             if (verbose) Console.WriteLine($"  ALS iter {outer + 1}: rel_change = {relChange:e3}");
             if (relChange < tolerance) break;
             prevDense = newDense;
         }
+
+        // The reverse sweep leaves the amplitude in the first core.
+        for (int i = 0; i < cores[0].Size; i++) cores[0].Data[i] *= scale;
     }
 
     /// <summary>

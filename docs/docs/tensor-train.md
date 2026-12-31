@@ -186,6 +186,17 @@ grid residual falls below `tolerance` or `maxRank` is reached. If the rank cap
 is reached first, `BuildWarning` is set. Use ALS for small-grid experiments and
 diagnostics, not for high-dimensional production builds.
 
+At a fixed rank, ALS measures the Frobenius norm of the change between
+successive reconstructions relative to the previous reconstruction.
+A small change can mean the current rank cannot improve further. The rank
+decision therefore uses a separate comparison against the original grid
+values. A zero reference passes only for an exact zero difference.
+
+The solver scales the target by its largest absolute value for the local
+least-squares solves, then restores the original units. Relative norms
+avoid squaring unscaled entries. A small grid residual still leaves
+interpolation error between nodes.
+
 > **Dense-grid guard.**
 > TT-Cross is the production path for high-dimensional tensors. TT-SVD, ALS, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
 

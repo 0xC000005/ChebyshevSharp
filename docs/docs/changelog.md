@@ -34,6 +34,10 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- ALS uses scaled least-squares targets and stable relative norms. Very small
+  signals could stop at too low a rank, and large signals could overflow
+  during a sweep or residual check.
+
 - Adaptive validation avoids exact boundaries, including at the node cap.
 - Atomic binary saves follow symbolic links and respect the Unix creation mask
   for new files.

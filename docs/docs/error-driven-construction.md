@@ -66,6 +66,12 @@ outermost root and its boundary. If multiple automatic axes pass, the
 builder also checks a point three quarters along every interval to catch
 products such as T₃(x)T₃(y). The function must be finite at these points.
 
+The coefficient check uses the sum of the per-axis tails. The validation
+check uses the largest observed residual. A value equal to the threshold
+passes. The largest failing contribution among axes that can still grow
+determines the next grid, with ties going to the lowest index. If only the
+mixed probe fails, grow the automatic axis with the fewest nodes first.
+
 The cached estimate after construction includes the larger of the tail sum
 and the maximum observed validation residual. Probes count toward total
 function calls. When a failed axis probe selects the next grid, its samples
