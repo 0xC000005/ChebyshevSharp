@@ -1,4 +1,3 @@
-using ChebyshevSharp.Internal;
 using static ChebyshevSharp.Internal.TensorTrainKernel;
 
 namespace ChebyshevSharp.Tests;
@@ -73,6 +72,7 @@ public class ConvergenceTests
         var samples = new List<double[]>();
         double F(double[] p, object? _)
         {
+            Assert.All(p, x => Assert.InRange(x, 2.0, 6.0));
             samples.Add(p);
             double x = (p[0] - 4) / 2, y = (p[1] - 4) / 2;
             return x * x + (2 * Math.Pow(T3(x), 2) - 1) * T3(y);
@@ -125,5 +125,23 @@ public class ConvergenceTests
         Assert.Equal(3, fit.NNodes[0]);
         Assert.Equal(1, fit.ErrorEstimate());
         Assert.Null(fit.BuildWarning);
+    }
+
+    [Fact]
+    public void SeedSelectsAReproducibleRankOneProjection()
+    {
+        // The identity has two equal singular values. Either direction can
+        // be optimal, but a fixed seed should reproduce the same projector.
+        static double[] Project()
+        {
+            var (cores, _, capped) = AlsAdaptiveRank(p => p[0] == p[1] ? 1 : 0,
+                [[0, 1], [0, 1]], 1, 1e-8, 17);
+            Assert.True(capped);
+            return ReconstructDense(cores, [2, 2]);
+        }
+        var fit = Project();
+        Assert.Equal(1, fit[0] + fit[3], 12);
+        Assert.Equal(fit[1], fit[2], 12);
+        Assert.Equal(fit, Project());
     }
 }

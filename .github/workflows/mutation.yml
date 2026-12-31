@@ -9,6 +9,7 @@ on:
       - src/ChebyshevSharp/Internal/AdaptiveBuild.cs
       - src/ChebyshevSharp/Internal/Sensitivity.cs
       - tests/ChebyshevSharp.Tests/KernelReferenceTests.cs
+      - tests/ChebyshevSharp.Tests/ConvergenceTests.cs
       - src/ChebyshevSharp/Internal/ExtrudeSlice.cs
       - src/ChebyshevSharp/Internal/TensorShape.cs
       - src/ChebyshevSharp/Internal/Calculus.cs
