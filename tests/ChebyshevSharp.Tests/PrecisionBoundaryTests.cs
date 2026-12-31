@@ -126,4 +126,50 @@ public class PrecisionBoundaryTests
         double center = x * (1 - 1.5 * 2e-4);
         Assert.Equal(2 * center, t.EvalMulti([x, 0], [[1, 0]])[0], tolerance: 1e-9);
     }
+
+    // Place the last type-I root at zero so adjacent floats are subnormal.
+    private static double[] IntervalWithZeroRoot()
+    {
+        double r = Math.Cos(Math.PI / 8);
+        return [-1 - r, 1 - r];
+    }
+
+    [Theory]
+    [InlineData(1.0, 4)]
+    [InlineData(1e300, 8)]
+    public void NearNodeLinearReference(double scale, int n)
+    {
+        double[] domain = n == 4 ? IntervalWithZeroRoot() : [-1, 1];
+        var a = new ChebyshevApproximation((p, _) => scale * (1 + p[0] / 4), 1, [domain], [n]);
+        a.Build(false);
+        double root = a.NodeArrays[0][n == 4 ? 3 : 4];
+        if (n == 4) Assert.Equal(0, root);
+
+        foreach (double x in new[] { root, Math.BitDecrement(root), Math.BitIncrement(root) })
+        {
+            double expected = 1 + x / 4;
+            Assert.Equal(expected, a.Eval([x]) / scale, tolerance: 2e-15);
+            Assert.Equal(expected, a.VectorizedEval([x], [0]) / scale, tolerance: 2e-15);
+            Assert.Equal(expected, a.VectorizedEvalBatch([[x]], [0])[0] / scale, tolerance: 2e-15);
+            Assert.Equal(expected, a.VectorizedEvalMulti([x], [[0]])[0] / scale, tolerance: 2e-15);
+        }
+    }
+
+    [Fact]
+    public void DenseSliceNextToZeroNode()
+    {
+        var a = new ChebyshevApproximation((p, _) => 1 + p[0] + p[1], 2,
+            [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
+        a.Build(false);
+        Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void TensorSliceNextToZeroNode()
+    {
+        var a = new ChebyshevTT(p => 1 + p[0] + p[1], 2,
+            [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
+        a.Build(false, method: "svd");
+        Assert.Equal(1.25, a.Slice(0, 1e-310).Eval([0.25]), tolerance: 1e-12);
+    }
 }
