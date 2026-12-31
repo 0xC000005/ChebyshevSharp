@@ -8,36 +8,51 @@ public sealed class StateIntegrityTests : IDisposable
     [Theory]
     [InlineData("json")]
     [InlineData("binary")]
-    public void SaveRejectsNamedPipe(string format)
+    public void SaveRejectsAmbiguousPathsBeforeOpeningTheFile(string format)
     {
-        if (OperatingSystem.IsWindows()) return;
-        string path = Path.Combine(_directory.FullName, "fit");
-        Assert.Equal(0, Mono.Unix.Native.Syscall.mkfifo(path, Mono.Unix.Native.FilePermissions.S_IRWXU));
-
-        // Keep a reader attached so a regression fails instead of hanging.
-        using var pipe = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        string root = _directory.FullName;
+        string target = Path.Combine(root, "fit");
+        File.WriteAllText(target, "keep");
+        File.WriteAllText(Path.Combine(root, "plain"), "file");
         var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
         fit.Build(false);
-        Assert.ThrowsAny<IOException>(() => fit.Save(path, format));
-        using var original = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
-        Assert.False(original.CanSeek);
+
+        foreach (string route in new[] { "missing/../fit", "plain/../fit", "fit/.", "fit/" })
+        {
+            Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(root, route), format));
+            Assert.Equal("keep", File.ReadAllText(target));
+        }
     }
 
     [Theory]
-    [InlineData("missing/../fit")]
-    [InlineData("plain/../fit")]
-    [InlineData("fit/.")]
-    [InlineData("fit/")]
-    public void InvalidSavePathCannotReplaceExistingFile(string route)
+    [InlineData("json")]
+    [InlineData("binary")]
+    public void SaveCannotRedirectThroughParentOfDirectoryLink(string format)
     {
-        if (OperatingSystem.IsWindows()) return;
-        string target = Path.Combine(_directory.FullName, "fit");
-        File.WriteAllText(target, "keep");
-        File.WriteAllText(Path.Combine(_directory.FullName, "plain"), "file");
+        if (OperatingSystem.IsWindows()) return; // Creating a link can require elevation.
+        var sub = _directory.CreateSubdirectory("real/sub");
+        string alias = Path.Combine(_directory.FullName, "alias");
+        Directory.CreateSymbolicLink(alias, sub.FullName);
+        string decoy = Path.Combine(_directory.FullName, "fit");
+        string target = Path.Combine(sub.Parent!.FullName, "fit");
+        File.WriteAllText(decoy, "unrelated");
+        File.WriteAllText(target, "original");
         var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
         fit.Build(false);
-        Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(_directory.FullName, route)));
-        Assert.Equal("keep", File.ReadAllText(target));
+
+        Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(alias, "..", "fit"), format));
+        Assert.Equal("unrelated", File.ReadAllText(decoy));
+        Assert.Equal("original", File.ReadAllText(target));
+    }
+
+    [Fact]
+    public void BinarySaveSerializesOnce()
+    {
+        int writes = 0;
+        string path = Path.Combine(_directory.FullName, "fit.pcb");
+        Internal.ModelFile.WriteBinary(path, writer => writer.Write(++writes));
+        Assert.Equal(1, writes);
+        Assert.Equal(1, BitConverter.ToInt32(File.ReadAllBytes(path)));
     }
 
     [Theory]
@@ -45,7 +60,7 @@ public sealed class StateIntegrityTests : IDisposable
     [InlineData("spline")]
     [InlineData("slider")]
     [InlineData("tt")]
-    public void JsonSaveLeavesExistingReadersOnPreviousFit(string kind)
+    public void JsonSaveReplacesPreviousFit(string kind)
     {
         var path = Path.Combine(_directory.FullName, "fit.json");
         double[][] domain = [[-1, 1], [-1, 1]];
@@ -53,15 +68,12 @@ public sealed class StateIntegrityTests : IDisposable
 
         void Check(Action save, Action<string> describe, Func<string?> reload)
         {
-            describe("original");
+            // The second file is shorter, so leftover bytes would break the reload.
+            describe("a longer original descriptor");
             save();
-            string original = File.ReadAllText(path);
-            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             describe("updated");
             save();
             Assert.Equal("updated", reload());
-            using var reader = new StreamReader(stream);
-            Assert.Equal(original, reader.ReadToEnd());
         }
 
         switch (kind)

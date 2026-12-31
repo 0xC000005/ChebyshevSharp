@@ -42,9 +42,10 @@ how-to guides, and API reference.
 
 ### Fixed
 
-- Failed JSON saves leave existing models intact. Both JSON and `.pcb`
-  saves require a writable directory and a regular file destination.
-  Invalid paths and Unix special files are rejected before replacement.
+- Saves serialize the model once in memory before opening the destination.
+  Serialization errors leave existing files intact. A failed or interrupted
+  write can leave a partial file. Save paths containing a `..` component
+  are rejected to avoid writing to the wrong file through a directory link.
 - A failed fixed-grid build with coincident nodes no longer exposes a partial
   fit. A failed tensor-train rebuild keeps the previous method and diagnostics.
 

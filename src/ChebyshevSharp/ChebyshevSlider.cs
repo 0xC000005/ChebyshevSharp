@@ -849,7 +849,7 @@ public class ChebyshevSlider
                 : null,
         };
 
-        Internal.AtomicFile.WriteJson(path, state);
+        Internal.ModelFile.WriteJson(path, state);
     }
 
     /// <summary>

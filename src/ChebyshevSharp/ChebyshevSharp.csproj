@@ -39,7 +39,6 @@
   <ItemGroup>
     <PackageReference Include="BlasSharp.OpenBlas" Version="0.3.0" />
     <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
-    <PackageReference Include="Openur.Mono.Unix" Version="7.1.0.256" />
   </ItemGroup>
 
 </Project>
