@@ -70,6 +70,10 @@ saved with a different library version, a `LoadWarning` property is set. See
 
 ### Replacing an existing model
 
+Save to a regular file in an existing directory. A symbolic link can name
+the file. On Unix, the writer uses Openur.Mono.Unix to check the file type before
+opening it. Pipes, sockets and devices are rejected.
+
 For both JSON and `.pcb`, the writer closes a temporary file before replacing
 the destination. A failed write leaves the previous model in place. Allow
 space for both files and write access to the destination directory. See

@@ -1,46 +1,14 @@
 using System.Text;
 using System.Text.Json;
+using Microsoft.Win32.SafeHandles;
+using Mono.Unix;
+using Mono.Unix.Native;
 
 namespace ChebyshevSharp.Internal;
 
 /// <summary>Close a complete sibling file before replacing the destination.</summary>
 internal static class AtomicFile
 {
-    private static string ResolveSaveTarget(string path)
-    {
-        var file = new FileInfo(path);
-        if (file.LinkTarget == null) return file.FullName;
-        if (OperatingSystem.IsWindows()) return file.ResolveLinkTarget(true)!.FullName;
-
-        // On Unix, expand directory links before interpreting ".." in a link
-        // target. Normalizing it against the alias can overwrite a different file.
-        var pending = new Stack<string>(file.FullName.Split('/').Reverse());
-        string current = "/";
-        int links = 0;
-        while (pending.TryPop(out var part))
-        {
-            if (part is "" or ".") continue;
-            if (part == "..")
-            {
-                current = Path.GetDirectoryName(current) ?? "/";
-                continue;
-            }
-
-            string next = Path.Combine(current, part);
-            if (new FileInfo(next).LinkTarget is string link)
-            {
-                if (++links > 40) throw new IOException($"Too many symbolic links resolving '{path}'.");
-                if (Path.IsPathRooted(link)) current = "/";
-                foreach (var segment in link.Split('/').Reverse()) pending.Push(segment);
-                continue;
-            }
-            if (pending.Count > 0 && !Directory.Exists(next))
-                throw new DirectoryNotFoundException(next);
-            current = next;
-        }
-        return current;
-    }
-
     internal static void WriteJson<T>(string path, T state) =>
         Write(path, stream => JsonSerializer.Serialize(stream, state));
 
@@ -53,38 +21,77 @@ internal static class AtomicFile
 
     private static void Write(string path, Action<Stream> write)
     {
-        string target = ResolveSaveTarget(path);
-        string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
-        UnixFileMode? mode = null;
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (path.Contains('\0')) throw new ArgumentException("Invalid save path.", nameof(path));
+        if (!OperatingSystem.IsWindows())
+        {
+            WriteUnix(path, write);
+            return;
+        }
+
+        var file = new FileInfo(path);
+        string target = file.LinkTarget == null ? file.FullName : file.ResolveLinkTarget(true)!.FullName;
         if (File.Exists(target))
         {
-            // A rename only requires directory access. Check the file too.
             using var writable = File.OpenHandle(target, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-            if (!OperatingSystem.IsWindows())
-            {
-                mode = File.GetUnixFileMode(writable);
-                if ((mode & (UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == 0)
-                    throw new UnauthorizedAccessException($"Read-only destination: {target}");
-            }
         }
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows() && mode.HasValue)
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        var stream = new FileStream(temp, options);
+        string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+        var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write);
         try
         {
-            using (stream)
-            {
-                write(stream);
-                // Creation alone applies umask even for an existing destination.
-                if (!OperatingSystem.IsWindows() && mode.HasValue)
-                    File.SetUnixFileMode(stream.SafeFileHandle, mode.Value & (UnixFileMode)0x1FF);
-            }
+            using (stream) write(stream);
             File.Move(temp, target, overwrite: true);
         }
         catch
         {
             File.Delete(temp);
+            throw;
+        }
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static void WriteUnix(string path, Action<Stream> write)
+    {
+        // Let the OS traverse the original directory path, including symlinks
+        // before "..". Only a link at the final name needs special handling.
+        string target = path;
+        for (int links = 0; UnixPath.TryReadLink(target) is { Length: > 0 } link; links++)
+        {
+            if (links >= 40) throw new IOException($"Too many symbolic links resolving '{path}'.");
+            target = Path.Combine(Path.GetDirectoryName(target)!, link);
+        }
+
+        FilePermissions? mode = null;
+        if (Syscall.lstat(target, out var info) == 0)
+        {
+            if ((info.st_mode & FilePermissions.S_IFMT) != FilePermissions.S_IFREG)
+                throw new IOException($"Expected a regular file: {target}");
+            mode = info.st_mode & FilePermissions.ACCESSPERMS;
+            if ((mode & (FilePermissions.S_IWUSR | FilePermissions.S_IWGRP | FilePermissions.S_IWOTH)) == 0 ||
+                Syscall.access(target, AccessModes.W_OK) != 0)
+                throw new UnauthorizedAccessException($"Read-only destination: {target}");
+        }
+        else if (Stdlib.GetLastError() != Errno.ENOENT)
+            throw new IOException($"Cannot inspect '{target}': {Stdlib.GetLastError()}");
+
+        string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+        const OpenFlags flags = OpenFlags.O_WRONLY | OpenFlags.O_CREAT | OpenFlags.O_EXCL | OpenFlags.O_CLOEXEC;
+        int fd = Syscall.open(temp, flags, mode.HasValue ? FilePermissions.S_IRUSR | FilePermissions.S_IWUSR : FilePermissions.DEFFILEMODE);
+        if (fd < 0) throw new IOException($"Cannot create temporary file for '{target}': {Stdlib.GetLastError()}");
+        try
+        {
+            using (var handle = new SafeFileHandle((IntPtr)fd, ownsHandle: true))
+            using (var stream = new FileStream(handle, FileAccess.Write))
+            {
+                write(stream);
+                if (mode.HasValue) File.SetUnixFileMode(handle, (UnixFileMode)mode.Value);
+            }
+            if (Stdlib.rename(temp, target) != 0)
+                throw new IOException($"Cannot replace '{target}': {Stdlib.GetLastError()}");
+        }
+        catch
+        {
+            Syscall.unlink(temp);
             throw;
         }
     }

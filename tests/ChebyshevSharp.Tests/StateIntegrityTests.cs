@@ -12,10 +12,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         if (OperatingSystem.IsWindows()) return;
         string path = Path.Combine(_directory.FullName, "fit");
-        var start = new System.Diagnostics.ProcessStartInfo("mkfifo") { ArgumentList = { path } };
-        using var mkfifo = System.Diagnostics.Process.Start(start)!;
-        mkfifo.WaitForExit();
-        Assert.Equal(0, mkfifo.ExitCode);
+        Assert.Equal(0, Mono.Unix.Native.Syscall.mkfifo(path, Mono.Unix.Native.FilePermissions.S_IRWXU));
 
         // Keep a reader attached so a regression fails instead of hanging.
         using var pipe = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
