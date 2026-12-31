@@ -10,17 +10,35 @@ internal static class BarycentricKernel
 {
     private static readonly IBlasOperations Blas = new BlasSharp.OpenBlas.OpenBlasOperations();
 
-    /// <summary>Weights for ascending first-kind roots on any affine interval.</summary>
-    internal static double[] RootWeights(int n)
+    // The stored roots include rounding from the affine map. At large offsets
+    // the ideal sine weights no longer interpolate those nodes accurately.
+    internal static double[] RootWeights(double[] nodes)
     {
-        // 1/T_n'(cos(theta_j)) is proportional to (-1)^j sin(theta_j).
-        // The interval scale and a common sign cancel in all weight ratios.
+        int n = nodes.Length;
+        if (n == 1) return [1.0];
+        double span = nodes[^1] - nodes[0];
         var weights = new double[n];
-        for (int j = 0; j < n; j++)
+        for (int i = 0; i < n; i++)
         {
-            double magnitude = Math.Sin(Math.PI * (Math.Min(j, n - 1 - j) + 0.5) / n);
-            weights[j] = (j & 1) == 0 ? magnitude : -magnitude;
+            // Log of the reciprocal product of scaled distances. Only weight
+            // ratios matter, so scaling the node span to four is harmless.
+            double sum = 0, correction = 0;
+            for (int j = 0; j < n; j++)
+            {
+                if (i == j) continue;
+                double distance = Math.Abs(nodes[i] - nodes[j]);
+                if (distance == 0)
+                    throw new ArgumentException("Grid nodes coincide at double precision.", nameof(nodes));
+                double term = Math.Log(4 * (distance / span)) - correction;
+                double next = sum + term;
+                correction = (next - sum) - term;
+                sum = next;
+            }
+            weights[i] = -sum;
         }
+        double max = weights.Max();
+        for (int i = 0; i < n; i++)
+            weights[i] = ((i & 1) == 0 ? 1 : -1) * Math.Exp(weights[i] - max);
         return weights;
     }
 

@@ -31,6 +31,27 @@ public class ReviewRegressionTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 1e-6)]
+    [InlineData(-1e8, 1e8)]
+    public void ScaledWeightsKeepHighOrderGridsFinite(double lo, double hi)
+    {
+        var a = new ChebyshevApproximation((p, _) => Math.Exp((p[0] - lo) / (hi - lo)),
+            1, [[lo, hi]], [150]);
+        a.Build(false);
+        Assert.All(a.Weights![0], w => Assert.True(double.IsFinite(w) && w != 0));
+        Assert.Equal(Math.Exp(0.25), a.Eval([lo + (hi - lo) / 4]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void TensorTrainSliceUsesStoredTimestampGrid()
+    {
+        var t = new ChebyshevTT(p => Math.Exp(-1.5 * (p[0] - Epoch)) + p[1],
+            2, [[Epoch, Epoch + 1], [-1, 1]], [16, 4]);
+        t.Build(false, method: "svd");
+        Assert.Equal(1.25, t.Slice(0, Epoch).Eval([0.25]), tolerance: 1e-12);
+    }
+
     [Fact]
     public void ExtrudedTimestampAxisHasWeightsForStoredNodes()
     {

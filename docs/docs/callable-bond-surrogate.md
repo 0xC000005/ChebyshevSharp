@@ -322,12 +322,12 @@ That is infeasible, so the naive trial uses `ChebyshevTT` and
 
 | Model | Build evals | Max PV rel. error | Max 10Y DV01 rel. error | Max rate-sigma mixed rel. error | Max call-price-sigma mixed rel. error |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| TensorTrain | 5,476 | 15.40% | 98.27% | 552.58% | 9,471.30% |
+| TensorTrain | 9,074 | 5.10% | 110.09% | 2,928.92% | 4,857.00% |
 | Slider | 195 | 46.51% | 998.83% | 100.00% | 100.00% |
 
 This is useful negative evidence. The global TT is too coarse to reproduce
-risk quantities. The singleton Slider is worse because it is an anchored
-additive model; cross-group mixed terms are zero by construction, so it cannot
+risk quantities. The singleton Slider also fails. Its additive model sets
+cross-group mixed terms to zero by construction, so it cannot
 learn interactions such as rate-volatility or call-price-volatility coupling.
 The next question is whether the full curve is the real obstacle.
 
@@ -370,14 +370,13 @@ dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj
 
 | Model | Type | Internal dims | Max PV rel. error on factor scenarios | Max PV rel. error on arbitrary bumps | Representative surrogate eval | Break-even |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Curve-factor tensor | factor-risk surrogate | 8 | 1.56% | 1.89% | about 3-4 us | 6.3k |
-| Curve-factor TT | factor-risk surrogate | 8 | 2.20% | 0.90% | about 3-4 us | 2.5k |
+| Curve-factor tensor | factor-risk surrogate | 8 | 1.56% | 1.89% | 7.4 us | 6,895 |
+| Curve-factor TT | factor-risk surrogate | 8 | 1.24% | 2.02% | 13.0 us | 3,441 |
 
-This trial is the first plausible acceleration story: the QLNet baseline takes
-roughly 1.6-1.9 ms per evaluation in the harness, while the factor TT evaluates
-in a few microseconds after construction. The limitation is equally important: local
-key-rate sensitivities remain weak because the projection intentionally discards
-most single-pillar directions.
+In this Release run the QLNet baseline took about 1.2 ms per evaluation.
+The factor TT took 13 microseconds after construction. Timings and break-even
+counts depend on the machine. Local key-rate sensitivities remain weak
+because the projection discards most single-pillar directions.
 
 ## Trial 3: Embedded-Option Decomposition
 
@@ -411,8 +410,8 @@ current low-node probe, however, this does not yet improve the clone.
 
 | Model | Type | Internal dims | Max PV rel. error on factor scenarios | Max PV rel. error on arbitrary bumps | Representative surrogate eval | Break-even |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Embedded-option curve-factor tensor | formula-aware factor-risk surrogate | 8 | 3.03% | 8.73% | about 24-27 us | 6.5k |
-| Embedded-option full-pillar TT | formula-aware faithful full-pillar candidate | 65 | 7.99% | 5.12% | about 30-33 us | 6.1k |
+| Embedded-option curve-factor tensor | formula-aware factor-risk surrogate | 8 | 3.03% | 8.73% | 39.3 us | 6,724 |
+| Embedded-option full-pillar TT | formula-aware faithful full-pillar candidate | 65 | 12.34% | 7.88% | 51.6 us | 10,181 |
 
 The result is a useful failure: decomposition alone is not enough. The embedded
 option value is smaller and more regime-sensitive than the full callable price,
@@ -447,13 +446,13 @@ risk-acceptable.
 | Model | Max PV abs. error | Max full-DV01 component abs. error | Max full-DV01 L1 rel. error | Max sigma-sensitivity rel. error | Max call-price-sigma mixed rel. error |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Curve-factor tensor | 2.08 | 3.74E-02 | 143.01% | 34.80% | 10,094.33% |
-| Curve-factor TT | 2.89 | 3.74E-02 | 143.72% | 23.39% | 6,482.03% |
-| Curve-factor TT + local DV01 residual | 1.93 | 4.25E-02 | 387.30% | 24.17% | 7,604.07% |
-| Exercise-moneyness option TT | 11.85 | 7.52E-02 | 468.73% | 68.32% | 1,188.19% |
+| Curve-factor TT | 2.23 | 3.76E-02 | 138.75% | 16.01% | 12,611.77% |
+| Curve-factor TT + local DV01 residual | 3.67 | 4.16E-02 | 388.89% | 49.73% | 11,729.59% |
+| Exercise-moneyness option TT | 11.02 | 7.41E-02 | 397.89% | 28.56% | 1,241.64% |
 | Dynamic Chebyshev short-rate state | 1.14 | 5.78E-02 | 850.64% | 30.30% | 9,396.95% |
 | Embedded-option curve-factor tensor | 9.60 | 8.29E-02 | 414.99% | 34.80% | 10,094.33% |
-| Embedded-option full-pillar TT | 7.16 | 8.55E-02 | 370.55% | 51.15% | 9,569.51% |
-| Stronger full-pillar TT | 13.18 | 3.99E-02 | 169.49% | 54.37% | 4,436.56% |
+| Embedded-option full-pillar TT | 11.05 | 8.69E-02 | 402.70% | 61.91% | 6,331.25% |
+| Stronger full-pillar TT | 5.16 | 4.14E-02 | 167.15% | 62.13% | 14,035.49% |
 
 This explains why PV speed is not enough. The curve-factor TT projects the
 60-pillar curve into three factors, so it can price factor-like scenarios but
@@ -546,7 +545,7 @@ risk gates:
 
 | Model | Max PV abs. error | Max full-DV01 component abs. error | Max full-DV01 L1 rel. error | Max sigma-sensitivity rel. error |
 | --- | ---: | ---: | ---: | ---: |
-| Curve-factor TT + anchor DV01 residual | 2.30 | 3.86E-02 | 133.40% | 23.39% |
+| Curve-factor TT + anchor DV01 residual | 3.53 | 3.87E-02 | 128.53% | 16.01% |
 
 The local residual is only a first-order correction at one anchor. It does not
 adapt when coupon, call price, volatility, or the factor curve move.
@@ -592,11 +591,11 @@ corrections. The result is still not acceptable:
 
 | Model | Build evals | Max PV abs. error | Max full-DV01 component abs. error | Max full-DV01 L1 rel. error |
 | --- | ---: | ---: | ---: | ---: |
-| Curve-factor TT + local DV01 residual | 4,684 | 1.93 | 4.25E-02 | 387.30% |
+| Curve-factor TT + local DV01 residual | 8,587 | 3.67 | 4.16E-02 | 388.89% |
 
-The PV error improves slightly, but the full DV01 vector gets worse. This is
-the strongest local-static failure so far: the callable risk vector is not just
-a smooth factor price plus a reusable local patch. Exercise behavior changes
+Compared with the factor TT alone, the maximum PV error rises from 2.23 to
+3.67 and the maximum DV01 vector error rises from 138.75% to 388.89%.
+Exercise behavior changes
 the relationship between local curve shocks and continuation value.
 
 ## Trial 7: Exercise-Moneyness Option Residual
@@ -634,7 +633,7 @@ not enough:
 
 | Model | Build evals | Max PV abs. error | Max full-DV01 component abs. error | Max full-DV01 L1 rel. error |
 | --- | ---: | ---: | ---: | ---: |
-| Exercise-moneyness option TT | 1,936 | 11.85 | 7.52E-02 | 468.73% |
+| Exercise-moneyness option TT | 5,080 | 11.02 | 7.41E-02 | 397.89% |
 
 The first-call proxy compresses a multi-call Bermudan-style decision into one
 exercise score. That loses too much information about later call dates and the
@@ -661,8 +660,8 @@ The second raises the full-pillar TT to five nodes per coordinate and rank cap
 
 | Model | Build evals | Max PV abs. error | Max full-DV01 component abs. error | Max full-DV01 L1 rel. error |
 | --- | ---: | ---: | ---: | ---: |
-| DCT-12 curve-factor TT | 2,230 | 15.96 | 4.10E-02 | 116.08% |
-| Stronger full-pillar TT | 53,349 | 13.18 | 3.99E-02 | 169.49% |
+| DCT-12 curve-factor TT | 5,756 | 12.53 | 3.98E-02 | 113.50% |
+| Stronger full-pillar TT | 105,016 | 5.16 | 4.14E-02 | 167.15% |
 
 The DCT basis keeps more curve information than level/slope/curvature, but it
 still projects away enough local shape to fail risk. The stronger full-pillar

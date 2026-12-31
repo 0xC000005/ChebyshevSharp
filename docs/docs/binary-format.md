@@ -20,7 +20,10 @@ Only a successful close allows replacement of the named path. An interrupted
 write leaves the previous file intact. Allow space for both files and write
 access to the directory. A symbolic link stays in place. The writer replaces
 its target in the target directory. Existing hard links still point to
-the old file. New files follow the process creation mask on Unix.
+the old file. Saves require a writable destination when the file exists.
+On Unix, replacement preserves the existing read, write and execute bits.
+New files follow the process creation mask. Replacement creates a new
+file, so ownership and custom access control lists may change.
 Atomic visibility depends on the filesystem. There is no guarantee of durability after power loss.
 
 ## When to use which format

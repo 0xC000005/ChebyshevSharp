@@ -851,76 +851,7 @@ internal static class TensorTrainKernel
             totalEvals++;
         }
 
-        // Sequential SVD decomposition
-        var cores = new TtCore[d];
-        double[] C = T; // will be reshaped progressively
-        int rPrev = 1;
-        int remainingSize = (int)fullSize;
-
-        for (int k = 0; k < d - 1; k++)
-        {
-            int rows = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rPrev, n[k] }, nameof(TtSvd)),
-                nameof(TtSvd),
-                new[] { rPrev, n[k] });
-            int cols = remainingSize / rows;
-            // Clamp to avoid degenerate case
-            if (cols < 1) cols = 1;
-
-            // Reshape C to (rows, cols) — already in row-major order
-            var matC = DenseMatrix.Build.Dense(rows, cols);
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    matC[i, j] = C[i * cols + j];
-
-            var svd = MatrixFactorization.ThinSvd(matC);
-            var S = svd.S;
-
-            int rank = Math.Min(maxRank, S.Count);
-            if (S[0] > 0)
-            {
-                double threshold = tol * S[0];
-                int eff = 0;
-                for (int i = 0; i < S.Count; i++)
-                    if (S[i] > threshold) eff++;
-                rank = Math.Max(1, Math.Min(rank, eff));
-            }
-
-            // Core = U[:, :rank] reshaped to (rPrev, n[k], rank)
-            var core = new TtCore(rPrev, n[k], rank);
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < rank; j++)
-                    core.Data[i * rank + j] = svd.U[i, j];
-            cores[k] = core;
-
-            // C = diag(S[:rank]) @ Vt[:rank, :]
-            int newRows = rank;
-            int newCols = cols;
-            int newLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { newRows, newCols }, nameof(TtSvd)),
-                nameof(TtSvd),
-                new[] { newRows, newCols });
-            C = new double[newLength];
-            for (int i = 0; i < newRows; i++)
-            {
-                double si = S[i];
-                for (int j = 0; j < newCols; j++)
-                    C[i * newCols + j] = si * svd.VT[i, j];
-            }
-
-            remainingSize = newRows * newCols;
-            rPrev = rank;
-        }
-
-        // Last core
-        {
-            int nk = n[d - 1];
-            var lastCore = new TtCore(rPrev, nk, 1);
-            for (int i = 0; i < rPrev; i++)
-                for (int j = 0; j < nk; j++)
-                    lastCore[i, j, 0] = C[i * nk + j];
-            cores[d - 1] = lastCore;
-        }
+        var cores = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
 
         if (verbose)
         {

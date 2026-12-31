@@ -34,6 +34,11 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- Dense adaptive fits retain the observed validation error through JSON
+  save/load and `Clone()`. Older files without this field use the coefficient tail.
+- TT-SVD rescales its input before factorization so small signals survive
+  both function builds and `FromValues`.
+
 - ALS uses scaled least-squares targets and stable relative norms. Very small
   signals could stop at too low a rank, and large signals could overflow
   during a sweep or residual check.
@@ -48,14 +53,16 @@ how-to guides, and API reference.
 - Adaptive builds check capped axes and multi-axis aliasing, reject invalid
   mixed node counts and include validation calls in the reported cost.
 - Binary saves reject non-finite tensor values and replace the destination
-  only after the complete file has been written and closed.
+  only after the complete file has been written and closed. Saves refuse
+  read-only targets and preserve existing Unix access bits.
 - Tensor-train operations preserve the descriptor, additional data and
   derivative limit. Addition and subtraction retain the larger rank budget.
   Reordered extrusion checks the requested axis before mapping it.
 - Rectangular tensor-train factorizations use reduced singular vectors to
   avoid allocating a square matrix on the longer dimension.
-- Barycentric interpolation on first-kind roots uses scale-independent
-  weights, avoiding non-finite values on wide and narrow intervals.
+- Barycentric weights use scaled distances between the stored nodes.
+  This preserves values and derivatives on short intervals far from zero
+  and avoids overflowing products on very wide or narrow intervals.
 - Deferred fixed grids now materialize their nodes on demand. Unresolved
   adaptive grids require a build before querying evaluation points.
 - TT-Cross compares candidates on a fixed set, keeps small improvements

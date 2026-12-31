@@ -20,8 +20,11 @@ internal static class TensorTrainExtrude
     {
         int d = nNodes.Length;
         var cores = new TensorTrainKernel.TtCore[d];
-        // Working tensor reshapes after each step. Track current "matrix" as flat row-major.
-        double[] C = (double[])tensor.Clone();
+        // Work at unit scale so absolute roundoff in the SVD cannot erase
+        // small signals. The unfolding code only reads the caller's array.
+        double scale = d == 1 ? 1 : tensor.Max(Math.Abs);
+        if (scale == 0) scale = 1;
+        double[] C = tensor;
         int rPrev = 1;
 
         for (int k = 0; k < d - 1; k++)
@@ -33,9 +36,10 @@ internal static class TensorTrainExtrude
             int cols = C.Length / rows;
             // Build MathNet matrix from C (flat row-major)
             var Cm = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.Create(rows, cols, 0.0);
+            double divisor = k == 0 ? scale : 1;
             for (int i = 0; i < rows; i++)
                 for (int j = 0; j < cols; j++)
-                    Cm.At(i, j, C[i * cols + j]);
+                    Cm.At(i, j, C[i * cols + j] / divisor);
 
             var svd = MatrixFactorization.ThinSvd(Cm);
             var U = svd.U;     // (rows, min)
@@ -81,7 +85,7 @@ internal static class TensorTrainExtrude
         var lastCore = new TensorTrainKernel.TtCore(rPrev, nNodes[d - 1], 1);
         for (int i = 0; i < rPrev; i++)
             for (int p = 0; p < nNodes[d - 1]; p++)
-                lastCore[i, p, 0] = C[i * nNodes[d - 1] + p];
+                lastCore[i, p, 0] = C[i * nNodes[d - 1] + p] * scale;
         cores[d - 1] = lastCore;
         return cores;
     }
@@ -174,7 +178,7 @@ internal static class TensorTrainExtrude
         else
         {
             // Compute barycentric weights for nodes.
-            double[] baryW = BarycentricKernel.RootWeights(nodes.Length);
+            double[] baryW = BarycentricKernel.RootWeights(nodes);
             double[] wOverDiff = new double[n];
             double sum = 0;
             for (int j = 0; j < n; j++)

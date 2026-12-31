@@ -65,15 +65,33 @@ internal static class PcbFormat
     {
         string target = ResolveSaveTarget(path);
         string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
+        UnixFileMode? mode = null;
+        if (File.Exists(target))
+        {
+            // A rename only requires directory access. Check the file too.
+            using var writable = File.OpenHandle(target, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            if (!OperatingSystem.IsWindows())
+            {
+                mode = File.GetUnixFileMode(writable);
+                if ((mode & (UnixFileMode.UserWrite | UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) == 0)
+                    throw new UnauthorizedAccessException($"Read-only destination: {target}");
+            }
+        }
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows() && File.Exists(target))
-            options.UnixCreateMode = File.GetUnixFileMode(target);
+        if (!OperatingSystem.IsWindows() && mode.HasValue)
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         var stream = new FileStream(temp, options);
         try
         {
             using (stream)
             using (var writer = new BinaryWriter(stream))
+            {
                 write(writer);
+                writer.Flush();
+                // Creation alone applies umask even for an existing destination.
+                if (!OperatingSystem.IsWindows() && mode.HasValue)
+                    File.SetUnixFileMode(stream.SafeFileHandle, mode.Value & (UnixFileMode)0x1FF);
+            }
             File.Move(temp, target, overwrite: true);
         }
         catch

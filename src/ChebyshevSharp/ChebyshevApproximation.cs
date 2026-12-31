@@ -382,7 +382,7 @@ public class ChebyshevApproximation
         // Step 2: Pre-compute barycentric weights
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d].Length);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
 
         // Step 3: Pre-compute differentiation matrices
         _diffMatrices = new double[NumDimensions][,];
@@ -963,6 +963,7 @@ public class ChebyshevApproximation
             NEvaluations = NEvaluations,
             OriginalNNodes = OriginalNNodes,
             ErrorThreshold = ErrorThreshold,
+            AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
             MaxN = MaxN,
             Version = "0.8.0",
             Descriptor = _descriptor,
@@ -1050,7 +1051,7 @@ public class ChebyshevApproximation
             _weights = state.Weights,
             BuildTime = state.BuildTime,
             NEvaluations = state.NEvaluations,
-            _cachedErrorEstimate = null,
+            _cachedErrorEstimate = state.AdaptiveErrorEstimate,
         };
 
         // Reconstruct diff matrices from flat arrays
@@ -1326,7 +1327,7 @@ public class ChebyshevApproximation
         // Barycentric weights
         obj._weights = new double[numDimensions][];
         for (int d = 0; d < numDimensions; d++)
-            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d].Length);
+            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d]);
 
         // Differentiation matrices
         obj._diffMatrices = new double[numDimensions][,];
@@ -1399,7 +1400,7 @@ public class ChebyshevApproximation
             shape = shapeList.ToArray();
 
             var newNodes = BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], n);
-            var newWeights = BarycentricKernel.RootWeights(newNodes.Length);
+            var newWeights = BarycentricKernel.RootWeights(newNodes);
             var newDiffMat = BarycentricKernel.ComputeDifferentiationMatrix(newNodes, newWeights);
             nodes.Insert(dimIdx, newNodes);
             weights.Insert(dimIdx, newWeights);
@@ -2028,7 +2029,7 @@ public class ChebyshevApproximation
 
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d].Length);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
 
         _diffMatrices = new double[NumDimensions][,];
         for (int d = 0; d < NumDimensions; d++)
@@ -2102,6 +2103,7 @@ public class ChebyshevApproximation
         copy.MaxDerivativeOrder = MaxDerivativeOrder;
         copy.MaxN = MaxN;
         copy.ErrorThreshold = ErrorThreshold;
+        copy._cachedErrorEstimate = _cachedErrorEstimate;
         copy.BuildWarning = BuildWarning;
         copy.OriginalNNodes = Internal.CloneHelpers.DeepCopy(OriginalNNodes)!;
         copy.NEvaluations = NEvaluations;
@@ -2158,6 +2160,7 @@ public class ChebyshevApproximation
         public int NEvaluations { get; set; }
         public int?[]? OriginalNNodes { get; set; }
         public double? ErrorThreshold { get; set; }
+        public double? AdaptiveErrorEstimate { get; set; }
         public int? MaxN { get; set; }
         public string Version { get; set; } = "";
         // v0.8.0 ergonomics fields (absent in pre-v0.8.0 JSON; null == not set)
