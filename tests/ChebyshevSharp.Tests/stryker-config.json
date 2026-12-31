@@ -9,6 +9,7 @@
       "**/Internal/Calculus.cs",
       "**/Internal/ExtrudeSlice.cs",
       "**/ChebyshevTT.cs",
+      "**/Internal/TensorTrainAlgebra.cs",
       "**/Internal/TensorTrainKernel.cs"
     ],
     "reporters": [

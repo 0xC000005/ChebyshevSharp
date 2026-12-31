@@ -124,7 +124,7 @@ internal static class ExtrudeSlice
         for (int i = 0; i < nodes.Length; i++)
         {
             diff[i] = value - nodes[i];
-            if (Math.Abs(diff[i]) < 1e-14)
+            if (diff[i] == 0)
                 exactIdx = i;
         }
 

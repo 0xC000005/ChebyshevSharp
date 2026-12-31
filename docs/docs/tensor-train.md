@@ -512,9 +512,13 @@ var extruded = tt.Extrude(dim: 1, newDomain: (0, 1), newN: 5);  // add a constan
 
 `Slice` uses barycentric interpolation along the sliced dim's value-space core
 and absorbs the resulting matrix into a neighbor. A fast path triggers when
-`value` coincides with a Chebyshev node within `1e-14`.
+`value` exactly matches a stored Chebyshev node.
 
 ## Algebra
+
+Rounding, addition and axis reordering scale temporary matrices before
+factorization and restore the scale in the resulting cores. This keeps
+relative truncation meaningful for very small and very large signals.
 
 ```csharp
 var sum  = ttA + ttB;          // block-diagonal stacking, then TT-SVD round

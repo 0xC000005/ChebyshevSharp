@@ -79,7 +79,7 @@ internal static class BarycentricKernel
 
     /// <summary>
     /// Evaluate barycentric interpolation at a single point.
-    /// If x coincides with a node (within 1e-14), returns the function value at that node.
+    /// If x coincides with a node, returns the function value at that node.
     /// </summary>
     internal static double BarycentricInterpolate(double x, double[] nodes, double[] values, double[] weights, bool skipCheck = false)
     {
@@ -87,7 +87,7 @@ internal static class BarycentricKernel
         {
             for (int i = 0; i < nodes.Length; i++)
             {
-                if (Math.Abs(nodes[i] - x) < 1e-14)
+                if (nodes[i] == x)
                     return values[i];
             }
         }

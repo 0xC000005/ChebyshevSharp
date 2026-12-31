@@ -61,7 +61,7 @@ Property tests live in `tests/ChebyshevSharp.Tests/PropertyTests.cs` and run
 with the normal xUnit suite. They use deterministic FsCheck seeds and small
 grids so failures are reproducible and fast to debug.
 
-Mutation testing runs on pull requests that change the mutated files, and can
+Mutation testing runs on pull requests that change C# library or test sources, and can
 be started manually. It skips the `Finance` tests, which exercise the example
 apps. To run it locally:
 
@@ -72,7 +72,7 @@ dotnet stryker
 ```
 
 The workflow mutates tensor shape arithmetic, calculus, slicing and extrusion,
-tensor trains, adaptive construction and Sobol sensitivity. It excludes the
+tensor train construction and algebra, adaptive construction and Sobol sensitivity. It excludes the
 finance example tests. Scores below 75% fail the job. Aim for 90% on critical
 kernels. The score counts detected mutations, including timeouts, divided by
 all eligible mutations, including uncovered ones. Review surviving changes

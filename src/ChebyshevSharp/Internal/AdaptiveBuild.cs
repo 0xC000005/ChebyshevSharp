@@ -52,7 +52,7 @@ internal static class AdaptiveBuild
             approx.NNodesStorage = (int[])current.Clone();
             approx.NodeArraysStorage = new double[numDim][];
             for (int d = 0; d < numDim; d++)
-                approx.NodeArraysStorage[d] = BarycentricKernel.MakeNodesForDim(
+                approx.NodeArraysStorage[d] = InteriorRoots(
                     approx.DomainStorage[d][0], approx.DomainStorage[d][1], current[d]);
 
             approx.BuildFixedGrid(verbose: false, sampled);
@@ -126,6 +126,14 @@ internal static class AdaptiveBuild
         return worstDim;
     }
 
+    private static double[] InteriorRoots(double lo, double hi, int n)
+    {
+        var roots = BarycentricKernel.MakeNodesForDim(lo, hi, n);
+        if (roots[0] <= lo || roots[^1] >= hi)
+            throw new ArgumentException("Adaptive grid lacks distinct interior coordinates at double precision.");
+        return roots;
+    }
+
     private static (double[] PerDim, int Evaluations, double[]? NextValues) ValidationErrorPerAutoDim(
         ChebyshevApproximation approx, int[] current, int[] autoDims)
     {
@@ -152,12 +160,16 @@ internal static class AdaptiveBuild
             double[] axis = capped
                 ? Enumerable.Range(0, checked(n + 1)).Select(i =>
                     bounds[0] + (bounds[1] - bounds[0]) * (0.5 - 0.5 * Math.Cos(Math.PI * i / n))).ToArray()
-                : BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], (int)Math.Min(2L * n, approx.MaxN));
+                : InteriorRoots(bounds[0], bounds[1], (int)Math.Min(2L * n, approx.MaxN));
             if (capped)
             {
                 var roots = approx.NodeArraysStorage[dim];
                 axis[0] = bounds[0] + (roots[0] - bounds[0]) / 2;
                 axis[^1] = bounds[1] - (bounds[1] - roots[^1]) / 2;
+                // A half-gap may round back onto a boundary or an existing root.
+                axis = axis.Where(x => bounds[0] < x && x < bounds[1]).Except(roots).ToArray();
+                if (axis.Length == 0)
+                    throw new ArgumentException("No distinct interior validation points at double precision.");
             }
             var shape = (int[])current.Clone();
             shape[dim] = axis.Length;

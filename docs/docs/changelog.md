@@ -34,8 +34,16 @@ how-to guides, and API reference.
 
 ### Fixed
 
-- Dense adaptive fits retain the observed validation error through JSON
-  save/load and `Clone()`. Older files without this field use the coefficient tail.
+- Adaptive validation skips capped probes that round onto endpoints or nodes
+  and rejects grids whose required roots round onto endpoints.
+- On narrow intervals, evaluation and slicing distinguish nearby points from
+  stored nodes. Splines distinguish knots from nearby points and integrate
+  partial pieces with the requested bounds.
+- JSON round trips retain the validation estimate for dense adaptive fits and
+  each adaptive spline piece. Dense `Clone()` also retains it. Older files
+  without this field use the coefficient tail.
+- TT rounding, addition and reordering preserve the scale of small and large
+  signals during QR and SVD.
 - TT-SVD rescales its input before factorization so small signals survive
   both function builds and `FromValues`.
 
@@ -43,7 +51,6 @@ how-to guides, and API reference.
   signals could stop at too low a rank, and large signals could overflow
   during a sweep or residual check.
 
-- Adaptive validation avoids exact boundaries, including at the node cap.
 - Atomic binary saves follow symbolic links and respect the Unix creation mask
   for new files. Relative file links reached through a directory alias now
   resolve from the physical directory, avoiding writes to an unrelated file.

@@ -168,7 +168,7 @@ internal static class TensorTrainExtrude
             nameof(SliceCores),
             new[] { rL, rR });
         double[] M = new double[matrixLength];
-        if (minAbs < 1e-14)
+        if (minAbs == 0)
         {
             // Fast path: value coincides with a node — just take a slice.
             for (int i = 0; i < rL; i++)

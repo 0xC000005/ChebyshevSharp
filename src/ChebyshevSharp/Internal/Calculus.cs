@@ -226,7 +226,7 @@ internal static class Calculus
             double exactValue = 0.0;
             for (int j = 0; j < n; j++)
             {
-                if (Math.Abs(cm - nodes[j]) < 1e-14)
+                if (cm == nodes[j])
                 {
                     exactHit = true;
                     exactValue = values[j];

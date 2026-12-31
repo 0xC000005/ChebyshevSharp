@@ -656,7 +656,7 @@ public class ChebyshevSpline
         {
             for (int k = 0; k < _knots[d].Length; k++)
             {
-                if (Math.Abs(point[d] - _knots[d][k]) < 1e-14)
+                if (point[d] == _knots[d][k])
                     throw new ArgumentException(
                         $"Requested derivative is not defined at knot x[{d}]={_knots[d][k]}. " +
                         "The adjacent polynomial pieces may have different derivative values at this point.");
@@ -977,6 +977,7 @@ public class ChebyshevSpline
                     DiffMatrices = p.DiffMatricesStorage!.Select(ChebyshevApproximation.Flatten2D).ToArray(),
                     BuildTime = p.BuildTime,
                     NEvaluations = p.NEvaluations,
+                    AdaptiveErrorEstimate = ErrorThreshold.HasValue ? p.ErrorEstimate() : null,
                 };
                 return ps;
             }).ToArray(),
@@ -1087,6 +1088,9 @@ public class ChebyshevSpline
                 BuildTime = ps.BuildTime,
                 NEvaluations = ps.NEvaluations,
             };
+
+            if (ps.AdaptiveErrorEstimate is double observed)
+                piece.SetCachedErrorEstimate(observed);
 
             // Reconstruct diff matrices
             piece.DiffMatricesStorage = new double[ps.NumDimensions][,];
@@ -1861,7 +1865,7 @@ public class ChebyshevSpline
                             skip = true;
                             break;
                         }
-                        if (Math.Abs(overlapLo - pieceLo) < 1e-14 && Math.Abs(overlapHi - pieceHi) < 1e-14)
+                        if (overlapLo == pieceLo && overlapHi == pieceHi)
                             pieceBounds[d] = null;
                         else
                             pieceBounds[d] = (overlapLo, overlapHi);
@@ -1953,7 +1957,7 @@ public class ChebyshevSpline
                             double overlapHi = Math.Min(bd.Value.hi, pieceHi);
                             if (overlapLo >= overlapHi)
                                 continue;
-                            if (Math.Abs(overlapLo - pieceLo) < 1e-14 && Math.Abs(overlapHi - pieceHi) < 1e-14)
+                            if (overlapLo == pieceLo && overlapHi == pieceHi)
                                 integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
                             else
                                 integrated.Add((ChebyshevApproximation)piece.Integrate(
@@ -2003,7 +2007,7 @@ public class ChebyshevSpline
                         double overlapHi = Math.Min(bd.Value.hi, pieceHi);
                         if (overlapLo >= overlapHi)
                             continue;
-                        if (Math.Abs(overlapLo - pieceLo) < 1e-14 && Math.Abs(overlapHi - pieceHi) < 1e-14)
+                        if (overlapLo == pieceLo && overlapHi == pieceHi)
                             integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
                         else
                             integrated.Add((ChebyshevApproximation)piece.Integrate(
@@ -2950,6 +2954,7 @@ public class ChebyshevSpline
         public double[][] DiffMatrices { get; set; } = Array.Empty<double[]>();
         public double BuildTime { get; set; }
         public int NEvaluations { get; set; }
+        public double? AdaptiveErrorEstimate { get; set; }
     }
 }
 

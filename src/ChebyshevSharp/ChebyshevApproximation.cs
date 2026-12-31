@@ -582,7 +582,7 @@ public class ChebyshevApproximation
             int exactIdx = -1;
             for (int i = 0; i < lastDim; i++)
             {
-                if (Math.Abs(x - _nodeArrays[d][i]) < 1e-14)
+                if (x == _nodeArrays[d][i])
                 {
                     exactIdx = i;
                     break;
@@ -662,7 +662,7 @@ public class ChebyshevApproximation
                 int exactIdx = -1;
                 for (int j = 0; j < lastDim; j++)
                 {
-                    if (Math.Abs(x - _nodeArrays[d][j]) < 1e-14)
+                    if (x == _nodeArrays[d][j])
                     {
                         exactIdx = j;
                         break;
@@ -748,7 +748,7 @@ public class ChebyshevApproximation
             int exactIdx = -1;
             for (int i = 0; i < _nNodes[d]; i++)
             {
-                if (Math.Abs(x - _nodeArrays[d][i]) < 1e-14)
+                if (x == _nodeArrays[d][i])
                 {
                     exactIdx = i;
                     break;
