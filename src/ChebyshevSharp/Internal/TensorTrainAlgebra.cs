@@ -181,6 +181,19 @@ internal static class TensorTrainAlgebra
         return result;
     }
 
+    // QR and SVD have absolute numerical limits even when the requested
+    // truncation is relative. Normalize each temporary unfolding, then apply
+    // its scale once to the factor passed on to the neighboring core.
+    private static double NormalizeUnfolding(MathNet.Numerics.LinearAlgebra.Double.DenseMatrix matrix)
+    {
+        double[] values = matrix.Values;
+        double scale = values.Max(Math.Abs);
+        if (scale == 0) return 1;
+        for (int i = 0; i < values.Length; i++)
+            values[i] /= scale;
+        return scale;
+    }
+
     /// <summary>
     /// Round TT to lower rank via TT-SVD recompression. Right-to-left QR sweep
     /// (right-canonicalize cores d-1..1) followed by left-to-right SVD truncation
@@ -210,6 +223,7 @@ internal static class TensorTrainAlgebra
                     for (int p = 0; p < rR; p++)
                         Mt[j * rR + p, i] = result[k][i, j, p];
             var Mtm = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.OfArray(Mt);
+            double scale = NormalizeUnfolding(Mtm);
             var (Q, R) = MatrixFactorization.ReducedQr(Mtm);
             int newRL = Q.ColumnCount;
             var newCk = new TensorTrainKernel.TtCore(newRL, n, rR);
@@ -228,7 +242,7 @@ internal static class TensorTrainAlgebra
                         double s = 0;
                         for (int sIdx = 0; sIdx < rL; sIdx++)
                             s += prev[i, j, sIdx] * R[r, sIdx];
-                        newPrev[i, j, r] = s;
+                        newPrev[i, j, r] = s * scale;
                     }
             result[k] = newCk;
             result[k - 1] = newPrev;
@@ -244,7 +258,8 @@ internal static class TensorTrainAlgebra
                     for (int p = 0; p < rR; p++)
                         Mat.At(i * n + j, p, result[k][i, j, p]);
 
-            var svd = Mat.Svd(computeVectors: true);
+            double scale = NormalizeUnfolding(Mat);
+            var svd = MatrixFactorization.ThinSvd(Mat);
             var U = svd.U; var S = svd.S; var Vt = svd.VT;
             int sLen = S.Count;
             int keep = Math.Min(maxRank, sLen);
@@ -278,7 +293,7 @@ internal static class TensorTrainAlgebra
                         double sAcc = 0;
                         for (int sIdx = 0; sIdx < rR; sIdx++)
                             sAcc += S[r] * Vt[r, sIdx] * nextC[sIdx, j, p];
-                        newNext[r, j, p] = sAcc;
+                        newNext[r, j, p] = sAcc * scale;
                     }
             result[k + 1] = newNext;
         }
@@ -358,7 +373,8 @@ internal static class TensorTrainAlgebra
                 matData[row, col] = Mt[row * cols + col];
 
         var matrix = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.OfArray(matData);
-        var svd = matrix.Svd(true);
+        double scale = NormalizeUnfolding(matrix);
+        var svd = MatrixFactorization.ThinSvd(matrix);
         var U = svd.U;
         var S = svd.S;
         var Vh = svd.VT;
@@ -385,7 +401,7 @@ internal static class TensorTrainAlgebra
         var aNewData = new double[aNewLength];
         for (int row = 0; row < rows; row++)
             for (int k = 0; k < keep; k++)
-                aNewData[row * keep + k] = U[row, k] * S[k];
+                aNewData[row * keep + k] = U[row, k] * S[k] * scale;
 
         int bNewLength = TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(new[] { keep, nA, rR }, nameof(TtSwapAdjacent)),

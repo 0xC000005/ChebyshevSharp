@@ -5,11 +5,8 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - src/ChebyshevSharp/ChebyshevTT.cs
-      - src/ChebyshevSharp/Internal/ExtrudeSlice.cs
-      - src/ChebyshevSharp/Internal/TensorShape.cs
-      - src/ChebyshevSharp/Internal/Calculus.cs
-      - src/ChebyshevSharp/Internal/TensorTrainKernel.cs
+      - 'src/ChebyshevSharp/**/*.cs'
+      - 'tests/ChebyshevSharp.Tests/**/*.cs'
       - tests/ChebyshevSharp.Tests/stryker-config.json
       - .github/workflows/mutation.yml
 

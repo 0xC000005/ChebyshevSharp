@@ -53,7 +53,7 @@ For a *known* kink (a strike, a barrier, an exercise boundary already located by
 ## SobolIndices
 
 Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no extra evaluations beyond what's already in `TensorValues`.
-The reported variance uses the Chebyshev orthogonality weight on each normalized input dimension, not a sampled uniform input distribution.
+The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution.
 
 ```csharp
 double F(double[] p, object? _) => Math.Sin(p[0]) + p[1] * p[2];
@@ -87,8 +87,8 @@ the variance under the Chebyshev weight is the weighted energy of all non-consta
 $$
 V = \sum_{\alpha \ne 0} c_\alpha^2 \prod_{j=1}^{d} \langle T_{\alpha_j}, T_{\alpha_j}\rangle,
 \qquad
-\langle T_0,T_0\rangle=\pi,\quad
-\langle T_k,T_k\rangle=\pi/2\ (k>0).
+\langle T_0,T_0\rangle=1,\quad
+\langle T_k,T_k\rangle=1/2\ (k>0).
 $$
 
 First-order energy for dimension $j$ sums coefficients with $\alpha_j>0$ and all other degrees zero — the main-effect (first-order) index of Sobol (2001). Total-order energy for dimension $j$ sums every coefficient with $\alpha_j>0$ — the total-effect (total-order) index introduced by Homma & Saltelli (1996), with the efficient estimator of Saltelli et al. (2010). The two are distinct: $S_j \le S_{T_j}$, with equality only when dimension $j$ has no interactions. `ChebyshevTT.SobolIndices()` computes the same quantities by contracting TT coefficient cores, avoiding dense coefficient materialization.

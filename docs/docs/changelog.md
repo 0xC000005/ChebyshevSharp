@@ -16,7 +16,68 @@ how-to guides, and API reference.
 
 ## [Unreleased]
 
+### Changed
+
+- **Compatibility change.** Arithmetic and TT inner products now use the same
+  scale- and width-dependent domain comparison. Reuse identical bounds when
+  building models to combine. Previously accepted grid shifts may now raise an
+  error, while small rounding differences can pass formerly exact comparisons.
+- Adaptive construction checks values at interior points off the build
+  grid. Evaluation counts and selected grid sizes may increase.
+
+- **Breaking numerical change.** Sobol variance now uses a probability measure.
+  To convert prior dense or TT results, divide by π^d for d dimensions.
+  For splines, also divide by the domain volume. The index ratios need no rescaling.
+- TT-Cross now starts with distinct columns and can recover missing directions
+  using the largest sampled residual on later sweeps. A fixed seed can produce
+  a different fit and evaluation count than in earlier versions.
+
 ### Fixed
+
+- Evaluation and slicing now rescale barycentric terms near nodes. A finite
+  query just beside a root could otherwise produce infinity or NaN even
+  for a linear function.
+- Adaptive validation skips capped probes that round onto endpoints or nodes
+  and rejects grids whose required roots round onto endpoints.
+- On narrow intervals, evaluation and slicing distinguish nearby points from
+  stored nodes. Splines distinguish knots from nearby points and integrate
+  partial pieces with the requested bounds.
+- JSON round trips retain the validation estimate for dense adaptive fits and
+  each adaptive spline piece. Dense `Clone()` also retains it. Older files
+  without this field use the coefficient tail.
+- TT rounding, addition and reordering preserve the scale of small and large
+  signals during QR and SVD.
+- TT-SVD rescales its input before factorization so small signals survive
+  both function builds and `FromValues`.
+
+- ALS uses scaled least-squares targets and stable relative norms. Very small
+  signals could stop at too low a rank, and large signals could overflow
+  during a sweep or residual check.
+
+- Atomic binary saves follow symbolic links and respect the Unix creation mask
+  for new files. Relative file links reached through a directory alias now
+  resolve from the physical directory, avoiding writes to an unrelated file.
+
+- TT-Cross preserves weak interactions at tight tolerances by lowering the
+  relative singular value cutoff when the requested tolerance is below 1e-12.
+- Adaptive builds check capped axes and multi-axis aliasing, reject invalid
+  mixed node counts and include validation calls in the reported cost.
+- Binary saves reject non-finite tensor values and replace the destination
+  only after the complete file has been written and closed. Saves refuse
+  read-only targets and preserve existing Unix access bits.
+- Tensor-train operations preserve the descriptor, additional data and
+  derivative limit. Addition and subtraction retain the larger rank budget.
+  Reordered extrusion checks the requested axis before mapping it.
+- Rectangular tensor-train factorizations use reduced singular vectors to
+  avoid allocating a square matrix on the longer dimension.
+- Barycentric weights use scaled distances between the stored nodes.
+  This preserves values and derivatives on short intervals far from zero
+  and avoids overflowing products on very wide or narrow intervals.
+- Deferred fixed grids now materialize their nodes on demand. Unresolved
+  adaptive grids require a build before querying evaluation points.
+- TT-Cross compares candidates on a fixed set, keeps small improvements
+  and checks every entry on grids of up to 64 points. Larger grids use a
+  second sample for verification. Inspect `tt.CrossDiagnostics` for residuals and stop reason.
 - All four `Integrate` methods now pair bounds with dimensions in caller order.
   If you previously sorted bounds separately, pass the dimensions in that same order.
 - `ChebyshevSpline.SobolIndices()` no longer throws `ArgumentOutOfRangeException` on constant

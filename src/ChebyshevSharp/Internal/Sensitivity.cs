@@ -11,8 +11,8 @@ internal static class Sensitivity
     // erased by a fixed absolute cutoff.
     private const double RelativeVarianceNoiseFloor = 1e-28;
 
-    /// <summary>Chebyshev T_n inner product norm² under weight 1/√(1-x²) on [-1,1].</summary>
-    private static double ChebyshevNormSquared(int n) => n == 0 ? Math.PI : Math.PI / 2.0;
+    /// <summary>Chebyshev T_n inner product norm² under probability density 1/(π√(1-x²)) on [-1,1].</summary>
+    private static double ChebyshevNormSquared(int n) => n == 0 ? 1.0 : 0.5;
 
     /// <summary>Multi-D inner product norm² = ∏ per-dim norms.</summary>
     private static double MultiIndexNormSquared(int[] alpha)
@@ -190,42 +190,36 @@ internal static class Sensitivity
             throw new ArgumentException(
                 $"intervalLengths.Length={intervalLengths.Length} != pieceShape.Length={nDim}.");
 
-        var totalLengths = new double[nDim];
+        var probabilities = new double[nDim][];
         for (int d = 0; d < nDim; d++)
         {
             if (intervalLengths[d].Length != pieceShape[d])
                 throw new ArgumentException(
                     $"intervalLengths[{d}].Length={intervalLengths[d].Length} != pieceShape[{d}]={pieceShape[d]}.");
+            double total = 0;
             for (int i = 0; i < intervalLengths[d].Length; i++)
             {
                 double length = intervalLengths[d][i];
                 if (!double.IsFinite(length) || length <= 0.0)
                     throw new ArgumentException("interval lengths must be finite and positive.");
-                totalLengths[d] += length;
+                total += length;
             }
+            probabilities[d] = Array.ConvertAll(intervalLengths[d], length => length / total);
         }
 
         var pieceIndices = new int[totalPieces][];
-        double totalVolume = 1.0;
-        double totalMeasure = 1.0;
-        for (int d = 0; d < nDim; d++)
-        {
-            totalVolume *= totalLengths[d];
-            totalMeasure *= totalLengths[d] * Math.PI;
-        }
-
         double weightedMeanSum = 0.0;
         double totalWeightedSquared = 0.0;
         double withinPieceEnergy = 0.0;
-        var pieceVolumes = new double[totalPieces];
+        var pieceWeights = new double[totalPieces];
         for (int flatPiece = 0; flatPiece < totalPieces; flatPiece++)
         {
             int[] pieceIndex = UnravelIndex(flatPiece, pieceShape);
             pieceIndices[flatPiece] = pieceIndex;
 
-            double volume = 1.0;
+            double pieceWeight = 1.0;
             for (int d = 0; d < nDim; d++)
-                volume *= intervalLengths[d][pieceIndex[d]];
+                pieceWeight *= probabilities[d][pieceIndex[d]];
 
             int[] coeffShape = pieceCoeffShapes[flatPiece];
             double[] coeffs = pieceCoeffs[flatPiece];
@@ -237,8 +231,8 @@ internal static class Sensitivity
                 throw new ArgumentException(
                     $"pieceCoeffs[{flatPiece}].Length={coeffs.Length} does not match prod(pieceCoeffShapes[{flatPiece}])={expectedCoeffLength}.");
 
-            pieceVolumes[flatPiece] = volume;
-            weightedMeanSum += volume * coeffs[0];
+            pieceWeights[flatPiece] = pieceWeight;
+            weightedMeanSum += pieceWeight * coeffs[0];
             for (long flatCoeff = 0; flatCoeff < coeffs.Length; flatCoeff++)
             {
                 double coeff = coeffs[flatCoeff];
@@ -248,7 +242,7 @@ internal static class Sensitivity
 
                 if (coeff == 0.0) continue;
                 int[] alpha = UnravelIndex(flatCoeff, coeffShape);
-                double energy = volume * coeff * coeff * MultiIndexNormSquared(alpha);
+                double energy = pieceWeight * coeff * coeff * MultiIndexNormSquared(alpha);
                 totalWeightedSquared += energy;
                 if (flatCoeff != 0) withinPieceEnergy += energy;
             }
@@ -258,13 +252,12 @@ internal static class Sensitivity
         // of the piece means around the global mean. Both terms are sums of non-negative
         // numbers; the algebraically equal form totalWeightedSquared - measure * mean^2
         // cancels catastrophically for functions with a large constant offset.
-        double globalMean = weightedMeanSum / totalVolume;
-        double meanNormSquared = totalMeasure / totalVolume;
+        double globalMean = weightedMeanSum;
         double betweenPieceEnergy = 0.0;
         for (int flatPiece = 0; flatPiece < totalPieces; flatPiece++)
         {
             double deviation = pieceCoeffs[flatPiece][0] - globalMean;
-            betweenPieceEnergy += pieceVolumes[flatPiece] * meanNormSquared * deviation * deviation;
+            betweenPieceEnergy += pieceWeights[flatPiece] * deviation * deviation;
         }
         double variance = withinPieceEnergy + betweenPieceEnergy;
         if (IsNumericalZeroVariance(variance, totalWeightedSquared))
@@ -282,8 +275,7 @@ internal static class Sensitivity
                 pieceCoeffShapes,
                 pieceShape,
                 pieceIndices,
-                intervalLengths,
-                totalLengths);
+                probabilities);
 
             double complementEnergy = ComplementProjectionEnergy(
                 d,
@@ -292,8 +284,7 @@ internal static class Sensitivity
                 pieceCoeffShapes,
                 pieceShape,
                 pieceIndices,
-                intervalLengths,
-                totalLengths);
+                probabilities);
 
             double totalEnergy = variance - complementEnergy;
             if (totalEnergy < 0.0 && totalEnergy > -Math.Abs(variance) * 1e-12)
@@ -319,21 +310,11 @@ internal static class Sensitivity
         int[][] pieceCoeffShapes,
         int[] pieceShape,
         int[][] pieceIndices,
-        double[][] intervalLengths,
-        double[] totalLengths)
+        double[][] probabilities)
     {
         var projectedCoeffs = new double[pieceShape[dim]][];
         for (int interval = 0; interval < projectedCoeffs.Length; interval++)
             projectedCoeffs[interval] = Array.Empty<double>();
-
-        double measureOther = 1.0;
-        double volumeOther = 1.0;
-        for (int d = 0; d < pieceShape.Length; d++)
-        {
-            if (d == dim) continue;
-            measureOther *= totalLengths[d] * Math.PI;
-            volumeOther *= totalLengths[d];
-        }
 
         for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
         {
@@ -349,9 +330,8 @@ internal static class Sensitivity
             for (int d = 0; d < pieceShape.Length; d++)
             {
                 if (d == dim) continue;
-                weight *= intervalLengths[d][pieceIndex[d]];
+                weight *= probabilities[d][pieceIndex[d]];
             }
-            weight /= volumeOther;
 
             var alpha = new int[coeffShape.Length];
             for (int mode = 0; mode < coeffShape[dim]; mode++)
@@ -364,18 +344,18 @@ internal static class Sensitivity
         double univariateEnergy = 0.0;
         for (int interval = 0; interval < projectedCoeffs.Length; interval++)
         {
-            double length = intervalLengths[dim][interval];
+            double probability = probabilities[dim][interval];
             var coeffs = projectedCoeffs[interval];
             if (coeffs.Length == 0)
                 continue;
 
             double meanDelta = coeffs[0] - globalMean;
-            univariateEnergy += length * meanDelta * meanDelta * ChebyshevNormSquared(0);
+            univariateEnergy += probability * meanDelta * meanDelta;
             for (int mode = 1; mode < coeffs.Length; mode++)
-                univariateEnergy += length * coeffs[mode] * coeffs[mode] * ChebyshevNormSquared(mode);
+                univariateEnergy += probability * coeffs[mode] * coeffs[mode] * ChebyshevNormSquared(mode);
         }
 
-        return measureOther * univariateEnergy;
+        return univariateEnergy;
     }
 
     private static double ComplementProjectionEnergy(
@@ -385,8 +365,7 @@ internal static class Sensitivity
         int[][] pieceCoeffShapes,
         int[] pieceShape,
         int[][] pieceIndices,
-        double[][] intervalLengths,
-        double[] totalLengths)
+        double[][] probabilities)
     {
         int nDim = pieceShape.Length;
         if (nDim == 1) return 0.0;
@@ -425,7 +404,7 @@ internal static class Sensitivity
             int[] coeffShape = pieceCoeffShapes[flatPiece];
             double[] coeffs = pieceCoeffs[flatPiece];
             int[] compCoeffShape = complementCoeffShapes[compFlat];
-            double weight = intervalLengths[dim][pieceIndex[dim]] / totalLengths[dim];
+            double weight = probabilities[dim][pieceIndex[dim]];
 
             for (long flatCoeff = 0; flatCoeff < coeffs.Length; flatCoeff++)
             {
@@ -448,27 +427,27 @@ internal static class Sensitivity
         for (int compFlat = 0; compFlat < complementPieceCount; compFlat++)
         {
             int[] compPieceIndex = UnravelIndex(compFlat, complementPieceShape);
-            double compVolume = 1.0;
+            double compWeight = 1.0;
             for (int src = 0, dst = 0; src < nDim; src++)
             {
                 if (src == dim) continue;
-                compVolume *= intervalLengths[src][compPieceIndex[dst]];
+                compWeight *= probabilities[src][compPieceIndex[dst]];
                 dst++;
             }
 
             int[] compCoeffShape = complementCoeffShapes[compFlat];
             projected[compFlat].TryGetValue(0L, out double pieceMean);
             double meanDelta = pieceMean - globalMean;
-            complementVariance += compVolume * meanDelta * meanDelta * MultiIndexNormSquared(new int[nDim - 1]);
+            complementVariance += compWeight * meanDelta * meanDelta;
             foreach (var kvp in projected[compFlat])
             {
                 if (kvp.Key == 0L) continue;
                 int[] alpha = UnravelIndex(kvp.Key, compCoeffShape);
-                complementVariance += compVolume * kvp.Value * kvp.Value * MultiIndexNormSquared(alpha);
+                complementVariance += compWeight * kvp.Value * kvp.Value * MultiIndexNormSquared(alpha);
             }
         }
 
-        return totalLengths[dim] * Math.PI * complementVariance;
+        return complementVariance;
     }
 
     private static int RavelComplementPiece(int[] pieceIndex, int removedDim, int[] complementPieceShape)
@@ -502,17 +481,16 @@ internal static class Sensitivity
     internal static SobolResult ComputeSobolFromTtCores(TensorTrainKernel.TtCore[] cores)
     {
         int d = cores.Length;
-        double pi = Math.PI;
 
         // Per-dim Chebyshev inner-product weights:
-        // w[k][0] = π,  w[k][p ≥ 1] = π/2
+        // w[k][0] = 1,  w[k][p ≥ 1] = 1/2
         var wFull = new double[d][];
         for (int k = 0; k < d; k++)
         {
             int nk = cores[k].NNodes;
             wFull[k] = new double[nk];
-            for (int p = 0; p < nk; p++) wFull[k][p] = pi / 2.0;
-            wFull[k][0] = pi;
+            for (int p = 1; p < nk; p++) wFull[k][p] = 0.5;
+            wFull[k][0] = 1.0;
         }
 
         // ---- constant term c_0 (all-zero multi-index)
@@ -533,7 +511,7 @@ internal static class Sensitivity
             v = vnew;
         }
         double c0 = v[0];  // scalar since rRight of last core == 1
-        double constantWeightedSquared = c0 * c0 * Math.Pow(pi, d);
+        double constantWeightedSquared = c0 * c0;
         double variance = ContractNonconstantWeightedSquared(cores, wFull);
         double totalWeightedSquared = constantWeightedSquared + variance;
 
@@ -649,9 +627,7 @@ internal static class Sensitivity
                 }
                 sumSquared += coefM * coefM;
             }
-            // weight: (π/2) * π^(d-1)
-            double weightFirst = (pi / 2.0) * Math.Pow(pi, d - 1);
-            firstOrder[j] = sumSquared * weightFirst / variance;
+            firstOrder[j] = sumSquared * 0.5 / variance;
 
             // ---- total-order energy[j]:
             // sum every weighted coefficient where alpha_j > 0. Computing this

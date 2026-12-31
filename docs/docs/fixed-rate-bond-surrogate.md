@@ -405,7 +405,7 @@ fail even when each one-dimensional slide is well resolved.
 
 | Model | Build evals | Max PV relative error | Max maturity-sensitivity relative error | Max rel. error in $\partial^2 Q/(\partial c\,\partial T)$ |
 | --- | ---: | ---: | ---: | ---: |
-| TensorTrain | 5,274 | 17.72% | 461.43% | 49.10% |
+| TensorTrain | 17,561 | 4.84% | 146.92% | 76.23% |
 | Slider | 186 | 92.64% | 154.35% | 100.00% |
 
 The structural sanity checks pass: a 10-year bond has zero direct sensitivity
@@ -455,7 +455,7 @@ $$
 
 | Model | Max PV relative error on arbitrary 60-pillar bumps | Max maturity-sensitivity relative error | Max rel. error in $\partial^2 Q/(\partial c\,\partial T)$ | Max PV relative error on factor-aligned scenarios |
 | --- | ---: | ---: | ---: | ---: |
-| Stronger global TT | 12.36% | 256.28% | 80.99% | 11.85% |
+| Stronger global TT | 8.31% | 67.73% | 53.01% | 0.30% |
 | Grouped Slider | 8.48% | 327.65% | 75.20% | 5.85% |
 | Curve-factor tensor | 4.70% | 90.42% | 59.04% | 0.59% |
 | Semiannual bucketed curve-factor tensor | 4.73% | 87.72% | 56.94% | 0.58% |
@@ -523,7 +523,7 @@ $$
 
 This is mathematically useful because it says coupon does not need to be learned
 as a hard nonlinear Chebyshev axis. But it does not solve maturity. A global
-decomposed TT still reports `456.94%` max maturity-sensitivity relative error
+decomposed TT still reports `66.47%` max maturity-sensitivity relative error
 in the benchmark.
 
 **Lesson:** coupon was never the hard nonlinear coordinate. Removing it from
@@ -596,12 +596,12 @@ sensitivity:
 
 | Candidate | Internal dims | Build evals | Max PV relative error | Max 10Y DV01 relative error | Max maturity-sensitivity relative error | Max rel. error in $\partial^2 Q/(\partial c\,\partial T)$ |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 10Y active-pillar TT | 23 | 2,014 | 1.53% | 9.83% | 132.88% | 120.33% |
-| Narrow 10Y active-pillar TT | 23 | 3,566 | 0.48% | 1.03% | 161.90% | 10.98% |
+| 10Y active-pillar TT | 23 | 3,128 | 0.25% | 4.38% | 88.83% | 8.66% |
+| Narrow 10Y active-pillar TT | 23 | 9,448 | 0.04% | 1.10% | 30.96% | 14.35% |
 
 The fixed-trade control is the clearest positive result from this family. If
 coupon and maturity are fixed and only the active curve pillars vary, a
-curve-only TT uses 21 internal dimensions and 837 build evaluations, with max
+curve-only TT uses 21 internal dimensions and 900 build evaluations, with max
 PV absolute error `1.796590E-004` and effectively zero displayed PV/DV01
 relative error. That is a good recipe for a known trade under repeated curve
 scenarios. It is not the same problem as a parametric new-bond surface over

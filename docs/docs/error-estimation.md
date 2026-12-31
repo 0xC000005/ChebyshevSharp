@@ -12,6 +12,14 @@ is without comparing against the true function at thousands of test points.
 values already stored by the interpolant. It computes Chebyshev coefficients
 from 1-D slices on demand and caches the resulting estimate.
 
+Adaptive builds also check the function between nodes. The reported estimate
+includes the observed validation error, which can be much larger than the
+coefficient tail on an under-resolved grid. Dense `Clone()` preserves this
+estimate. JSON saves it for dense fits and for each adaptive spline piece.
+The portable binary format and older JSON files without the estimate can
+only recover the coefficient tail.
+Neither diagnostic bounds the error across the whole domain.
+
 This is useful for:
 
 - **Validating node counts** -- check whether your grid is fine enough before deploying.

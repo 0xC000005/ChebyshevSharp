@@ -193,19 +193,16 @@ public class ChebyshevApproximation
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
-        if (!deferBuild)
-        {
-            // Generate Chebyshev nodes for each dimension
-            _nodeArrays = new double[numDimensions][];
-            for (int d = 0; d < numDimensions; d++)
-            {
-                _nodeArrays[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
-            }
-        }
-        else
-        {
-            _nodeArrays = Array.Empty<double[]>();
-        }
+        if (!deferBuild) EnsureGridNodes();
+    }
+
+    private void EnsureGridNodes()
+    {
+        if (_nodeArrays.Length != 0) return;
+        var nodes = new double[NumDimensions][];
+        for (int d = 0; d < NumDimensions; d++)
+            nodes[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
+        _nodeArrays = nodes;
     }
 
     // Internal parameterless constructor for factories
@@ -266,6 +263,8 @@ public class ChebyshevApproximation
             if (resolved.Length != numDimensions)
                 throw new ArgumentException(
                     $"len(nNodes)={resolved.Length} must equal numDimensions={numDimensions}");
+            if (resolved.Any(n => n <= 0))
+                throw new ArgumentException("Explicit nNodes entries must be positive.", nameof(nNodes));
             if (resolved.Any(n => n == null) && errorThreshold == null)
                 throw new ArgumentException(
                     "Null entries in nNodes require errorThreshold to be set (auto-N mode).");
@@ -361,12 +360,13 @@ public class ChebyshevApproximation
     /// Build on the already-resolved (all-int) grid. The original Build() body,
     /// extracted so the doubling loop can call it once per iteration.
     /// </summary>
-    internal void BuildFixedGrid(bool verbose = true)
+    internal void BuildFixedGrid(bool verbose = true, double[]? sampled = null)
     {
         int total = TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(_nNodes, nameof(BuildFixedGrid)),
             nameof(BuildFixedGrid),
             _nNodes);
+        EnsureGridNodes();
 
         if (verbose)
             Console.WriteLine($"Building {NumDimensions}D Chebyshev approximation ({total:N0} evaluations)...");
@@ -374,33 +374,15 @@ public class ChebyshevApproximation
         var sw = Stopwatch.StartNew();
         _cachedErrorEstimate = null;
 
-        // Step 1: Materialize the full points array (C-order / ndindex), then
-        // evaluate sequentially or in parallel via ParallelBuild.
-        var points = new double[total][];
-        int[] indices = new int[NumDimensions];
-        for (int flat = 0; flat < total; flat++)
-        {
-            int rem = flat;
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
-            }
-            var pt = new double[NumDimensions];
-            for (int d = 0; d < NumDimensions; d++)
-                pt[d] = _nodeArrays[d][indices[d]];
-            points[flat] = pt;
-        }
-        var tensorValues = Internal.ParallelBuild.EvaluateInParallel(
-            Function!, points, _additionalData, _nWorkers, _progress);
+        var tensorValues = sampled ?? SampleFixedGrid(total);
         ValidateFiniteBuildValues(tensorValues);
         _tensorValues = tensorValues;
-        NEvaluations = total;
+        NEvaluations = sampled == null ? total : 0;
 
         // Step 2: Pre-compute barycentric weights
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.ComputeBarycentricWeights(_nodeArrays[d]);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
 
         // Step 3: Pre-compute differentiation matrices
         _diffMatrices = new double[NumDimensions][,];
@@ -420,6 +402,31 @@ public class ChebyshevApproximation
         }
 
         _isConstructionFinished = true;
+    }
+
+    internal double[] EvaluateGrid(double[][] points, IProgress<int>? progress = null) =>
+        Internal.ParallelBuild.EvaluateInParallel(Function!, points, _additionalData, _nWorkers, progress);
+
+    private double[] SampleFixedGrid(int total)
+    {
+        // Step 1: Materialize the full points array (C-order / ndindex), then
+        // evaluate sequentially or in parallel via ParallelBuild.
+        var points = new double[total][];
+        int[] indices = new int[NumDimensions];
+        for (int flat = 0; flat < total; flat++)
+        {
+            int rem = flat;
+            for (int d = NumDimensions - 1; d >= 0; d--)
+            {
+                indices[d] = rem % _nNodes[d];
+                rem /= _nNodes[d];
+            }
+            var pt = new double[NumDimensions];
+            for (int d = 0; d < NumDimensions; d++)
+                pt[d] = _nodeArrays[d][indices[d]];
+            points[flat] = pt;
+        }
+        return EvaluateGrid(points, _progress);
     }
 
     private static void ValidateFiniteBuildValues(double[] values)
@@ -453,65 +460,34 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
-        // Current working data and its shape
         double[] current = _tensorValues;
-        int[] currentShape = (int[])_nNodes.Clone();
-
-        for (int d = NumDimensions - 1; d >= 0; d--)
+        for (int d = NumDimensions - 1; d > 0; d--)
         {
-            double x = point[d];
-            int deriv = derivativeOrder[d];
-            double[] nodes = _nodeArrays[d];
-            double[] weights = _weights![d];
-            double[,] diffMatrix = _diffMatrices![d];
-            int nNodesD = _nNodes[d];
-
-            if (d == 0)
+            int columns = _nNodes[d];
+            int rows = current.Length / columns;
+            if (derivativeOrder[d] == 0)
             {
-                // Last dimension: current is 1D (length = nNodesD)
-                if (deriv == 0)
-                    return BarycentricKernel.BarycentricInterpolate(x, nodes, current, weights);
-                else
-                    return BarycentricKernel.BarycentricDerivativeAnalytical(x, nodes, current, weights, diffMatrix, deriv);
+                // All rows share the same coordinate and interpolation basis.
+                var basis = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
+                current = BarycentricKernel.InterpolateLastAxis(current, rows, columns, basis, useBlas: false);
+                continue;
             }
-            else
+
+            var next = new double[rows];
+            var values = new double[columns];
+            for (int i = 0; i < rows; i++)
             {
-                // Compute size of leading dimensions
-                int leadSize = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(currentShape.Take(d), nameof(Eval)),
-                    nameof(Eval));
-
-                // Contract dimension d
-                double[] next = new double[leadSize];
-                for (int idx = 0; idx < leadSize; idx++)
-                {
-                    // Extract 1D slice along dimension d
-                    double[] values1d = new double[nNodesD];
-
-                    // The flat index for current[idx, :, 0, 0, ...] along dim d
-                    // Shape of current: currentShape[0..d] (d+1 dimensions, dims after d are already contracted)
-                    // Actually current at this stage has shape currentShape[0..d]
-                    for (int k = 0; k < nNodesD; k++)
-                    {
-                        values1d[k] = current[idx * nNodesD + k];
-                    }
-
-                    if (deriv == 0)
-                        next[idx] = BarycentricKernel.BarycentricInterpolate(x, nodes, values1d, weights);
-                    else
-                        next[idx] = BarycentricKernel.BarycentricDerivativeAnalytical(x, nodes, values1d, weights, diffMatrix, deriv);
-                }
-
-                current = next;
-                // Update shape: remove dimension d
-                int[] newShape = new int[d];
-                for (int i = 0; i < d; i++)
-                    newShape[i] = currentShape[i];
-                currentShape = newShape;
+                Array.Copy(current, i * columns, values, 0, columns);
+                next[i] = BarycentricKernel.BarycentricDerivativeAnalytical(
+                    point[d], _nodeArrays[d], values, _weights![d], _diffMatrices![d], derivativeOrder[d]);
             }
+            current = next;
         }
 
-        return current[0]; // Should not reach here normally
+        return derivativeOrder[0] == 0
+            ? BarycentricKernel.BarycentricInterpolate(point[0], _nodeArrays[0], current, _weights![0])
+            : BarycentricKernel.BarycentricDerivativeAnalytical(
+                point[0], _nodeArrays[0], current, _weights![0], _diffMatrices![0], derivativeOrder[0]);
     }
 
     /// <summary>
@@ -571,43 +547,8 @@ public class ChebyshevApproximation
                     current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
             }
 
-            // Barycentric contraction along last axis
-            int exactIdx = -1;
-            for (int i = 0; i < lastDim; i++)
-            {
-                if (Math.Abs(x - _nodeArrays[d][i]) < 1e-14)
-                {
-                    exactIdx = i;
-                    break;
-                }
-            }
-
-            if (exactIdx >= 0)
-            {
-                // Exact node: extract every leadSize-th element
-                double[] result = new double[leadSize];
-                for (int i = 0; i < leadSize; i++)
-                    result[i] = current[i * lastDim + exactIdx];
-                current = result;
-            }
-            else
-            {
-                // Barycentric formula: compute normalized weights inline
-                double[] wNorm = new double[lastDim];
-                double sumW = 0.0;
-                for (int i = 0; i < lastDim; i++)
-                {
-                    double wod = _weights![d][i] / (x - _nodeArrays[d][i]);
-                    wNorm[i] = wod;
-                    sumW += wod;
-                }
-                double invSumW = 1.0 / sumW;
-                for (int i = 0; i < lastDim; i++)
-                    wNorm[i] *= invSumW;
-
-                current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm);
-            }
-
+            var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
+            current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
             totalSize = leadSize;
         }
 
@@ -651,41 +592,8 @@ public class ChebyshevApproximation
                 int lastDim = _nNodes[d];
                 int leadSize = curSize / lastDim;
 
-                // Barycentric contraction along last axis (no diff-matrix here — already hoisted)
-                int exactIdx = -1;
-                for (int j = 0; j < lastDim; j++)
-                {
-                    if (Math.Abs(x - _nodeArrays[d][j]) < 1e-14)
-                    {
-                        exactIdx = j;
-                        break;
-                    }
-                }
-
-                if (exactIdx >= 0)
-                {
-                    double[] res = new double[leadSize];
-                    for (int j = 0; j < leadSize; j++)
-                        res[j] = current[j * lastDim + exactIdx];
-                    current = res;
-                }
-                else
-                {
-                    double[] wNorm = new double[lastDim];
-                    double sumW = 0.0;
-                    for (int j = 0; j < lastDim; j++)
-                    {
-                        double wod = _weights![d][j] / (x - _nodeArrays[d][j]);
-                        wNorm[j] = wod;
-                        sumW += wod;
-                    }
-                    double invSumW = 1.0 / sumW;
-                    for (int j = 0; j < lastDim; j++)
-                        wNorm[j] *= invSumW;
-
-                    current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm);
-                }
-
+                var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
+                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
                 curSize = leadSize;
             }
 
@@ -734,44 +642,9 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
         // Pre-compute dimension info (shared across all derivative orders)
-        var dimInfo = new (bool isExact, int exactIdx, double[]? wNorm)[NumDimensions];
+        var dimInfo = new (int ExactIndex, double[]? Basis)[NumDimensions];
         for (int d = 0; d < NumDimensions; d++)
-        {
-            double x = point[d];
-            int exactIdx = -1;
-            for (int i = 0; i < _nNodes[d]; i++)
-            {
-                if (Math.Abs(x - _nodeArrays[d][i]) < 1e-14)
-                {
-                    exactIdx = i;
-                    break;
-                }
-            }
-
-            if (exactIdx >= 0)
-            {
-                dimInfo[d] = (true, exactIdx, null);
-            }
-            else
-            {
-                double[] diff = new double[_nNodes[d]];
-                for (int i = 0; i < _nNodes[d]; i++)
-                    diff[i] = x - _nodeArrays[d][i];
-
-                double[] wOverDiff = new double[_nNodes[d]];
-                double sumW = 0.0;
-                for (int i = 0; i < _nNodes[d]; i++)
-                {
-                    wOverDiff[i] = _weights![d][i] / diff[i];
-                    sumW += wOverDiff[i];
-                }
-                double[] wNorm = new double[_nNodes[d]];
-                for (int i = 0; i < _nNodes[d]; i++)
-                    wNorm[i] = wOverDiff[i] / sumW;
-
-                dimInfo[d] = (false, -1, wNorm);
-            }
-        }
+            dimInfo[d] = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
 
         double[] results = new double[derivativeOrders.Length];
         int tensorSize = _tensorValues.Length;
@@ -795,19 +668,7 @@ public class ChebyshevApproximation
                         current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
                 }
 
-                var (isExact, exactIdx, wNorm) = dimInfo[d];
-                if (isExact)
-                {
-                    double[] result = new double[leadSize];
-                    for (int i = 0; i < leadSize; i++)
-                        result[i] = current[i * lastDim + exactIdx];
-                    current = result;
-                }
-                else
-                {
-                    current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm!);
-                }
-
+                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, dimInfo[d]);
                 totalSize = leadSize;
             }
 
@@ -858,6 +719,8 @@ public class ChebyshevApproximation
     /// <summary>
     /// Estimate the supremum-norm interpolation error using Chebyshev coefficient decay.
     /// Sums per-dimension max last-coefficient magnitudes.
+    /// After adaptive construction the cached estimate also includes the largest
+    /// validation residual on the accepted or capped grid.
     /// </summary>
     /// <returns>Estimated maximum interpolation error.</returns>
     public double ErrorEstimate()
@@ -954,6 +817,7 @@ public class ChebyshevApproximation
             NEvaluations = NEvaluations,
             OriginalNNodes = OriginalNNodes,
             ErrorThreshold = ErrorThreshold,
+            AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
             MaxN = MaxN,
             Version = "0.8.0",
             Descriptor = _descriptor,
@@ -970,10 +834,11 @@ public class ChebyshevApproximation
 
     private void SaveBinary(string path)
     {
-        using var fs = File.Create(path);
-        using var w = new BinaryWriter(fs);
-        Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagApproximation);
-        Internal.PcbFormat.WriteApproximationBody(w, _domain, _nNodes, _tensorValues!);
+        Internal.PcbFormat.WriteAtomically(path, w =>
+        {
+            Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagApproximation);
+            Internal.PcbFormat.WriteApproximationBody(w, _domain, _nNodes, _tensorValues!);
+        });
     }
 
     /// <summary>
@@ -1040,7 +905,7 @@ public class ChebyshevApproximation
             _weights = state.Weights,
             BuildTime = state.BuildTime,
             NEvaluations = state.NEvaluations,
-            _cachedErrorEstimate = null,
+            _cachedErrorEstimate = state.AdaptiveErrorEstimate,
         };
 
         // Reconstruct diff matrices from flat arrays
@@ -1316,7 +1181,7 @@ public class ChebyshevApproximation
         // Barycentric weights
         obj._weights = new double[numDimensions][];
         for (int d = 0; d < numDimensions; d++)
-            obj._weights[d] = BarycentricKernel.ComputeBarycentricWeights(obj._nodeArrays[d]);
+            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d]);
 
         // Differentiation matrices
         obj._diffMatrices = new double[numDimensions][,];
@@ -1389,7 +1254,7 @@ public class ChebyshevApproximation
             shape = shapeList.ToArray();
 
             var newNodes = BarycentricKernel.MakeNodesForDim(bounds[0], bounds[1], n);
-            var newWeights = BarycentricKernel.ComputeBarycentricWeights(newNodes);
+            var newWeights = BarycentricKernel.RootWeights(newNodes);
             var newDiffMat = BarycentricKernel.ComputeDifferentiationMatrix(newNodes, newWeights);
             nodes.Insert(dimIdx, newNodes);
             weights.Insert(dimIdx, newWeights);
@@ -1931,6 +1796,8 @@ public class ChebyshevApproximation
     /// <returns>The total count of Chebyshev nodes in the tensor grid.</returns>
     public int GetNumEvaluationPoints()
     {
+        if (_nNodes.Length != NumDimensions)
+            throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
         return TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(_nNodes, nameof(GetNumEvaluationPoints)),
             nameof(GetNumEvaluationPoints),
@@ -1952,6 +1819,7 @@ public class ChebyshevApproximation
             TensorShape.CheckedProduct(new[] { num, ndim }, nameof(GetEvaluationPoints)),
             nameof(GetEvaluationPoints),
             new[] { num, ndim });
+        EnsureGridNodes();
         var points = new double[coordinateCount];
         var indices = new int[ndim];
 
@@ -2008,20 +1876,14 @@ public class ChebyshevApproximation
                 throw new ArgumentException("values contains NaN or Inf", nameof(values));
         }
 
-        // Materialize node arrays now if deferred.
-        if (_nodeArrays.Length == 0)
-        {
-            _nodeArrays = new double[NumDimensions][];
-            for (int d = 0; d < NumDimensions; d++)
-                _nodeArrays[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
-        }
+        EnsureGridNodes();
 
         // Mirror FromValues numerical precomputation.
         _tensorValues = (double[])values.Clone();
 
         _weights = new double[NumDimensions][];
         for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.ComputeBarycentricWeights(_nodeArrays[d]);
+            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
 
         _diffMatrices = new double[NumDimensions][,];
         for (int d = 0; d < NumDimensions; d++)
@@ -2095,6 +1957,7 @@ public class ChebyshevApproximation
         copy.MaxDerivativeOrder = MaxDerivativeOrder;
         copy.MaxN = MaxN;
         copy.ErrorThreshold = ErrorThreshold;
+        copy._cachedErrorEstimate = _cachedErrorEstimate;
         copy.BuildWarning = BuildWarning;
         copy.OriginalNNodes = Internal.CloneHelpers.DeepCopy(OriginalNNodes)!;
         copy.NEvaluations = NEvaluations;
@@ -2151,6 +2014,7 @@ public class ChebyshevApproximation
         public int NEvaluations { get; set; }
         public int?[]? OriginalNNodes { get; set; }
         public double? ErrorThreshold { get; set; }
+        public double? AdaptiveErrorEstimate { get; set; }
         public int? MaxN { get; set; }
         public string Version { get; set; } = "";
         // v0.8.0 ergonomics fields (absent in pre-v0.8.0 JSON; null == not set)

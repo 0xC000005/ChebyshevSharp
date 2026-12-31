@@ -264,7 +264,7 @@ internal static class TensorTrainKernel
     /// Build TT value cores via alternating TT-Cross with maxvol pivoting.
     /// Returns value cores (not coefficient cores) and the number of unique function evaluations.
     /// </summary>
-    internal static (TtCore[] Cores, int TotalEvals) TtCross(
+    internal static (TtCore[] Cores, int TotalEvals, CrossDiagnostics Diagnostics) TtCross(
         Func<double[], double> func,
         double[][] grids,
         int maxRank,
@@ -344,16 +344,17 @@ internal static class TensorTrainKernel
         {
             int rk = r[k + 1];
             int nRight = d - k - 1;
-            if (nRight == 0)
+            // rk <= n[k+1]. A partial Fisher-Yates shuffle makes the suffixes
+            // distinct without allocating the full Cartesian product.
+            J_right[k] = new int[rk, nRight];
+            var indices = Enumerable.Range(0, n[k + 1]).ToArray();
+            for (int row = 0; row < rk; row++)
             {
-                J_right[k] = new int[1, 0];
-            }
-            else
-            {
-                J_right[k] = new int[rk, nRight];
-                for (int row = 0; row < rk; row++)
-                    for (int col = 0; col < nRight; col++)
-                        J_right[k][row, col] = rng.Next(n[k + 1 + col]);
+                int pick = rng.Next(row, indices.Length);
+                J_right[k][row, 0] = indices[pick];
+                indices[pick] = indices[row];
+                for (int col = 1; col < nRight; col++)
+                    J_right[k][row, col] = rng.Next(n[k + 1 + col]);
             }
         }
         J_right[d - 1] = new int[1, 0];
@@ -362,43 +363,76 @@ internal static class TensorTrainKernel
         int[][,] J_left = new int[d][,];
         J_left[0] = new int[1, 0];
 
-        // Best-cores tracking
+        // A fixed 1e-12 cutoff can erase a mode larger than the requested
+        // residual. Keep the default for loose fits and respect tighter ones.
+        double rankCutoff = Math.Min(1e-12, tol);
+
+        // Compare every candidate on the same points. Reserve a disjoint
+        // sample for the winner only. Check tiny grids exhaustively.
+        var selection = new List<int[]>();
+        var verification = new List<int[]>();
+        long size = ProductAtMost(n, 0, d, 65);
+        if (size <= 64)
+        {
+            for (int flat = 0; flat < size; flat++)
+            {
+                var point = new int[d];
+                int remaining = flat;
+                for (int k = d - 1; k >= 0; k--)
+                    remaining = Math.DivRem(remaining, n[k], out point[k]);
+                selection.Add(point);
+            }
+        }
+        else
+        {
+            var seen = new HashSet<TupleKey>();
+            while (seen.Count < 64)
+            {
+                var point = new int[d];
+                for (int k = 0; k < d; k++) point[k] = rng.Next(n[k]);
+                if (seen.Add(new TupleKey(point)))
+                    (selection.Count < 32 ? selection : verification).Add(point);
+            }
+        }
+
+        double CheckError(TtCore[] candidate, List<int[]> points, out int[] worst)
+        {
+            double refNorm = 0, errNorm = 0, largest = -1;
+            worst = points[0];
+            foreach (var point in points)
+            {
+                double exact = EvalFunc(point);
+                double diff = Math.Abs(EvalTt(candidate, point) - exact);
+                refNorm = double.Hypot(refNorm, exact);
+                errNorm = double.Hypot(errNorm, diff);
+                if (diff > largest)
+                {
+                    largest = diff;
+                    worst = point;
+                }
+            }
+            return refNorm > 0 ? errNorm / refNorm : errNorm;
+        }
+
         double bestError = double.PositiveInfinity;
         TtCore[]? bestCores = null;
         int staleChecks = 0;
-        int nTest = Math.Min(20, Math.Max(5, d));
+        string reason = "sweep_limit";
 
-        double CheckError(TtCore[] coresList)
+        bool Consider(TtCore[] candidate, double error)
         {
-            int[][] pts = new int[nTest][];
-            for (int t = 0; t < nTest; t++)
+            // The 10% threshold controls patience only. Keep every improvement.
+            staleChecks = error < bestError * 0.9 ? 0 : staleChecks + 1;
+            if (bestCores == null || error < bestError)
             {
-                pts[t] = new int[d];
-                for (int dim = 0; dim < d; dim++)
-                    pts[t][dim] = rng.Next(n[dim]);
+                bestError = error;
+                bestCores = Array.ConvertAll(candidate, core => core.Copy());
             }
-
-            double[] ttV = new double[nTest];
-            double[] exV = new double[nTest];
-            for (int t = 0; t < nTest; t++)
-            {
-                ttV[t] = EvalTt(coresList, pts[t]);
-                exV[t] = EvalFunc(pts[t]);
-            }
-
-            double refNorm = 0;
-            for (int t = 0; t < nTest; t++) refNorm += exV[t] * exV[t];
-            refNorm = Math.Sqrt(refNorm);
-
-            double errNorm = 0;
-            for (int t = 0; t < nTest; t++)
-            {
-                double diff = ttV[t] - exV[t];
-                errNorm += diff * diff;
-            }
-            errNorm = Math.Sqrt(errNorm);
-
-            return refNorm > 0 ? errNorm / refNorm : errNorm;
+            if (bestError < tol)
+                reason = "tolerance";
+            else if (staleChecks >= 3 && bestError < 1e-3)
+                reason = "stagnation";
+            return reason != "sweep_limit";
         }
 
         // Sweep loop
@@ -438,12 +472,12 @@ internal static class TensorTrainKernel
 
                 // SVD-based adaptive rank
                 var matC = DenseMatrix.OfArray(C);
-                var svd = matC.Svd(true);
+                var svd = MatrixFactorization.ThinSvd(matC);
                 var S = svd.S;
                 int effective = 1;
                 if (S[0] > 0)
                 {
-                    double threshold = 1e-12 * S[0];
+                    double threshold = rankCutoff * S[0];
                     effective = 0;
                     for (int i = 0; i < S.Count; i++)
                         if (S[i] > threshold) effective++;
@@ -530,7 +564,7 @@ internal static class TensorTrainKernel
             }
 
             // Half-sweep convergence check
-            double relErrorLR = CheckError(cores);
+            double relErrorLR = CheckError(cores, selection, out _);
 
             if (verbose)
             {
@@ -540,30 +574,8 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}, ranks = [{ranksStr}]");
             }
 
-            if (relErrorLR < bestError * 0.9)
+            if (Consider(cores, relErrorLR))
             {
-                bestError = relErrorLR;
-                bestCores = new TtCore[d];
-                for (int i = 0; i < d; i++) bestCores[i] = cores[i].Copy();
-                staleChecks = 0;
-            }
-            else
-            {
-                staleChecks++;
-            }
-
-            if (relErrorLR < tol)
-            {
-                if (verbose) Console.WriteLine($"    Converged after {sweep + 1} sweeps (L->R)");
-                cores = bestCores!;
-                sweepProgress?.Report(sweep + 1);
-                break;
-            }
-
-            if (staleChecks >= 3 && bestError < 1e-3)
-            {
-                if (verbose) Console.WriteLine($"    No improvement in {staleChecks} checks (best = {bestError:E2}) — stopping");
-                cores = bestCores!;
                 sweepProgress?.Report(sweep + 1);
                 break;
             }
@@ -604,12 +616,12 @@ internal static class TensorTrainKernel
                         Ct[jj, ii] = C[ii, jj];
 
                 var matCt = DenseMatrix.OfArray(Ct);
-                var svd = matCt.Svd(true);
+                var svd = MatrixFactorization.ThinSvd(matCt);
                 var S = svd.S;
                 int effective = 1;
                 if (S[0] > 0)
                 {
-                    double threshold = 1e-12 * S[0];
+                    double threshold = rankCutoff * S[0];
                     effective = 0;
                     for (int i = 0; i < S.Count; i++)
                         if (S[i] > threshold) effective++;
@@ -704,7 +716,7 @@ internal static class TensorTrainKernel
             }
 
             // Full convergence check after R→L
-            double relError = CheckError(cores);
+            double relError = CheckError(cores, selection, out var worst);
 
             if (verbose)
             {
@@ -712,43 +724,50 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}");
             }
 
-            if (relError < bestError * 0.9)
+            if (Consider(cores, relError))
             {
-                bestError = relError;
-                bestCores = new TtCore[d];
-                for (int i = 0; i < d; i++) bestCores[i] = cores[i].Copy();
-                staleChecks = 0;
-            }
-            else
-            {
-                staleChecks++;
-            }
-
-            if (relError < tol)
-            {
-                if (verbose) Console.WriteLine($"    Converged after {sweep + 1} sweeps");
-                cores = bestCores!;
                 sweepProgress?.Report(sweep + 1);
                 break;
             }
 
-            if (staleChecks >= 3 && bestError < 1e-3)
+            // A deficient cross can only shrink on subsequent SVDs. Give the
+            // next sweep one extra column from the largest observed residual.
+            if (sweep + 1 < maxSweeps)
             {
-                if (verbose)
-                    Console.WriteLine($"    No improvement in {staleChecks} checks (best = {bestError:E2}) — stopping");
-                cores = bestCores!;
-                sweepProgress?.Report(sweep + 1);
-                break;
+                for (int k = 0; k < d - 1; k++)
+                {
+                    var right = J_right[k];
+                    int rows = right.GetLength(0), width = right.GetLength(1);
+                    if (rows >= rankCaps[k + 1]) continue;
+                    bool present = false;
+                    for (int row = 0; row < rows && !present; row++)
+                    {
+                        int j = 0;
+                        while (j < width && right[row, j] == worst[k + 1 + j]) j++;
+                        present = j == width;
+                    }
+                    if (present) continue;
+                    var expanded = new int[rows + 1, width];
+                    Array.Copy(right, expanded, right.Length);
+                    for (int j = 0; j < width; j++) expanded[rows, j] = worst[k + 1 + j];
+                    J_right[k] = expanded;
+                }
             }
-
-            // If max_sweeps exhausted on the last iteration, use best cores
-            if (sweep == maxSweeps - 1 && bestCores != null)
-                cores = bestCores;
 
             sweepProgress?.Report(sweep + 1);
         }
 
-        return (cores, cache.Count);
+        double? verificationError = null;
+        if (verification.Count > 0)
+        {
+            verificationError = CheckError(bestCores!, verification, out _);
+            if (reason == "tolerance" && !(verificationError < tol))
+                reason = "verification_failed";
+        }
+        var diagnostics = new CrossDiagnostics(reason, bestError, selection.Count,
+            verificationError, verification.Count);
+        if (verbose) Console.WriteLine($"    TT-Cross: {diagnostics}");
+        return (bestCores!, cache.Count, diagnostics);
     }
 
     private static long ProductAtMost(int[] values, int startInclusive, int endExclusive, long cap)
@@ -832,76 +851,7 @@ internal static class TensorTrainKernel
             totalEvals++;
         }
 
-        // Sequential SVD decomposition
-        var cores = new TtCore[d];
-        double[] C = T; // will be reshaped progressively
-        int rPrev = 1;
-        int remainingSize = (int)fullSize;
-
-        for (int k = 0; k < d - 1; k++)
-        {
-            int rows = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rPrev, n[k] }, nameof(TtSvd)),
-                nameof(TtSvd),
-                new[] { rPrev, n[k] });
-            int cols = remainingSize / rows;
-            // Clamp to avoid degenerate case
-            if (cols < 1) cols = 1;
-
-            // Reshape C to (rows, cols) — already in row-major order
-            var matC = DenseMatrix.Build.Dense(rows, cols);
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    matC[i, j] = C[i * cols + j];
-
-            var svd = matC.Svd(true);
-            var S = svd.S;
-
-            int rank = Math.Min(maxRank, S.Count);
-            if (S[0] > 0)
-            {
-                double threshold = tol * S[0];
-                int eff = 0;
-                for (int i = 0; i < S.Count; i++)
-                    if (S[i] > threshold) eff++;
-                rank = Math.Max(1, Math.Min(rank, eff));
-            }
-
-            // Core = U[:, :rank] reshaped to (rPrev, n[k], rank)
-            var core = new TtCore(rPrev, n[k], rank);
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < rank; j++)
-                    core.Data[i * rank + j] = svd.U[i, j];
-            cores[k] = core;
-
-            // C = diag(S[:rank]) @ Vt[:rank, :]
-            int newRows = rank;
-            int newCols = cols;
-            int newLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { newRows, newCols }, nameof(TtSvd)),
-                nameof(TtSvd),
-                new[] { newRows, newCols });
-            C = new double[newLength];
-            for (int i = 0; i < newRows; i++)
-            {
-                double si = S[i];
-                for (int j = 0; j < newCols; j++)
-                    C[i * newCols + j] = si * svd.VT[i, j];
-            }
-
-            remainingSize = newRows * newCols;
-            rPrev = rank;
-        }
-
-        // Last core
-        {
-            int nk = n[d - 1];
-            var lastCore = new TtCore(rPrev, nk, 1);
-            for (int i = 0; i < rPrev; i++)
-                for (int j = 0; j < nk; j++)
-                    lastCore[i, j, 0] = C[i * nk + j];
-            cores[d - 1] = lastCore;
-        }
+        var cores = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
 
         if (verbose)
         {
@@ -1154,16 +1104,19 @@ internal static class TensorTrainKernel
     /// </summary>
     internal static double GridResidual(TtCore[] cores, double[] target, int[] nNodes)
     {
-        // Reconstruct the dense tensor from cores.
-        double[] dense = ReconstructDense(cores, nNodes);
-        double num = 0, den = 0;
-        for (int i = 0; i < target.Length; i++)
+        return RelativeDifference(ReconstructDense(cores, nNodes), target);
+    }
+
+    private static double RelativeDifference(double[] current, double[] reference)
+    {
+        double difference = 0, norm = 0;
+        for (int i = 0; i < reference.Length; i++)
         {
-            double diff = dense[i] - target[i];
-            num += diff * diff;
-            den += target[i] * target[i];
+            difference = double.Hypot(difference, current[i] - reference[i]);
+            norm = double.Hypot(norm, reference[i]);
         }
-        return Math.Sqrt(num) / Math.Sqrt(Math.Max(den, 1e-60));
+        if (norm == 0) return difference == 0 ? 0 : double.PositiveInfinity;
+        return difference / norm;
     }
 
     /// <summary>
@@ -1246,6 +1199,12 @@ internal static class TensorTrainKernel
             }
         }
 
+        if (maxIter <= 0) return;
+        // Keep large target values out of the QR sweeps. Every local solve
+        // uses the same right-hand side, so scale it once without changing b.
+        double scale = b.Max(Math.Abs);
+        if (scale == 0) scale = 1;
+        var bVec = DenseVector.Create(total, i => b[i] / scale);
         double[] prevDense = ReconstructDense(cores, nNodes);
 
         for (int outer = 0; outer < maxIter; outer++)
@@ -1349,7 +1308,6 @@ internal static class TensorTrainKernel
                     }
 
                     // Solve LS: A @ vec(C_k) = b. MathNet QR().Solve handles tall systems.
-                    var bVec = MathNet.Numerics.LinearAlgebra.Double.DenseVector.OfArray(b);
                     var solved = A.QR().Solve(bVec);
 
                     // Pack back into core[k]
@@ -1364,18 +1322,15 @@ internal static class TensorTrainKernel
 
             // Check convergence by comparing reconstructed tensor change.
             double[] newDense = ReconstructDense(cores, nNodes);
-            double num = 0, den = 0;
-            for (int i = 0; i < total; i++)
-            {
-                double diff = newDense[i] - prevDense[i];
-                num += diff * diff;
-                den += prevDense[i] * prevDense[i];
-            }
-            double relChange = Math.Sqrt(num) / Math.Sqrt(Math.Max(den, 1e-60));
+            for (int i = 0; i < total; i++) newDense[i] *= scale;
+            double relChange = RelativeDifference(newDense, prevDense);
             if (verbose) Console.WriteLine($"  ALS iter {outer + 1}: rel_change = {relChange:e3}");
             if (relChange < tolerance) break;
             prevDense = newDense;
         }
+
+        // The reverse sweep leaves the amplitude in the first core.
+        for (int i = 0; i < cores[0].Size; i++) cores[0].Data[i] *= scale;
     }
 
     /// <summary>

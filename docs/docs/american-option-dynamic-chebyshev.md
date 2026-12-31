@@ -830,9 +830,9 @@ smooth `C` at `B0` resolves no singularity; it only relocates the spot-`82`
 Gamma query onto the **clustered edge of the upper piece**, where a Chebyshev
 second-derivative differentiation matrix is most ill-conditioned (a measured
 ~4000x edge amplification versus the interior). The split even produced a
-non-physical *negative* Gamma one tick above the knot. Raising the node count
-does not rescue it — the wide `[5, 250]` grid becomes ill-conditioned at high
-`n` and the build returns non-finite values (`n = 321` throws).
+non-physical *negative* Gamma one tick above the knot. An earlier linear build failed at 321 nodes because
+the barycentric products lost numerical range. The current root-weight formula
+keeps the build finite. The comparison below uses the updated solver.
 
 The wiggle is concrete (`B0 = 81.868`): the split-piece Gamma rings across the
 knot edge while the global interpolant climbs smoothly.
@@ -866,20 +866,18 @@ boundary-aware variant.
 
 The first step of that front-fixing direction is already informative. Interpolating the continuation in
 `x = log(S)` (a `LogSpot` build option) makes the Gauss–Hermite transition additive, so the images stay
-bounded, and the grid narrow and uniform in `x`, hence far better conditioned than the wide linear
-`[5, 250]` grid. Measured spot-82 Gamma error against the oracle (`0.033689`):
+bounded. It also changes how nodes are distributed in spot. Measured spot-82 Gamma error against the oracle (`0.033689`):
 
 | nodes `n` | linear Γ(82) error | log-spot Γ(82) error |
 | ---: | ---: | ---: |
 | 81 | 0.007993 | 0.009807 |
 | 161 | 0.033689 (linear: spot 82 collapses into the exercise region) | 0.005922 |
-| 321 | non-finite (linear build throws) | 0.002755 |
+| 321 | 0.014660 | 0.002755 |
 
-The log-spot error **falls monotonically with `n`** — the boundary Gamma was resolution-limited, not
-intrinsic — and the log-spot build stays finite at node counts where the linear grid throws. At low `n`
-the log-spot nodes cluster at the domain ends rather than at the boundary, so it trails the linear grid
-there; the gain appears once the grid is refined, and where the linear grid can no longer run. This
-recovers most of the boundary Gamma without the full boundary-tracking (Landau) re-architecture.
+Both grids now give finite results at 321 nodes. The linear Gamma there is
+0.019029 and the log-spot Gamma is 0.030934. In this example the linear grid
+has the smaller error at 81 nodes, while log spot has the smaller error at
+161 and 321 nodes. These three measurements do not establish a general rate.
 
 ## Accuracy and Speed
 

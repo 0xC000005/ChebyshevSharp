@@ -19,7 +19,7 @@ public class ChebyshevTT
     private readonly int _numDimensions;
     private readonly double[][] _domain;
     private readonly int[] _nNodes;
-    private readonly int _maxRank;
+    private int _maxRank;
     private readonly double _tolerance;
     private readonly int _maxSweeps;
 
@@ -31,7 +31,7 @@ public class ChebyshevTT
     private int _totalBuildEvals;
     private double? _cachedErrorEstimate;
     private string? _descriptor;
-    private int _maxDerivativeOrder = 2;
+    private readonly int _maxDerivativeOrder = 2;
     private object? _additionalData;
     private int[] _dimOrder = Array.Empty<int>();
     private double[]? _evaluationPointsCache;
@@ -45,7 +45,10 @@ public class ChebyshevTT
     /// <summary>Warning message set when loading from a different library version.</summary>
     public string? LoadWarning { get; private set; }
 
-    /// <summary>Warning emitted by Build() if maxRank was reached before tolerance was satisfied during ALS. Null otherwise.</summary>
+    /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
+    public CrossDiagnostics? CrossDiagnostics { get; private set; }
+
+    /// <summary>Warning if TT-Cross missed tolerance or ALS reached its rank cap.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -244,6 +247,7 @@ public class ChebyshevTT
         var function = GetRequiredFunction(nameof(Build));
         Method = method;
         BuildWarning = null;
+        CrossDiagnostics = null;
 
         var sw = Stopwatch.StartNew();
         _cachedErrorEstimate = null;
@@ -269,8 +273,10 @@ public class ChebyshevTT
         if (method == "cross")
         {
             if (verbose) Console.WriteLine("  Running TT-Cross...");
-            (valueCores, nEvals) = TensorTrainKernel.TtCross(
+            (valueCores, nEvals, CrossDiagnostics) = TensorTrainKernel.TtCross(
                 finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, verbose, seed, _progress);
+            if (CrossDiagnostics.StopReason != "tolerance")
+                BuildWarning = $"TT-Cross stopped ({CrossDiagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
         else if (method == "svd")
         {
@@ -985,7 +991,7 @@ public class ChebyshevTT
         for (int i = 0; i < sortedSurvivors.Length; i++) dimIndex[sortedSurvivors[i]] = i;
         var newDimOrder = survivingOrigDims.Select(d => dimIndex[d]).ToArray();
 
-        var partialResult = BuildIntegrateResult(newCores.ToArray(), newDomain, newNNodes);
+        var partialResult = BuildResultFromCores(newCores.ToArray(), newDomain, newNNodes);
         partialResult._dimOrder = newDimOrder;
         return partialResult;
     }
@@ -1041,22 +1047,6 @@ public class ChebyshevTT
                         acc += core[l, j, s] * M[s, r];
                     result[l, j, r] = acc;
                 }
-        return result;
-    }
-
-    /// <summary>
-    /// Construct a partial-integrate result TT, inheriting metadata fields such as
-    /// descriptor, additionalData, maxDerivativeOrder, and Method.
-    /// </summary>
-    private ChebyshevTT BuildIntegrateResult(
-        Internal.TensorTrainKernel.TtCore[] cores, double[][] newDomain, int[] newNNodes)
-    {
-        // Use the existing BuildResultFromCores then patch in ergonomics fields.
-        var result = BuildResultFromCores(cores, newDomain, newNNodes);
-        // Preserve public metadata on the derived result.
-        result._descriptor = _descriptor;
-        result._additionalData = _additionalData;
-        result._maxDerivativeOrder = _maxDerivativeOrder;
         return result;
     }
 
@@ -1295,7 +1285,7 @@ public class ChebyshevTT
             if (other._nNodes[d] != _nNodes[d])
                 throw new ArgumentException(
                     $"InnerProduct requires matching nNodes; got [{string.Join(", ", _nNodes)}] vs [{string.Join(", ", other._nNodes)}]");
-            if (other._domain[d][0] != _domain[d][0] || other._domain[d][1] != _domain[d][1])
+            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
                 throw new ArgumentException(
                     $"InnerProduct requires matching domain at dim {d}; got [{_domain[d][0]}, {_domain[d][1]}] vs [{other._domain[d][0]}, {other._domain[d][1]}]");
         }
@@ -1516,6 +1506,10 @@ public class ChebyshevTT
     public ChebyshevTT Extrude(int dim, (double Lo, double Hi) newDomain, int newN)
     {
         CheckBuilt();
+        if (dim < 0 || dim > _numDimensions)
+            throw new ArgumentOutOfRangeException(nameof(dim), "Insertion index must lie between zero and the dimension count.");
+        if (newN < 2)
+            throw new ArgumentException("Extrusion needs at least two nodes.", nameof(newN));
         if (!double.IsFinite(newDomain.Lo) || !double.IsFinite(newDomain.Hi))
             throw new ArgumentException(
                 $"newDomain bounds must be finite; got ({newDomain.Lo}, {newDomain.Hi})",
@@ -1645,7 +1639,7 @@ public class ChebyshevTT
     /// Used by Extrude, Slice, and the algebra operators.
     /// </summary>
     internal ChebyshevTT BuildResultFromCores(
-        TensorTrainKernel.TtCore[] cores, double[][] newDomain, int[] newNNodes)
+        TensorTrainKernel.TtCore[] cores, double[][] newDomain, int[] newNNodes, int? maxRank = null)
     {
         int newD = newNNodes.Length;
         var ttRanks = new int[newD + 1];
@@ -1655,14 +1649,17 @@ public class ChebyshevTT
             numDimensions: newD,
             domain: newDomain,
             nNodes: newNNodes,
-            maxRank: _maxRank,
+            maxRank: maxRank ?? _maxRank,
             tolerance: _tolerance,
             maxSweeps: _maxSweeps,
             coeffCores: cores,
             ttRanks: ttRanks,
             buildTime: 0.0,
-            totalBuildEvals: 0);
+            totalBuildEvals: 0,
+            maxDerivativeOrder: _maxDerivativeOrder);
         tt.Method = Method;
+        tt._descriptor = _descriptor;
+        tt._additionalData = _additionalData;
         return tt;
     }
 
@@ -1759,7 +1756,7 @@ public class ChebyshevTT
             if (a._nNodes[d] != b._nNodes[d])
                 throw new ArgumentException(
                     $"nNodes mismatch at dim {d}: {a._nNodes[d]} vs {b._nNodes[d]}");
-            if (a._domain[d][0] != b._domain[d][0] || a._domain[d][1] != b._domain[d][1])
+            if (!Algebra.SameInterval(a._domain[d], b._domain[d]))
                 throw new ArgumentException(
                     $"Domain mismatch at dim {d}: [{a._domain[d][0]}, {a._domain[d][1]}] vs [{b._domain[d][0]}, {b._domain[d][1]}]");
         }
@@ -1780,7 +1777,7 @@ public class ChebyshevTT
         var rounded = TensorTrainAlgebra.RoundCores(summed, mr, DefaultRoundTolerance);
         var domainCopy = a._domain.Select(d => (double[])d.Clone()).ToArray();
         var nNodesCopy = (int[])a._nNodes.Clone();
-        var result = a.BuildResultFromCores(rounded, domainCopy, nNodesCopy);
+        var result = a.BuildResultFromCores(rounded, domainCopy, nNodesCopy, mr);
         result._dimOrder = (int[])a._dimOrder.Clone();
         return result;
     }
@@ -1795,7 +1792,7 @@ public class ChebyshevTT
         var rounded = TensorTrainAlgebra.RoundCores(summed, mr, DefaultRoundTolerance);
         var domainCopy = a._domain.Select(d => (double[])d.Clone()).ToArray();
         var nNodesCopy = (int[])a._nNodes.Clone();
-        var result = a.BuildResultFromCores(rounded, domainCopy, nNodesCopy);
+        var result = a.BuildResultFromCores(rounded, domainCopy, nNodesCopy, mr);
         result._dimOrder = (int[])a._dimOrder.Clone();
         return result;
     }
@@ -1807,6 +1804,7 @@ public class ChebyshevTT
         var summed = TensorTrainAlgebra.AddCores(_coeffCores!, other._coeffCores!);
         int mr = Math.Max(_maxRank, other._maxRank);
         _coeffCores = TensorTrainAlgebra.RoundCores(summed, mr, DefaultRoundTolerance);
+        _maxRank = mr;
         _cachedErrorEstimate = null;
         for (int i = 0; i < _numDimensions; i++)
             _ttRanks![i + 1] = _coeffCores[i].RRight;
@@ -1820,6 +1818,7 @@ public class ChebyshevTT
         var summed = TensorTrainAlgebra.AddCores(_coeffCores!, negOther);
         int mr = Math.Max(_maxRank, other._maxRank);
         _coeffCores = TensorTrainAlgebra.RoundCores(summed, mr, DefaultRoundTolerance);
+        _maxRank = mr;
         _cachedErrorEstimate = null;
         for (int i = 0; i < _numDimensions; i++)
             _ttRanks![i + 1] = _coeffCores[i].RRight;
@@ -2419,8 +2418,6 @@ public class ChebyshevTT
 
         var result = BuildResultFromCores(cores, domain, nNodes);
         result._dimOrder = (int[])newOrder.Clone();
-        result._descriptor = _descriptor;
-        result._additionalData = _additionalData;
         return result;
     }
 
@@ -2658,6 +2655,7 @@ public class ChebyshevTT
         copy.Method = Method;
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
+        copy.CrossDiagnostics = CrossDiagnostics;
         copy.LoadWarning = LoadWarning;
         copy._descriptor = _descriptor;
         copy._additionalData = _additionalData;

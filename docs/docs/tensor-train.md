@@ -135,11 +135,37 @@ TT-Cross builds the TT decomposition from a subset of function evaluations using
 3. Applies the maxvol algorithm to select the most informative rows (pivot indices)
 4. Updates the TT core and index sets for the next mode
 
-The implementation stops when the relative error measured on a small random set
-of grid-index checks drops below the requested tolerance, or when the
-sweep/improvement limits are reached. This is an internal convergence diagnostic,
-not a certified bound on the continuous function error. An evaluation cache
-avoids redundant function calls across sweeps.
+TT-Cross samples the first coordinate of each initial right index set without
+replacement to keep the columns distinct. After a full sweep, the point with
+the largest sampled residual supplies a candidate column for the next sweep
+at each bond below its rank cap. This can recover a missing direction.
+
+Both sweep directions use a relative singular value cutoff of
+`min(1e-12, tolerance)`, subject to the rank cap. This keeps a fixed
+cutoff from discarding weak interactions above a tight target.
+Rectangular factorizations use thin QR followed by SVD of the small
+square factor. Tightening the tolerance cannot recover information
+already lost to floating-point rounding.
+
+Every half-sweep scores candidates on the same points. Grids with at most
+64 entries are checked exhaustively. On larger grids, 32 distinct random points
+guide selection and enrichment. Another 32 points outside that set check the
+winning fit once. Either set can overlap sampled fibers. Caching limits the
+extra function calls for these checks to 64.
+
+Inspect `tt.CrossDiagnostics` after a cross build. The residual is the L2 norm of the error
+divided by the L2 norm of the function on the check set, or the absolute L2
+error when that denominator is zero. It measures the selected value cores
+before the coefficient transform. The stop reason is one of the following.
+
+- `tolerance` means all applicable grid checks passed.
+- `verification_failed` means the second sample rejected an apparent success.
+- `stagnation` means three checks without a 10% improvement while the best
+  error was below 0.001.
+- `sweep_limit` means the sweep budget ran out.
+
+The best candidate is retained even when its improvement is below 10%.
+Check the fit on separate physical inputs before relying on it off the grid.
 
 **Complexity:** TT-Cross targets about $O(d \cdot n \cdot r^2)$ function evaluations for bounded rank, where $d$ is the number of dimensions, $n$ is the typical node count, and $r$ is the TT rank. The exact count depends on ranks, sweeps, cache reuse, seed, and stopping behavior.
 
@@ -159,6 +185,17 @@ materializes the full grid, starts at rank 1, and increases rank until the dense
 grid residual falls below `tolerance` or `maxRank` is reached. If the rank cap
 is reached first, `BuildWarning` is set. Use ALS for small-grid experiments and
 diagnostics, not for high-dimensional production builds.
+
+At a fixed rank, ALS measures the Frobenius norm of the change between
+successive reconstructions relative to the previous reconstruction.
+A small change can mean the current rank cannot improve further. The rank
+decision therefore uses a separate comparison against the original grid
+values. A zero reference passes only for an exact zero difference.
+
+The solver scales the target by its largest absolute value for the local
+least-squares solves, then restores the original units. Relative norms
+avoid squaring unscaled entries. A small grid residual still leaves
+interpolation error between nodes.
 
 > **Dense-grid guard.**
 > TT-Cross is the production path for high-dimensional tensors. TT-SVD, ALS, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
@@ -382,7 +419,7 @@ If the file was saved with a different library version, a `LoadWarning` property
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"`, `"svd"`, or `"als"` |
-| `BuildWarning` | Warning from ALS when `maxRank` is reached before tolerance is satisfied |
+| `BuildWarning` | Warning when TT-Cross misses tolerance or ALS reaches its rank cap |
 | `LoadWarning` | Version mismatch warning (null if none) |
 
 ## Build Modes
@@ -475,9 +512,13 @@ var extruded = tt.Extrude(dim: 1, newDomain: (0, 1), newN: 5);  // add a constan
 
 `Slice` uses barycentric interpolation along the sliced dim's value-space core
 and absorbs the resulting matrix into a neighbor. A fast path triggers when
-`value` coincides with a Chebyshev node within `1e-14`.
+`value` exactly matches a stored Chebyshev node.
 
 ## Algebra
+
+Rounding, addition and axis reordering scale temporary matrices before
+factorization and restore the scale in the resulting cores. This keeps
+relative truncation meaningful for very small and very large signals.
 
 ```csharp
 var sum  = ttA + ttB;          // block-diagonal stacking, then TT-SVD round
@@ -520,7 +561,7 @@ Node counts follow the same guidelines as `ChebyshevApproximation`: 7--15 nodes 
 
 ### tolerance
 
-The convergence tolerance for TT-Cross (default $10^{-6}$). The algorithm stops when its internal relative error diagnostic on random grid-index checks drops below this threshold. Lower tolerance may require more sweeps and higher effective rank, and it does not replace held-out validation on physical points.
+The convergence tolerance for TT-Cross (default $10^{-6}$). A successful build meets this threshold on its fixed check set and any additional verification sample. Lower tolerance may require more sweeps and higher effective rank, and it does not replace held-out validation on physical points.
 
 ### seed
 

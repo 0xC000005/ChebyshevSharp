@@ -6,8 +6,7 @@ namespace ChebyshevSharp.Tests.Finance;
 /// <summary>
 /// F1 — log-spot Dynamic Chebyshev variant (Stage F1 of the front-fixing track). Interpolating the
 /// continuation in x = log(S) makes the Gauss-Hermite transition additive (bounded images) and the grid
-/// narrow + uniform-in-x, which is far better conditioned at high node counts than the wide linear
-/// [5,250] grid. Greeks come from the chain rule: Delta = u'(x)/S, Gamma = (u''(x) - u'(x)) / S^2.
+/// narrower than the linear [5,250] grid. Greeks come from the chain rule: Delta = u'(x)/S, Gamma = (u''(x) - u'(x)) / S^2.
 /// </summary>
 public sealed class AmericanOptionLogSpotTests
 {
@@ -66,28 +65,16 @@ public sealed class AmericanOptionLogSpotTests
     }
 
     [Fact]
-    public void LogSpot_on_is_finite_where_linear_fails_at_high_node_counts()
+    public void Both_spot_grids_are_finite_at_high_node_counts()
     {
         AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
         var pricer = new DynamicChebyshevAmericanOptionPricer();
 
         foreach (int n in new[] { 161, 321 })
         {
-            // Document the linear failure: at high n the wide [5,250] build is non-finite or throws.
-            bool linearBad;
-            try
-            {
-                double linGamma = pricer.Build(request, BaseSettings(n) with { LogSpot = false }).Evaluate(82.0).Gamma;
-                linearBad = !double.IsFinite(linGamma);
-            }
-            catch (ArgumentException)
-            {
-                linearBad = true;
-            }
+            double linGamma = pricer.Build(request, BaseSettings(n) with { LogSpot = false }).Evaluate(82.0).Gamma;
+            Assert.True(double.IsFinite(linGamma), $"linear Gamma must be finite at n={n}");
 
-            _output.WriteLine($"n={n}: linear bad (threw or non-finite) = {linearBad}");
-
-            // The log-spot build must complete and return finite values at the same n.
             DynamicChebyshevAmericanOptionModel log = pricer.Build(request, BaseSettings(n) with { LogSpot = true });
             DynamicChebyshevEvaluation atm = log.Evaluate(100.0);
             DynamicChebyshevEvaluation near = log.Evaluate(82.0);

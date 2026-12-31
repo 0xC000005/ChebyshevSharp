@@ -47,7 +47,8 @@ public sealed record SobolResult
     }
 
     /// <summary>
-    /// Total spectral variance Σ_{α≠0} c_α² ‖T_α‖². When zero or at numerical
+    /// Variance under the normalized Chebyshev probability law. Splines mix local laws
+    /// by interval length. When zero or at numerical
     /// noise level, the function is effectively constant and the indices are
     /// meaningless.
     /// </summary>

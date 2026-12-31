@@ -90,6 +90,12 @@ ChebyshevSharp evaluation APIs use a strict domain policy: every finite query co
 
 The evaluation cost is $O(n)$ per dimension per query point, dominated by the weighted sum.
 
+For the library's ascending first-kind roots, the implementation uses
+$w_j = (-1)^j \sin((j+1/2)\pi/n)$. Differentiating $T_n(\cos\theta)=\cos(n\theta)$
+at each root gives these weights up to a common factor. That factor cancels
+in the interpolation quotient and the differentiation matrix. Omitting it
+avoids overflow and underflow in products of physical node differences.
+
 ## Multi-Dimensional Extension
 
 For a $d$-dimensional function, ChebyshevSharp uses **dimensional decomposition**:

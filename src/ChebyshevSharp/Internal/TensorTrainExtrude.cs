@@ -20,8 +20,11 @@ internal static class TensorTrainExtrude
     {
         int d = nNodes.Length;
         var cores = new TensorTrainKernel.TtCore[d];
-        // Working tensor reshapes after each step. Track current "matrix" as flat row-major.
-        double[] C = (double[])tensor.Clone();
+        // Work at unit scale so absolute roundoff in the SVD cannot erase
+        // small signals. The unfolding code only reads the caller's array.
+        double scale = d == 1 ? 1 : tensor.Max(Math.Abs);
+        if (scale == 0) scale = 1;
+        double[] C = tensor;
         int rPrev = 1;
 
         for (int k = 0; k < d - 1; k++)
@@ -33,11 +36,12 @@ internal static class TensorTrainExtrude
             int cols = C.Length / rows;
             // Build MathNet matrix from C (flat row-major)
             var Cm = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.Create(rows, cols, 0.0);
+            double divisor = k == 0 ? scale : 1;
             for (int i = 0; i < rows; i++)
                 for (int j = 0; j < cols; j++)
-                    Cm.At(i, j, C[i * cols + j]);
+                    Cm.At(i, j, C[i * cols + j] / divisor);
 
-            var svd = Cm.Svd(computeVectors: true);
+            var svd = MatrixFactorization.ThinSvd(Cm);
             var U = svd.U;     // (rows, min)
             var S = svd.S;     // (min)
             var Vt = svd.VT;   // (min, cols)
@@ -81,7 +85,7 @@ internal static class TensorTrainExtrude
         var lastCore = new TensorTrainKernel.TtCore(rPrev, nNodes[d - 1], 1);
         for (int i = 0; i < rPrev; i++)
             for (int p = 0; p < nNodes[d - 1]; p++)
-                lastCore[i, p, 0] = C[i * nNodes[d - 1] + p];
+                lastCore[i, p, 0] = C[i * nNodes[d - 1] + p] * scale;
         cores[d - 1] = lastCore;
         return cores;
     }
@@ -148,23 +152,13 @@ internal static class TensorTrainExtrude
         var valueCore = TensorTrainKernel.CoeffCoreToValueCore(coeffCore);
         int rL = valueCore.RLeft, n = valueCore.NNodes, rR = valueCore.RRight;
 
-        // Find nearest node and check fast-path.
-        int exactIdx = 0;
-        double minAbs = double.PositiveInfinity;
-        double[] diff = new double[n];
-        for (int j = 0; j < n; j++)
-        {
-            diff[j] = value - nodes[j];
-            double abs = Math.Abs(diff[j]);
-            if (abs < minAbs) { minAbs = abs; exactIdx = j; }
-        }
-
+        var (exactIdx, basis) = BarycentricKernel.InterpolationBasis(value, nodes);
         int matrixLength = TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(new[] { rL, rR }, nameof(SliceCores)),
             nameof(SliceCores),
             new[] { rL, rR });
         double[] M = new double[matrixLength];
-        if (minAbs < 1e-14)
+        if (exactIdx >= 0)
         {
             // Fast path: value coincides with a node — just take a slice.
             for (int i = 0; i < rL; i++)
@@ -173,22 +167,11 @@ internal static class TensorTrainExtrude
         }
         else
         {
-            // Compute barycentric weights for nodes.
-            double[] baryW = BarycentricKernel.ComputeBarycentricWeights(nodes);
-            double[] wOverDiff = new double[n];
-            double sum = 0;
-            for (int j = 0; j < n; j++)
-            {
-                wOverDiff[j] = baryW[j] / diff[j];
-                sum += wOverDiff[j];
-            }
-            for (int j = 0; j < n; j++) wOverDiff[j] /= sum;
-
             for (int i = 0; i < rL; i++)
                 for (int k = 0; k < rR; k++)
                 {
                     double s = 0;
-                    for (int j = 0; j < n; j++) s += wOverDiff[j] * valueCore[i, j, k];
+                    for (int j = 0; j < n; j++) s += basis![j] * valueCore[i, j, k];
                     M[i * rR + k] = s;
                 }
         }

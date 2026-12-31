@@ -27,11 +27,10 @@ public class TestSensitivityCoefficientConventions
 
         var result = Sensitivity.ComputeSobolFromCoeffs(coeffs, shape);
 
-        double pi = Math.PI;
-        double e10 = 2.0 * pi * pi;
-        double e01 = 4.5 * pi * pi;
-        double e11 = 4.0 * pi * pi;
-        double e20 = 0.125 * pi * pi;
+        double e10 = 2.0;
+        double e01 = 4.5;
+        double e11 = 4.0;
+        double e20 = 0.125;
         double variance = e10 + e01 + e11 + e20;
 
         TestFixtures.AssertClose(variance, result.Variance, rtol: 1e-12, atol: 1e-12);
