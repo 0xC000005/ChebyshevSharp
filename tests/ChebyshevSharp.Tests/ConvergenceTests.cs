@@ -7,15 +7,16 @@ public class ConvergenceTests
     [Theory]
     [InlineData(1, 1, 1)]
     [InlineData(1, 5, 3)]
+    [InlineData(1e60, 5, 1, 0.85)]
     [InlineData(1e-60, 5, 3)]
     [InlineData(1e160, 5, 3)]
-    public void FixedRankStopsAtTheExpectedProjection(double scale, int limit, int sweeps)
+    public void FixedRankStopsAtTheExpectedProjection(double scale, int limit, int sweeps, double tolerance = 0.15)
     {
         // A = diag(2, 1). A full rank-one sweep multiplies the right direction
         // by AᵀA, so v = (4^k, 1) and the fit is A v vᵀ / (vᵀv).
         // Relative changes from the all-ones matrix are .7952, .2076, .0524.
         TtCore[] cores = [new(1, 2, 1, [scale, scale]), new(1, 2, 1, [1, 1])];
-        AlsFixedRankSweep(cores, i => i[0] == i[1] ? scale * (2 - i[0]) : 0, [2, 2], 0.15, limit);
+        AlsFixedRankSweep(cores, i => i[0] == i[1] ? scale * (2 - i[0]) : 0, [2, 2], tolerance, limit);
         double v = Math.Pow(4, sweeps);
         double[] numerators = [2 * v * v, 2 * v, v, 1];
         var actual = ReconstructDense(cores, [2, 2]);
@@ -143,5 +144,57 @@ public class ConvergenceTests
         Assert.Equal(1, fit[0] + fit[3], 12);
         Assert.Equal(fit[1], fit[2], 12);
         Assert.Equal(fit, Project());
+    }
+
+    [Fact]
+    public void ReverseSweepRevisitsTheMiddleFactor()
+    {
+        // Only entries 000 and 111 are nonzero, with values 2 and 1.
+        // Each update sets its direction ratio to twice the other two ratios'
+        // product. Starting at (1,1,1), forward gives (2,4,16), reverse (2048,64,16).
+        TtCore[] cores = [new(1, 2, 1, [1, 1]), new(1, 2, 1, [1, 1]), new(1, 2, 1, [1, 1])];
+        AlsFixedRankSweep(cores, i => i[0] == i[1] && i[1] == i[2] ? 2 - i[0] : 0,
+            [2, 2, 2], 1e-8, 1);
+        var actual = ReconstructDense(cores, [2, 2, 2]);
+        int flat = 0;
+        foreach (double x in new[] { 2048, 1 })
+            foreach (double y in new[] { 64, 1 })
+                foreach (double z in new[] { 16, 1 })
+                    Assert.Equal(x * y * z / ((64 * 64 + 1) * (16 * 16 + 1)), actual[flat++], 11);
+    }
+
+    [Fact]
+    public void ExactAxisThresholdStillChecksTheInteraction()
+    {
+        // At three roots the fit is zero. The first axis reaches the threshold
+        // exactly, while only the joint probe sees the larger interaction.
+        var fit = new ChebyshevApproximation((p, _) =>
+            Math.Abs(p[0] - 0.5) < 0.1 && Math.Abs(p[1] - 0.5) < 0.1 ? 3 :
+            Math.Abs(p[0]) > 0.9 ? 1 : 0, 2, [[-1, 1], [-1, 1]], errorThreshold: 1, maxN: 3);
+        fit.Build(false);
+        Assert.Equal(3, fit.ErrorEstimate());
+        Assert.NotNull(fit.BuildWarning);
+    }
+
+    [Fact]
+    public void NonzeroFitCannotMeetARelativeToleranceAgainstZero()
+    {
+        TtCore[] cores = [new(1, 2, 1, [1e-60, 0])];
+        Assert.Equal(double.PositiveInfinity, GridResidual(cores, [0, 0], [2]));
+    }
+
+    [Fact]
+    public void ExactTailThresholdAllowsValidationWithoutGrowth()
+    {
+        static double Square(double[] p, object? _) => p[0] * p[0];
+        // T2 has coefficient 1/2. Use the measured last bit to exercise equality.
+        var fixedGrid = new ChebyshevApproximation(Square, 1, [[-1, 1]], [3]);
+        fixedGrid.Build(false);
+        Assert.Equal(0.5, fixedGrid.ErrorEstimate(), 12);
+        var fit = new ChebyshevApproximation(Square, 1, [[-1, 1]],
+            errorThreshold: fixedGrid.ErrorEstimate(), maxN: 6);
+        fit.Build(false);
+        Assert.Equal(3, fit.NNodes[0]);
+        Assert.Equal(9, fit.NEvaluations);
     }
 }
