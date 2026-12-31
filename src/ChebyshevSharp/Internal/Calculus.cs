@@ -214,40 +214,10 @@ internal static class Calculus
         candidateList.Add(b);
         double[] candidates = candidateList.ToArray();
 
-        // Vectorized barycentric evaluation at all candidates simultaneously.
-        // Mirrors Python's vectorized _optimize_1d implementation.
         int M = candidates.Length;
         double[] vals = new double[M];
         for (int m = 0; m < M; m++)
-        {
-            double cm = candidates[m];
-            // Check for exact node hit first (threshold matching BarycentricInterpolate).
-            bool exactHit = false;
-            double exactValue = 0.0;
-            for (int j = 0; j < n; j++)
-            {
-                if (cm == nodes[j])
-                {
-                    exactHit = true;
-                    exactValue = values[j];
-                    break;
-                }
-            }
-            if (exactHit)
-            {
-                vals[m] = exactValue;
-                continue;
-            }
-            // Barycentric interpolation inline (no extra method call overhead).
-            double numer = 0.0, denom = 0.0;
-            for (int j = 0; j < n; j++)
-            {
-                double wod = baryWeights[j] / (cm - nodes[j]);
-                numer += wod * values[j];
-                denom += wod;
-            }
-            vals[m] = numer / denom;
-        }
+            vals[m] = BarycentricKernel.BarycentricInterpolate(candidates[m], nodes, values, baryWeights);
 
         int idx;
         if (mode == "min")

@@ -77,38 +77,79 @@ internal static class BarycentricKernel
         return c;
     }
 
-    /// <summary>
-    /// Evaluate barycentric interpolation at a single point.
-    /// If x coincides with a node, returns the function value at that node.
-    /// </summary>
-    internal static double BarycentricInterpolate(double x, double[] nodes, double[] values, double[] weights, bool skipCheck = false)
+    // Multiply numerator and denominator by the smallest distance to a node.
+    // Form the ratio first so even a subnormal gap never needs a reciprocal.
+    private static double NearestDistance(double x, double[] nodes, out int exactIndex)
     {
-        if (!skipCheck)
-        {
-            for (int i = 0; i < nodes.Length; i++)
-            {
-                if (nodes[i] == x)
-                    return values[i];
-            }
-        }
-        return BarycentricInterpolateCore(x, nodes, values, weights);
-    }
-
-    /// <summary>
-    /// Core barycentric interpolation formula without node coincidence check.
-    /// sum(w_i/(x-x_i) * f_i) / sum(w_i/(x-x_i))
-    /// </summary>
-    internal static double BarycentricInterpolateCore(double x, double[] nodes, double[] values, double[] weights)
-    {
-        double sumNumerator = 0.0;
-        double sumDenominator = 0.0;
+        double distance = double.PositiveInfinity;
         for (int i = 0; i < nodes.Length; i++)
         {
-            double wi = weights[i] / (x - nodes[i]);
-            sumNumerator += wi * values[i];
-            sumDenominator += wi;
+            double gap = Math.Abs(x - nodes[i]);
+            if (gap == 0)
+            {
+                exactIndex = i;
+                return 0;
+            }
+            if (gap < distance) distance = gap;
         }
-        return sumNumerator / sumDenominator;
+        exactIndex = -1;
+        return distance;
+    }
+
+    internal static double BarycentricInterpolate(double x, double[] nodes, double[] values, double[] weights)
+    {
+        double distance = NearestDistance(x, nodes, out int exactIndex);
+        if (exactIndex >= 0) return values[exactIndex];
+
+        double numerator = 0, denominator = 0;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            double term = weights[i] * (distance / (x - nodes[i]));
+            numerator += term * values[i];
+            denominator += term;
+        }
+        return numerator / denominator;
+    }
+
+    internal static (int ExactIndex, double[]? Basis) InterpolationBasis(
+        double x, double[] nodes, double[]? weights = null)
+    {
+        double distance = NearestDistance(x, nodes, out int exactIndex);
+        if (exactIndex >= 0) return (exactIndex, null);
+
+        weights ??= RootWeights(nodes);
+        double[] basis = new double[nodes.Length];
+        double sum = 0;
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            basis[i] = weights[i] * (distance / (x - nodes[i]));
+            sum += basis[i];
+        }
+        for (int i = 0; i < basis.Length; i++) basis[i] /= sum;
+        return (-1, basis);
+    }
+
+    internal static double[] InterpolateLastAxis(double[] data, int rows, int columns,
+        (int ExactIndex, double[]? Basis) interpolation, bool useBlas = true)
+    {
+        var (exactIndex, basis) = interpolation;
+        if (exactIndex < 0 && useBlas)
+            return MatmulLastAxis(data, rows, columns, basis!);
+
+        double[] result = new double[rows];
+        for (int i = 0; i < rows; i++)
+        {
+            if (exactIndex >= 0)
+                result[i] = data[i * columns + exactIndex];
+            else
+            {
+                double sum = 0;
+                for (int j = 0; j < columns; j++)
+                    sum += data[i * columns + j] * basis![j];
+                result[i] = sum;
+            }
+        }
+        return result;
     }
 
     /// <summary>

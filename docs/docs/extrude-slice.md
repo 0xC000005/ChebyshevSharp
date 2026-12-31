@@ -102,6 +102,11 @@ $\ell_{i_k}^{(k)}(x_m) = \delta_{i_k,m}$, so
 $\hat{v} = v_{\ldots,m,\ldots}$ -- a simple array extraction (no arithmetic
 needed).
 
+For nearby points, both evaluation and slicing scale the barycentric terms
+by the distance to the nearest node. This factor cancels in the quotient.
+Computing the distance ratio first avoids overflow when the gap is tiny
+and keeps distinct coordinates separate on narrow intervals.
+
 ### Extrude-then-Slice = Identity
 
 If we extrude along dimension $k$ and then slice at any value $x^*$

@@ -119,35 +119,10 @@ internal static class ExtrudeSlice
     internal static double[] SliceTensor(double[] data, int[] shape, int axis,
         double[] nodes, double[] weights, double value)
     {
-        double[] diff = new double[nodes.Length];
-        int exactIdx = -1;
-        for (int i = 0; i < nodes.Length; i++)
-        {
-            diff[i] = value - nodes[i];
-            if (diff[i] == 0)
-                exactIdx = i;
-        }
-
-        if (exactIdx >= 0)
-        {
-            // Fast path: exact node
-            return BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIdx);
-        }
-
-        // General path: barycentric contraction
-        double[] wOverDiff = new double[nodes.Length];
-        double sumW = 0.0;
-        for (int i = 0; i < nodes.Length; i++)
-        {
-            wOverDiff[i] = weights[i] / diff[i];
-            sumW += wOverDiff[i];
-        }
-
-        double[] wNorm = new double[nodes.Length];
-        for (int i = 0; i < nodes.Length; i++)
-            wNorm[i] = wOverDiff[i] / sumW;
-
-        return BarycentricKernel.TensordotVector(data, shape, axis, wNorm);
+        var (exactIndex, basis) = BarycentricKernel.InterpolationBasis(value, nodes, weights);
+        return exactIndex >= 0
+            ? BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIndex)
+            : BarycentricKernel.TensordotVector(data, shape, axis, basis!);
     }
 
     private static int[] ComputeStrides(int[] shape)

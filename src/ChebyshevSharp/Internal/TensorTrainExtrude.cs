@@ -152,23 +152,13 @@ internal static class TensorTrainExtrude
         var valueCore = TensorTrainKernel.CoeffCoreToValueCore(coeffCore);
         int rL = valueCore.RLeft, n = valueCore.NNodes, rR = valueCore.RRight;
 
-        // Find nearest node and check fast-path.
-        int exactIdx = 0;
-        double minAbs = double.PositiveInfinity;
-        double[] diff = new double[n];
-        for (int j = 0; j < n; j++)
-        {
-            diff[j] = value - nodes[j];
-            double abs = Math.Abs(diff[j]);
-            if (abs < minAbs) { minAbs = abs; exactIdx = j; }
-        }
-
+        var (exactIdx, basis) = BarycentricKernel.InterpolationBasis(value, nodes);
         int matrixLength = TensorShape.RequireArrayLength(
             TensorShape.CheckedProduct(new[] { rL, rR }, nameof(SliceCores)),
             nameof(SliceCores),
             new[] { rL, rR });
         double[] M = new double[matrixLength];
-        if (minAbs == 0)
+        if (exactIdx >= 0)
         {
             // Fast path: value coincides with a node — just take a slice.
             for (int i = 0; i < rL; i++)
@@ -177,22 +167,11 @@ internal static class TensorTrainExtrude
         }
         else
         {
-            // Compute barycentric weights for nodes.
-            double[] baryW = BarycentricKernel.RootWeights(nodes);
-            double[] wOverDiff = new double[n];
-            double sum = 0;
-            for (int j = 0; j < n; j++)
-            {
-                wOverDiff[j] = baryW[j] / diff[j];
-                sum += wOverDiff[j];
-            }
-            for (int j = 0; j < n; j++) wOverDiff[j] /= sum;
-
             for (int i = 0; i < rL; i++)
                 for (int k = 0; k < rR; k++)
                 {
                     double s = 0;
-                    for (int j = 0; j < n; j++) s += wOverDiff[j] * valueCore[i, j, k];
+                    for (int j = 0; j < n; j++) s += basis![j] * valueCore[i, j, k];
                     M[i * rR + k] = s;
                 }
         }

@@ -460,65 +460,34 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
-        // Current working data and its shape
         double[] current = _tensorValues;
-        int[] currentShape = (int[])_nNodes.Clone();
-
-        for (int d = NumDimensions - 1; d >= 0; d--)
+        for (int d = NumDimensions - 1; d > 0; d--)
         {
-            double x = point[d];
-            int deriv = derivativeOrder[d];
-            double[] nodes = _nodeArrays[d];
-            double[] weights = _weights![d];
-            double[,] diffMatrix = _diffMatrices![d];
-            int nNodesD = _nNodes[d];
-
-            if (d == 0)
+            int columns = _nNodes[d];
+            int rows = current.Length / columns;
+            if (derivativeOrder[d] == 0)
             {
-                // Last dimension: current is 1D (length = nNodesD)
-                if (deriv == 0)
-                    return BarycentricKernel.BarycentricInterpolate(x, nodes, current, weights);
-                else
-                    return BarycentricKernel.BarycentricDerivativeAnalytical(x, nodes, current, weights, diffMatrix, deriv);
+                // All rows share the same coordinate and interpolation basis.
+                var basis = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
+                current = BarycentricKernel.InterpolateLastAxis(current, rows, columns, basis, useBlas: false);
+                continue;
             }
-            else
+
+            var next = new double[rows];
+            var values = new double[columns];
+            for (int i = 0; i < rows; i++)
             {
-                // Compute size of leading dimensions
-                int leadSize = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(currentShape.Take(d), nameof(Eval)),
-                    nameof(Eval));
-
-                // Contract dimension d
-                double[] next = new double[leadSize];
-                for (int idx = 0; idx < leadSize; idx++)
-                {
-                    // Extract 1D slice along dimension d
-                    double[] values1d = new double[nNodesD];
-
-                    // The flat index for current[idx, :, 0, 0, ...] along dim d
-                    // Shape of current: currentShape[0..d] (d+1 dimensions, dims after d are already contracted)
-                    // Actually current at this stage has shape currentShape[0..d]
-                    for (int k = 0; k < nNodesD; k++)
-                    {
-                        values1d[k] = current[idx * nNodesD + k];
-                    }
-
-                    if (deriv == 0)
-                        next[idx] = BarycentricKernel.BarycentricInterpolate(x, nodes, values1d, weights);
-                    else
-                        next[idx] = BarycentricKernel.BarycentricDerivativeAnalytical(x, nodes, values1d, weights, diffMatrix, deriv);
-                }
-
-                current = next;
-                // Update shape: remove dimension d
-                int[] newShape = new int[d];
-                for (int i = 0; i < d; i++)
-                    newShape[i] = currentShape[i];
-                currentShape = newShape;
+                Array.Copy(current, i * columns, values, 0, columns);
+                next[i] = BarycentricKernel.BarycentricDerivativeAnalytical(
+                    point[d], _nodeArrays[d], values, _weights![d], _diffMatrices![d], derivativeOrder[d]);
             }
+            current = next;
         }
 
-        return current[0]; // Should not reach here normally
+        return derivativeOrder[0] == 0
+            ? BarycentricKernel.BarycentricInterpolate(point[0], _nodeArrays[0], current, _weights![0])
+            : BarycentricKernel.BarycentricDerivativeAnalytical(
+                point[0], _nodeArrays[0], current, _weights![0], _diffMatrices![0], derivativeOrder[0]);
     }
 
     /// <summary>
@@ -578,43 +547,8 @@ public class ChebyshevApproximation
                     current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
             }
 
-            // Barycentric contraction along last axis
-            int exactIdx = -1;
-            for (int i = 0; i < lastDim; i++)
-            {
-                if (x == _nodeArrays[d][i])
-                {
-                    exactIdx = i;
-                    break;
-                }
-            }
-
-            if (exactIdx >= 0)
-            {
-                // Exact node: extract every leadSize-th element
-                double[] result = new double[leadSize];
-                for (int i = 0; i < leadSize; i++)
-                    result[i] = current[i * lastDim + exactIdx];
-                current = result;
-            }
-            else
-            {
-                // Barycentric formula: compute normalized weights inline
-                double[] wNorm = new double[lastDim];
-                double sumW = 0.0;
-                for (int i = 0; i < lastDim; i++)
-                {
-                    double wod = _weights![d][i] / (x - _nodeArrays[d][i]);
-                    wNorm[i] = wod;
-                    sumW += wod;
-                }
-                double invSumW = 1.0 / sumW;
-                for (int i = 0; i < lastDim; i++)
-                    wNorm[i] *= invSumW;
-
-                current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm);
-            }
-
+            var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
+            current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
             totalSize = leadSize;
         }
 
@@ -658,41 +592,8 @@ public class ChebyshevApproximation
                 int lastDim = _nNodes[d];
                 int leadSize = curSize / lastDim;
 
-                // Barycentric contraction along last axis (no diff-matrix here — already hoisted)
-                int exactIdx = -1;
-                for (int j = 0; j < lastDim; j++)
-                {
-                    if (x == _nodeArrays[d][j])
-                    {
-                        exactIdx = j;
-                        break;
-                    }
-                }
-
-                if (exactIdx >= 0)
-                {
-                    double[] res = new double[leadSize];
-                    for (int j = 0; j < leadSize; j++)
-                        res[j] = current[j * lastDim + exactIdx];
-                    current = res;
-                }
-                else
-                {
-                    double[] wNorm = new double[lastDim];
-                    double sumW = 0.0;
-                    for (int j = 0; j < lastDim; j++)
-                    {
-                        double wod = _weights![d][j] / (x - _nodeArrays[d][j]);
-                        wNorm[j] = wod;
-                        sumW += wod;
-                    }
-                    double invSumW = 1.0 / sumW;
-                    for (int j = 0; j < lastDim; j++)
-                        wNorm[j] *= invSumW;
-
-                    current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm);
-                }
-
+                var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
+                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
                 curSize = leadSize;
             }
 
@@ -741,44 +642,9 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
         // Pre-compute dimension info (shared across all derivative orders)
-        var dimInfo = new (bool isExact, int exactIdx, double[]? wNorm)[NumDimensions];
+        var dimInfo = new (int ExactIndex, double[]? Basis)[NumDimensions];
         for (int d = 0; d < NumDimensions; d++)
-        {
-            double x = point[d];
-            int exactIdx = -1;
-            for (int i = 0; i < _nNodes[d]; i++)
-            {
-                if (x == _nodeArrays[d][i])
-                {
-                    exactIdx = i;
-                    break;
-                }
-            }
-
-            if (exactIdx >= 0)
-            {
-                dimInfo[d] = (true, exactIdx, null);
-            }
-            else
-            {
-                double[] diff = new double[_nNodes[d]];
-                for (int i = 0; i < _nNodes[d]; i++)
-                    diff[i] = x - _nodeArrays[d][i];
-
-                double[] wOverDiff = new double[_nNodes[d]];
-                double sumW = 0.0;
-                for (int i = 0; i < _nNodes[d]; i++)
-                {
-                    wOverDiff[i] = _weights![d][i] / diff[i];
-                    sumW += wOverDiff[i];
-                }
-                double[] wNorm = new double[_nNodes[d]];
-                for (int i = 0; i < _nNodes[d]; i++)
-                    wNorm[i] = wOverDiff[i] / sumW;
-
-                dimInfo[d] = (false, -1, wNorm);
-            }
-        }
+            dimInfo[d] = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
 
         double[] results = new double[derivativeOrders.Length];
         int tensorSize = _tensorValues.Length;
@@ -802,19 +668,7 @@ public class ChebyshevApproximation
                         current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
                 }
 
-                var (isExact, exactIdx, wNorm) = dimInfo[d];
-                if (isExact)
-                {
-                    double[] result = new double[leadSize];
-                    for (int i = 0; i < leadSize; i++)
-                        result[i] = current[i * lastDim + exactIdx];
-                    current = result;
-                }
-                else
-                {
-                    current = BarycentricKernel.MatmulLastAxis(current, leadSize, lastDim, wNorm!);
-                }
-
+                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, dimInfo[d]);
                 totalSize = leadSize;
             }
 
