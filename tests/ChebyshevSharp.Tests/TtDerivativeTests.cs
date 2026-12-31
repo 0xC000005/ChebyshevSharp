@@ -63,6 +63,16 @@ public class TtDerivativeTests
     }
 
     [Fact]
+    public void NarrowDomainDerivativeStaysFinite()
+    {
+        // (2 / w)^2 overflows, but f'' = 0.03 / w^2 = 3e306 does not.
+        const double w = 1e-154;
+        var tt = Fit(p => 0.015 * (p[0] / w) * (p[0] / w) + p[1], [[0, w], [-1, 1]], [4, 3]);
+        double d = tt.EvalMulti([0.4 * w, 0.5], [[2, 0]])[0];
+        Assert.Equal(1, d / 3e306, 1e-9);
+    }
+
+    [Fact]
     public void OneNodeDimensionHasZeroDerivative()
     {
         var tt = Fit(p => p[1], [[-1, 1], [-1, 1]], [1, 3]);
