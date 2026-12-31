@@ -245,12 +245,10 @@ public class ChebyshevTT
         if (method != "cross" && method != "svd" && method != "als")
             throw new ArgumentException($"method must be 'cross', 'svd', or 'als', got '{method}'");
         var function = GetRequiredFunction(nameof(Build));
-        Method = method;
-        BuildWarning = null;
-        CrossDiagnostics = null;
+        string? warning = null;
+        CrossDiagnostics? diagnostics = null;
 
         var sw = Stopwatch.StartNew();
-        _cachedErrorEstimate = null;
 
         double fullTensorSize = FullGridSizeAsDouble();
 
@@ -273,10 +271,10 @@ public class ChebyshevTT
         if (method == "cross")
         {
             if (verbose) Console.WriteLine("  Running TT-Cross...");
-            (valueCores, nEvals, CrossDiagnostics) = TensorTrainKernel.TtCross(
+            (valueCores, nEvals, diagnostics) = TensorTrainKernel.TtCross(
                 finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, verbose, seed, _progress);
-            if (CrossDiagnostics.StopReason != "tolerance")
-                BuildWarning = $"TT-Cross stopped ({CrossDiagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
+            if (diagnostics.StopReason != "tolerance")
+                warning = $"TT-Cross stopped ({diagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
         else if (method == "svd")
         {
@@ -290,20 +288,27 @@ public class ChebyshevTT
             (valueCores, nEvals, hitCap) = TensorTrainKernel.AlsAdaptiveRank(
                 finiteFunction, grids, _maxRank, _tolerance, seed, verbose);
             if (hitCap)
-                BuildWarning =
+                warning =
                     $"maxRank={_maxRank} reached before ALS tolerance={_tolerance:e2} satisfied. " +
                     "Increase maxRank or relax tolerance.";
         }
-        _totalBuildEvals = nEvals;
 
         // Step 3: Convert value cores to coefficient cores via DCT-II
-        _coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
+        var coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
 
         // Step 4: Extract TT ranks
-        _ttRanks = new int[_numDimensions + 1];
-        _ttRanks[0] = 1;
+        var ttRanks = new int[_numDimensions + 1];
+        ttRanks[0] = 1;
         for (int i = 0; i < _numDimensions; i++)
-            _ttRanks[i + 1] = _coeffCores[i].RRight;
+            ttRanks[i + 1] = coeffCores[i].RRight;
+
+        _coeffCores = coeffCores;
+        _ttRanks = ttRanks;
+        _totalBuildEvals = nEvals;
+        Method = method;
+        CrossDiagnostics = diagnostics;
+        BuildWarning = warning;
+        _cachedErrorEstimate = null;
 
         sw.Stop();
         _buildTime = sw.Elapsed.TotalSeconds;

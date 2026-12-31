@@ -372,24 +372,26 @@ public class ChebyshevApproximation
             Console.WriteLine($"Building {NumDimensions}D Chebyshev approximation ({total:N0} evaluations)...");
 
         var sw = Stopwatch.StartNew();
-        _cachedErrorEstimate = null;
 
         var tensorValues = sampled ?? SampleFixedGrid(total);
         ValidateFiniteBuildValues(tensorValues);
+
+        // Rounded roots can coincide even after all function samples succeeded.
+        var weights = new double[NumDimensions][];
+        var diffMatrices = new double[NumDimensions][,];
+        for (int d = 0; d < NumDimensions; d++)
+        {
+            weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
+            diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], weights[d]);
+        }
+
         _tensorValues = tensorValues;
+        _weights = weights;
+        _diffMatrices = diffMatrices;
+        _cachedErrorEstimate = null;
         NEvaluations = sampled == null ? total : 0;
 
-        // Step 2: Pre-compute barycentric weights
-        _weights = new double[NumDimensions][];
-        for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
-
-        // Step 3: Pre-compute differentiation matrices
-        _diffMatrices = new double[NumDimensions][,];
-        for (int d = 0; d < NumDimensions; d++)
-            _diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], _weights[d]);
-
-        // Step 4: Pre-transpose diff matrices for VectorizedEval
+        // Pre-transpose diff matrices for VectorizedEval
         PrecomputeTransposedDiffMatrices();
 
         sw.Stop();
