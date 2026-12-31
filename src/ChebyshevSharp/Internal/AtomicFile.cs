@@ -31,7 +31,8 @@ internal static class AtomicFile
 
         var file = new FileInfo(path);
         string target = file.LinkTarget == null ? file.FullName : file.ResolveLinkTarget(true)!.FullName;
-        if (File.Exists(target))
+        bool replacing = File.Exists(target);
+        if (replacing)
         {
             using var writable = File.OpenHandle(target, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
         }
@@ -40,7 +41,9 @@ internal static class AtomicFile
         try
         {
             using (stream) write(stream);
-            File.Move(temp, target, overwrite: true);
+            // ReplaceFile on Windows supports readers that share delete access.
+            if (replacing) File.Replace(temp, target, null);
+            else File.Move(temp, target);
         }
         catch
         {
