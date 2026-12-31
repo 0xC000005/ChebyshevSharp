@@ -42,6 +42,42 @@ public class NumericalContractTests
         }
         finally { dir.Delete(true); }
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BinarySaveResolvesParentRelativeToPhysicalDirectory(bool decoyExists)
+    {
+        if (OperatingSystem.IsWindows()) return; // Creating links can require elevation.
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var links = dir.CreateSubdirectory("real/links");
+            var target = Path.Combine(dir.CreateSubdirectory("real/models").FullName, "fit.pcb");
+            File.WriteAllText(target, "old");
+            var alias = Directory.CreateSymbolicLink(Path.Combine(dir.FullName, "alias"), "real/links");
+            File.CreateSymbolicLink(Path.Combine(links.FullName, "fit.pcb"), "../models/fit.pcb");
+            var decoy = Path.Combine(dir.FullName, "models", "fit.pcb");
+            if (decoyExists)
+            {
+                dir.CreateSubdirectory("models");
+                File.WriteAllText(decoy, "unrelated");
+            }
+
+            var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+            a.Build(false);
+            var path = Path.Combine(alias.FullName, "fit.pcb");
+            a.Save(path, "binary");
+
+            if (decoyExists) Assert.Equal("unrelated", File.ReadAllText(decoy));
+            else Assert.False(File.Exists(decoy));
+            Assert.Equal("real/links", new DirectoryInfo(alias.FullName).LinkTarget);
+            Assert.Equal("../models/fit.pcb", new FileInfo(path).LinkTarget);
+            Assert.Equal(0.25, ChebyshevApproximation.Load(target).Eval([0.25]), 12);
+        }
+        finally { dir.Delete(true); }
+    }
+
     [Fact]
     public void AdaptiveSplineCountsAllCalls()
     {
