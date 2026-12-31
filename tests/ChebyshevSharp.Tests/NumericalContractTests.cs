@@ -92,12 +92,12 @@ public class NumericalContractTests
             File.CreateSymbolicLink(path, "alias/fit.pcb");
             File.CreateSymbolicLink(Path.Combine(alias.FullName, "fit.pcb"), "../models/fit.pcb");
             var target = Path.Combine(models.FullName, "fit.pcb");
-            Internal.PcbFormat.WriteAtomically(path, w => w.Write((byte)42));
+            Internal.AtomicFile.WriteBinary(path, w => w.Write((byte)42));
             Assert.Equal(new byte[] { 42 }, File.ReadAllBytes(target));
 
             File.Delete(target);
             File.CreateSymbolicLink(target, path);
-            Assert.Throws<IOException>(() => Internal.PcbFormat.WriteAtomically(path, w => w.Write(0)));
+            Assert.Throws<IOException>(() => Internal.AtomicFile.WriteBinary(path, w => w.Write(0)));
             Assert.Equal(path, new FileInfo(target).LinkTarget);
         }
         finally { dir.Delete(true); }
@@ -134,7 +134,7 @@ public class NumericalContractTests
         try
         {
             File.WriteAllText(path, "previous");
-            Assert.Throws<IOException>(() => Internal.PcbFormat.WriteAtomically(path, writer =>
+            Assert.Throws<IOException>(() => Internal.AtomicFile.WriteBinary(path, writer =>
             {
                 writer.Write(42);
                 throw new IOException("Interrupted");

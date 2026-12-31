@@ -1905,9 +1905,7 @@ public class ChebyshevTT
             };
         }
 
-        var options = new JsonSerializerOptions { WriteIndented = false };
-        string json = JsonSerializer.Serialize(state, options);
-        File.WriteAllText(path, json);
+        Internal.AtomicFile.WriteJson(path, state);
     }
 
     /// <summary>

@@ -827,14 +827,12 @@ public class ChebyshevApproximation
                 : null,
         };
 
-        var options = new JsonSerializerOptions { WriteIndented = false };
-        string json = JsonSerializer.Serialize(state, options);
-        File.WriteAllText(path, json);
+        Internal.AtomicFile.WriteJson(path, state);
     }
 
     private void SaveBinary(string path)
     {
-        Internal.PcbFormat.WriteAtomically(path, w =>
+        Internal.AtomicFile.WriteBinary(path, w =>
         {
             Internal.PcbFormat.WriteHeader(w, Internal.PcbFormat.ClassTagApproximation);
             Internal.PcbFormat.WriteApproximationBody(w, _domain, _nNodes, _tensorValues!);
