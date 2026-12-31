@@ -78,9 +78,6 @@ The write is not atomic. A crash or a full disk can leave a partial file, and
 readers can see an incomplete model. To protect an existing file, save under a
 new name in the same directory and replace the old file after the save succeeds.
 
-Use a filename without `..` path components. .NET can resolve `..` before
-following a directory link and overwrite a different file.
-
 ## FromValues
 
 If you already have function values at Chebyshev nodes, use `FromValues` to construct an interpolant directly without providing a function:

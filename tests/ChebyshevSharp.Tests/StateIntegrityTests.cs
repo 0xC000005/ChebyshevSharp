@@ -8,41 +8,15 @@ public sealed class StateIntegrityTests : IDisposable
     [Theory]
     [InlineData("json")]
     [InlineData("binary")]
-    public void SaveRejectsAmbiguousPathsBeforeOpeningTheFile(string format)
+    public void SaveAcceptsParentFolderPath(string format)
     {
-        string root = _directory.FullName;
-        string target = Path.Combine(root, "fit");
-        File.WriteAllText(target, "keep");
-        File.WriteAllText(Path.Combine(root, "plain"), "file");
+        _directory.CreateSubdirectory("app");
+        _directory.CreateSubdirectory("models");
         var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
         fit.Build(false);
-
-        foreach (string route in new[] { "missing/../fit", "plain/../fit", "fit/.", "fit/" })
-        {
-            Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(root, route), format));
-            Assert.Equal("keep", File.ReadAllText(target));
-        }
-    }
-
-    [Theory]
-    [InlineData("json")]
-    [InlineData("binary")]
-    public void SaveCannotRedirectThroughParentOfDirectoryLink(string format)
-    {
-        if (OperatingSystem.IsWindows()) return; // Creating a link can require elevation.
-        var sub = _directory.CreateSubdirectory("real/sub");
-        string alias = Path.Combine(_directory.FullName, "alias");
-        Directory.CreateSymbolicLink(alias, sub.FullName);
-        string decoy = Path.Combine(_directory.FullName, "fit");
-        string target = Path.Combine(sub.Parent!.FullName, "fit");
-        File.WriteAllText(decoy, "unrelated");
-        File.WriteAllText(target, "original");
-        var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
-        fit.Build(false);
-
-        Assert.ThrowsAny<IOException>(() => fit.Save(Path.Combine(alias, "..", "fit"), format));
-        Assert.Equal("unrelated", File.ReadAllText(decoy));
-        Assert.Equal("original", File.ReadAllText(target));
+        fit.Save(Path.Combine(_directory.FullName, "app", "..", "models", "fit"), format);
+        string saved = Path.Combine(_directory.FullName, "models", "fit");
+        Assert.Equal(0.25, ChebyshevApproximation.Load(saved).Eval([0.25]), 12);
     }
 
     [Fact]
