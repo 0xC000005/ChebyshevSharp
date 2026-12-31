@@ -26,10 +26,44 @@ internal static class PcbFormat
 
     private const int LargeAllocationPreflightThreshold = 1_000_000;
 
-    internal static void WriteAtomically(string path, Action<BinaryWriter> write)
+    private static string ResolveSaveTarget(string path)
     {
         var file = new FileInfo(path);
-        string target = file.LinkTarget == null ? file.FullName : file.ResolveLinkTarget(true)!.FullName;
+        if (file.LinkTarget == null) return file.FullName;
+        if (OperatingSystem.IsWindows()) return file.ResolveLinkTarget(true)!.FullName;
+
+        // On Unix, expand directory links before interpreting ".." in a link
+        // target. Normalizing it against the alias can overwrite a different file.
+        var pending = new Stack<string>(file.FullName.Split('/').Reverse());
+        string current = "/";
+        int links = 0;
+        while (pending.TryPop(out var part))
+        {
+            if (part is "" or ".") continue;
+            if (part == "..")
+            {
+                current = Path.GetDirectoryName(current) ?? "/";
+                continue;
+            }
+
+            string next = Path.Combine(current, part);
+            if (new FileInfo(next).LinkTarget is string link)
+            {
+                if (++links > 40) throw new IOException($"Too many symbolic links resolving '{path}'.");
+                if (Path.IsPathRooted(link)) current = "/";
+                foreach (var segment in link.Split('/').Reverse()) pending.Push(segment);
+                continue;
+            }
+            if (pending.Count > 0 && !Directory.Exists(next))
+                throw new DirectoryNotFoundException(next);
+            current = next;
+        }
+        return current;
+    }
+
+    internal static void WriteAtomically(string path, Action<BinaryWriter> write)
+    {
+        string target = ResolveSaveTarget(path);
         string temp = Path.Combine(Path.GetDirectoryName(target)!, Path.GetRandomFileName());
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows() && File.Exists(target))

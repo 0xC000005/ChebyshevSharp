@@ -40,7 +40,8 @@ how-to guides, and API reference.
 
 - Adaptive validation avoids exact boundaries, including at the node cap.
 - Atomic binary saves follow symbolic links and respect the Unix creation mask
-  for new files.
+  for new files. Relative file links reached through a directory alias now
+  resolve from the physical directory, avoiding writes to an unrelated file.
 
 - TT-Cross preserves weak interactions at tight tolerances by lowering the
   relative singular value cutoff when the requested tolerance is below 1e-12.
