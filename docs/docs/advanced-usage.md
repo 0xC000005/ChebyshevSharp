@@ -37,7 +37,7 @@ speedup depends on dimension, node count, and hardware (see [Performance](perfor
 
 `ChebyshevSpline` and `ChebyshevSlider` provide `Eval` and `EvalMulti` with the same signatures. `ChebyshevSpline` also supports `EvalBatch`.
 
-`ChebyshevTT` provides `Eval`, `EvalBatch`, and `EvalMulti`. Note that `EvalMulti` computes derivatives via finite differences (not spectral differentiation), supporting derivative orders 0, 1, and 2 per dimension. See [Tensor Train Interpolation](tensor-train.md) for details.
+`ChebyshevTT` provides `Eval`, `EvalBatch`, and `EvalMulti`. Note that `EvalMulti` differentiates the Chebyshev basis analytically, supporting derivative orders 0, 1, and 2 per dimension. See [Tensor Train Interpolation](tensor-train.md) for details.
 
 ## Multi-Output Evaluation
 

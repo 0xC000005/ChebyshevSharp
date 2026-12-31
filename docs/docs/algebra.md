@@ -201,9 +201,8 @@ This follows directly from the linearity corollary: the spectral differentiation
 matrices $\mathcal{D}_k$ depend only on grid positions, not on function values.
 See [Computing Greeks](greeks.md) for more on analytical derivatives.
 
-`ChebyshevTT` algebra combines coefficient cores for function values. TT
-derivatives continue to use the `EvalMulti` finite-difference path on the
-combined TT.
+`ChebyshevTT` algebra combines coefficient cores. `EvalMulti` differentiates the
+combined TT in the same way as any other.
 
 ## Error Estimation
 

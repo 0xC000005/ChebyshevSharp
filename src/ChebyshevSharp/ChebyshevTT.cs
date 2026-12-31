@@ -437,10 +437,10 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Core evaluation without dim_order remapping. Used by EvalMulti's FD machinery
-    /// (which operates in storage frame after EvalMulti does the top-level remap).
+    /// Value, or the derivative given by <paramref name="orders"/>, for inputs in
+    /// storage order. Never remaps dimensions, so concurrent calls are safe.
     /// </summary>
-    private double EvalCore(double[] point)
+    private double EvalCore(double[] point, int[]? orders = null)
     {
         // result starts as 1x1 identity
         double[] result = { 1.0 };
@@ -454,6 +454,8 @@ public class ChebyshevTT
             // Evaluate Chebyshev polynomials T_0..T_{n-1} via recurrence
             int nk = _nNodes[d];
             double[] q = ChebyshevPolynomials(scaled, nk);
+            for (int m = 1; orders is not null && m <= orders[d]; m++)
+                q = DifferentiateBasis(q, scaled, m, 2.0 / (b - a));
 
             // Contract: v[i,k] = sum_j q[j] * core[i,j,k]
             var core = _coeffCores![d];
@@ -589,11 +591,11 @@ public class ChebyshevTT
     }
 
     // ------------------------------------------------------------------
-    // EvalMulti — finite-difference derivatives
+    // EvalMulti — derivatives of the interpolant
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Evaluate with finite-difference derivatives at a single point.
+    /// Evaluate the interpolant and its derivatives at a single point.
     /// </summary>
     /// <param name="point">Evaluation point inside the declared domain.</param>
     /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.
@@ -603,9 +605,8 @@ public class ChebyshevTT
     /// <exception cref="ArgumentException">If <paramref name="point"/> or a derivative-order row has the wrong length.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds the supported TT derivative order.</exception>
     /// <remarks>
-    /// TT derivatives are finite-difference derivatives of the TT interpolant, not
-    /// spectral differentiation-matrix derivatives. Orders greater than 2 are not
-    /// supported by this method.
+    /// Derivatives differentiate the Chebyshev basis exactly, including at the domain
+    /// endpoints. Orders greater than 2 per dimension are not supported.
     /// </remarks>
     public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
@@ -616,8 +617,8 @@ public class ChebyshevTT
             _numDimensions,
             maxDerivativeOrder: EffectiveMaxDerivativeOrder);
 
-        // v0.21.1: race-safe via EvalStorageFrame helper that always operates in
-        // storage frame. Public EvalMulti permutes user-frame inputs once into
+        // v0.21.1: race-safe because EvalCore always operates in storage
+        // frame. Public EvalMulti permutes user-frame inputs once into
         // local arrays — no mutation of self._dimOrder.
         double[] storagePoint = point;
         int[][] storageOrders = derivativeOrders;
@@ -639,157 +640,8 @@ public class ChebyshevTT
 
         var results = new double[storageOrders.Length];
         for (int i = 0; i < storageOrders.Length; i++)
-            results[i] = EvalStorageFrame(storagePoint, storageOrders[i]);
+            results[i] = EvalCore(storagePoint, storageOrders[i]);
         return results;
-    }
-
-    /// <summary>
-    /// Evaluate at a single point assuming storage-frame inputs (no _dimOrder
-    /// remapping). The structural workhorse for Eval and EvalMulti.
-    /// </summary>
-    /// <param name="storagePoint">Point in storage frame.</param>
-    /// <param name="derivativeOrderStorage">Derivative orders in storage frame.
-    /// All-zero triggers the value path; otherwise FD machinery.</param>
-    /// <returns>Interpolated value (or FD derivative).</returns>
-    /// <remarks>
-    /// Does not mutate <see cref="_dimOrder"/>; safe under concurrent invocation.
-    /// </remarks>
-    private double EvalStorageFrame(double[] storagePoint, int[] derivativeOrderStorage)
-    {
-        bool allZero = true;
-        for (int d = 0; d < derivativeOrderStorage.Length; d++)
-            if (derivativeOrderStorage[d] != 0) { allZero = false; break; }
-
-        if (allZero)
-            return EvalCore(storagePoint);
-        return FdDerivative(storagePoint, derivativeOrderStorage);
-    }
-
-    private double FdDerivative(double[] point, int[] derivOrder)
-    {
-        var activeDims = new List<(int dim, int order)>();
-        for (int d = 0; d < derivOrder.Length; d++)
-            if (derivOrder[d] > 0)
-                activeDims.Add((d, derivOrder[d]));
-
-        if (activeDims.Count == 1)
-        {
-            var (d, order) = activeDims[0];
-            return FdSingleDim(point, d, order);
-        }
-        else if (activeDims.Count == 2)
-        {
-            var (d1, o1) = activeDims[0];
-            var (d2, o2) = activeDims[1];
-            if (o1 == 1 && o2 == 1)
-                return FdCrossDerivative(point, d1, d2);
-            else
-                return FdNested(point, activeDims, 0);
-        }
-        else
-        {
-            return FdNested(point, activeDims, 0);
-        }
-    }
-
-    private double FdStep(int d)
-    {
-        return (_domain[d][1] - _domain[d][0]) * 1e-4;
-    }
-
-    private double[] NudgePoint(double[] point, int d, double h)
-    {
-        double[] pt = (double[])point.Clone();
-        double a = _domain[d][0], b = _domain[d][1];
-        double needed = h * 1.5;
-        if (pt[d] - a < needed) pt[d] = a + needed;
-        if (b - pt[d] < needed) pt[d] = b - needed;
-        return pt;
-    }
-
-    private double FdSingleDim(double[] point, int d, int order)
-    {
-        double h = FdStep(d);
-        double[] pt = NudgePoint(point, d, h);
-
-        if (order == 1)
-        {
-            double[] ptPlus = (double[])pt.Clone();
-            double[] ptMinus = (double[])pt.Clone();
-            ptPlus[d] += h;
-            ptMinus[d] -= h;
-            return (EvalCore(ptPlus) - EvalCore(ptMinus)) / (2.0 * h);
-        }
-        else if (order == 2)
-        {
-            double[] ptPlus = (double[])pt.Clone();
-            double[] ptMinus = (double[])pt.Clone();
-            ptPlus[d] += h;
-            ptMinus[d] -= h;
-            return (EvalCore(ptPlus) - 2.0 * EvalCore(pt) + EvalCore(ptMinus)) / (h * h);
-        }
-        else
-        {
-            throw new ArgumentException($"Derivative order {order} not supported (use 1 or 2)");
-        }
-    }
-
-    private double FdCrossDerivative(double[] point, int d1, int d2)
-    {
-        double h1 = FdStep(d1);
-        double h2 = FdStep(d2);
-        double[] pt = NudgePoint(point, d1, h1);
-        pt = NudgePoint(pt, d2, h2);
-
-        double[] MakePt(double delta1, double delta2)
-        {
-            double[] p = (double[])pt.Clone();
-            p[d1] += delta1;
-            p[d2] += delta2;
-            return p;
-        }
-
-        double fpp = EvalCore(MakePt(+h1, +h2));
-        double fpm = EvalCore(MakePt(+h1, -h2));
-        double fmp = EvalCore(MakePt(-h1, +h2));
-        double fmm = EvalCore(MakePt(-h1, -h2));
-        return (fpp - fpm - fmp + fmm) / (4.0 * h1 * h2);
-    }
-
-    private double FdNested(double[] point, List<(int dim, int order)> activeDims, int startIdx)
-    {
-        if (startIdx >= activeDims.Count)
-            return EvalCore(point);
-
-        var (d, order) = activeDims[startIdx];
-        double h = FdStep(d);
-        double[] pt = NudgePoint(point, d, h);
-
-        if (order == 1)
-        {
-            double[] ptPlus = (double[])pt.Clone();
-            double[] ptMinus = (double[])pt.Clone();
-            ptPlus[d] += h;
-            ptMinus[d] -= h;
-            double fPlus = FdNested(ptPlus, activeDims, startIdx + 1);
-            double fMinus = FdNested(ptMinus, activeDims, startIdx + 1);
-            return (fPlus - fMinus) / (2.0 * h);
-        }
-        else if (order == 2)
-        {
-            double[] ptPlus = (double[])pt.Clone();
-            double[] ptMinus = (double[])pt.Clone();
-            ptPlus[d] += h;
-            ptMinus[d] -= h;
-            double fPlus = FdNested(ptPlus, activeDims, startIdx + 1);
-            double fCenter = FdNested(pt, activeDims, startIdx + 1);
-            double fMinus = FdNested(ptMinus, activeDims, startIdx + 1);
-            return (fPlus - 2.0 * fCenter + fMinus) / (h * h);
-        }
-        else
-        {
-            throw new ArgumentException($"Derivative order {order} not supported (use 1 or 2)");
-        }
     }
 
     // ------------------------------------------------------------------
@@ -1859,6 +1711,19 @@ public class ChebyshevTT
         for (int k = 2; k < n; k++)
             T[k] = 2.0 * x * T[k - 1] - T[k - 2];
         return T;
+    }
+
+    /// <summary>
+    /// Raise the basis from derivative order m-1 to m by differentiating the
+    /// three-term recurrence m times. <paramref name="scale"/> is the chain-rule factor.
+    /// </summary>
+    private static double[] DifferentiateBasis(double[] lower, double x, int m, double scale)
+    {
+        double[] D = new double[lower.Length];
+        if (D.Length > 1) D[1] = m * scale * lower[0];
+        for (int k = 2; k < D.Length; k++)
+            D[k] = 2.0 * m * scale * lower[k - 1] + 2.0 * x * D[k - 1] - D[k - 2];
+        return D;
     }
 
     // ------------------------------------------------------------------

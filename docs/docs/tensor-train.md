@@ -120,7 +120,7 @@ TT ranks remain moderate.
 | 6+ dimensions, additively separable or nearly so | `ChebyshevSlider` |
 | **5+ dimensions, general coupling between variables** | **`ChebyshevTT`** |
 
-`ChebyshevTT` fills the gap between `ChebyshevApproximation` (limited to ~5D by the curse of dimensionality) and `ChebyshevSlider` (requires near-separability). It handles general cross-variable coupling at the cost of using finite-difference derivatives instead of analytical spectral differentiation.
+`ChebyshevTT` fills the gap between `ChebyshevApproximation` (limited to ~5D by the curse of dimensionality) and `ChebyshevSlider` (requires near-separability). It handles general cross-variable coupling, with accuracy that depends on the TT rank as well as the node counts.
 
 ## Build Methods
 
@@ -346,7 +346,7 @@ double[] values = tt.EvalBatch(points);
 
 `EvalBatch` vectorizes the contraction across all points, avoiding repeated allocation of intermediate vectors. It can be materially faster than calling `Eval` in a loop, especially for many points, but benchmark your point count and rank profile before treating the speedup as fixed.
 
-### Derivatives via finite differences
+### Derivatives
 
 ```csharp
 double[] results = tt.EvalMulti(
@@ -361,21 +361,15 @@ double[] results = tt.EvalMulti(
 );
 ```
 
-`EvalMulti` computes derivatives using **central finite differences**:
+`EvalMulti` differentiates the Chebyshev basis in each dimension and contracts it
+with the stored cores. No step size is involved, and the endpoints of the domain
+need no special handling. The maximum derivative order per dimension is 2.
 
-- First derivative: $f'(x) \approx \frac{f(x+h) - f(x-h)}{2h}$
-- Second derivative: $f''(x) \approx \frac{f(x+h) - 2f(x) + f(x-h)}{h^2}$
-- Mixed partial: $\frac{\partial^2 f}{\partial x_i \partial x_j} \approx \frac{f(x+h_i+h_j) - f(x+h_i-h_j) - f(x-h_i+h_j) + f(x-h_i-h_j)}{4 h_i h_j}$
-
-The step size is $h = (b - a) \times 10^{-4}$ per dimension, with automatic boundary nudging when the evaluation point is within $1.5h$ of a domain edge. Maximum supported derivative order per dimension is 2.
-
-> **Finite differences vs analytical derivatives.**
-> Unlike `ChebyshevApproximation`, which computes derivatives of the
-> interpolating polynomial with spectral differentiation matrices,
-> `ChebyshevTT` uses finite differences on the TT interpolant. The finite
-> difference error depends on the step size, domain scale, smoothness, TT rank
-> truncation, and proximity to the boundary. Validate Greeks against analytical
-> formulas or held-out finite-difference checks when derivative accuracy matters.
+> **Exact for the interpolant, not for your function.**
+> The result is the derivative of the fitted polynomial. Errors from too few
+> nodes, rank truncation or TT-Cross sampling are amplified by differentiation.
+> Validate Greeks against analytical formulas or held-out checks when
+> derivative accuracy matters.
 
 ## Error Estimation
 
@@ -389,8 +383,8 @@ Like the other classes, the result is cached after the first call.
 
 > **Diagnostic scope.**
 > `ErrorEstimate()` checks trailing coefficient-core magnitude. It does not
-> include TT-Cross sampling error, rank truncation error, or finite-difference
-> derivative error. Use it with held-out validation points.
+> include TT-Cross sampling error, rank truncation error, or derivative
+> error. Use it with held-out validation points.
 
 ## Serialization
 
@@ -576,7 +570,7 @@ The random seed for TT-Cross initialization (default: system random). Setting a 
 | `ErrorEstimate()` is small but held-out error is not | Trailing coefficient-core diagnostic misses TT-Cross sampling or rank truncation error | Trust held-out validation over `ErrorEstimate()` |
 | Different seeds give materially different errors | Adaptive cross pivots are unstable for this function/rank cap | Run a small seed sweep and choose parameters that are robust, not just the best seed |
 | Dense methods throw overflow or allocation errors | `svd`, `als`, `FromValues`, or `ToDense()` need the full tensor | Use `Build(method: "cross")` or reduce the dense problem size |
-| Greeks are noisy near boundaries | TT derivatives use finite differences on the interpolant | Validate derivative order, compare against analytical checks, and avoid relying on boundary-adjacent finite differences |
+| Greeks are inaccurate near boundaries | Differentiation amplifies fit error, most strongly near the domain edges | Add nodes, tighten the tolerance or raise `maxRank`, widen the domain, and compare against analytical checks |
 
 ## Theory
 

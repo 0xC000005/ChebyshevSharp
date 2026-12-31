@@ -117,6 +117,6 @@ public class TtErgonomicsTests
         int id = tt.GetDerivativeId(new[] { 1, 0, 0 });
         double byMulti = tt.EvalMulti(new[] { 0.3, 0.5, 0.2 }, new[] { new[] { 1, 0, 0 } })[0];
         double byId = tt.Eval(new[] { 0.3, 0.5, 0.2 }, id);
-        Assert.Equal(byMulti, byId, precision: 8);  // FD derivatives, looser tolerance
+        Assert.Equal(byMulti, byId, precision: 8);
     }
 }
