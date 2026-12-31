@@ -68,6 +68,14 @@ metadata. `Nodes()` and `FromValues()` are available for TT workflows;
 saved with a different library version, a `LoadWarning` property is set. See
 [Tensor Train Interpolation](tensor-train.md) for details.
 
+### Replacing an existing model
+
+For both JSON and `.pcb`, the writer closes a temporary file before replacing
+the destination. A failed write leaves the previous model in place. Allow
+space for both files and write access to the destination directory. See
+[replacement behavior](binary-format.md#replacing-an-existing-file) for
+symbolic links, hard links and file permissions.
+
 ## FromValues
 
 If you already have function values at Chebyshev nodes, use `FromValues` to construct an interpolant directly without providing a function:

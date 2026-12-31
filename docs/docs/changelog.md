@@ -34,6 +34,11 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- JSON saves for all four model types replace the destination only after the
+  new file closes successfully. This requires write access to the directory.
+- A failed fixed-grid build with coincident nodes no longer exposes a partial
+  fit. A failed tensor-train rebuild keeps the previous method and diagnostics.
+
 - Evaluation and slicing now rescale barycentric terms near nodes. A finite
   query just beside a root could otherwise produce infinity or NaN even
   for a linear function.

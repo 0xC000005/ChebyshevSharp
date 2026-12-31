@@ -14,8 +14,9 @@ compact primitive layout that can be read without .NET-specific JSON classes.
 
 ## Replacing an existing file
 
-Dense and spline binary saves write a temporary file in the destination
-directory. The writer checks the tensor size and rejects non-finite values.
+All four model types write JSON saves to a temporary file in the destination
+directory. Dense and spline `.pcb` saves do the same and also check the tensor
+size and reject non-finite samples.
 Only a successful close allows replacement of the named path. An interrupted
 write leaves the previous file intact. Allow space for both files and write
 access to the directory. A symbolic link stays in place. The writer replaces
