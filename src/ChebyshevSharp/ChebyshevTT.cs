@@ -455,7 +455,7 @@ public class ChebyshevTT
             int nk = _nNodes[d];
             double[] q = ChebyshevPolynomials(scaled, nk);
             for (int m = 1; orders is not null && m <= orders[d]; m++)
-                q = DifferentiateBasis(q, scaled, m, 2.0 / (b - a));
+                q = DifferentiateBasis(q, scaled, m);
 
             // Contract: v[i,k] = sum_j q[j] * core[i,j,k]
             var core = _coeffCores![d];
@@ -490,7 +490,13 @@ public class ChebyshevTT
             resultRows = rRight;
         }
 
-        return result[0];
+        // Apply the chain rule last, one factor at a time: a power of 2 / (b - a)
+        // can overflow when the derivative itself does not.
+        double value = result[0];
+        for (int d = 0; orders is not null && d < _numDimensions; d++)
+            for (int m = 0; m < orders[d]; m++)
+                value *= 2.0 / (_domain[d][1] - _domain[d][0]);
+        return value;
     }
 
     /// <summary>
@@ -1715,14 +1721,14 @@ public class ChebyshevTT
 
     /// <summary>
     /// Raise the basis from derivative order m-1 to m by differentiating the
-    /// three-term recurrence m times. <paramref name="scale"/> is the chain-rule factor.
+    /// three-term recurrence m times.
     /// </summary>
-    private static double[] DifferentiateBasis(double[] lower, double x, int m, double scale)
+    private static double[] DifferentiateBasis(double[] lower, double x, int m)
     {
         double[] D = new double[lower.Length];
-        if (D.Length > 1) D[1] = m * scale * lower[0];
+        if (D.Length > 1) D[1] = m * lower[0];
         for (int k = 2; k < D.Length; k++)
-            D[k] = 2.0 * m * scale * lower[k - 1] + 2.0 * x * D[k - 1] - D[k - 2];
+            D[k] = 2.0 * m * lower[k - 1] + 2.0 * x * D[k - 1] - D[k - 2];
         return D;
     }
 
