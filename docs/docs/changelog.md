@@ -31,6 +31,7 @@ how-to guides, and API reference.
   `.pcb` files don't store it, so a model built for third derivatives came back with a limit of 2.
   Recompile code that calls `Load`. Where you pass `Load` itself as a delegate, as in
   `paths.Select(ChebyshevSpline.Load)`, write `path => ChebyshevSpline.Load(path)`.
+- A symbol package is published with each release, so a debugger can step into the source.
 
 ### Changed
 
