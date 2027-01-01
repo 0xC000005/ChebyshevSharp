@@ -67,7 +67,7 @@ public class TestNodesApprox
             new[] { 4 });
 
         double x = 0.5;
-        double interpretedAsTypeI = cheb.VectorizedEval(new[] { x }, new[] { 0 });
+        double interpretedAsTypeI = cheb.Eval(new[] { x }, new[] { 0 });
         double expected = x * x;
         Assert.True(Math.Abs(interpretedAsTypeI - expected) > 0.1,
             $"Lobatto-sampled x^2 values should not be treated as Type-I samples; got {interpretedAsTypeI}");
@@ -253,8 +253,8 @@ public class TestFromValuesApprox
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
-        double va = a.VectorizedEval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
-        double vb = b.VectorizedEval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
+        double va = a.Eval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
+        double vb = b.Eval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
         Assert.Equal(va, vb);
     }
 
@@ -267,8 +267,8 @@ public class TestFromValuesApprox
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 1.0, 3.0 } },
             new[] { 8, 8, 6 });
 
-        double va = a.VectorizedEval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
-        double vb = b.VectorizedEval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
+        double va = a.Eval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
+        double vb = b.Eval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
         Assert.Equal(va, vb);
     }
 
@@ -282,8 +282,8 @@ public class TestFromValuesApprox
         int[][] derivs = { new[] { 1, 0 }, new[] { 0, 1 } };
         foreach (int[] deriv in derivs)
         {
-            double da = a.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
-            double db = b.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
+            double da = a.Eval(new[] { 0.3, 0.5 }, deriv);
+            double db = b.Eval(new[] { 0.3, 0.5 }, deriv);
             Assert.Equal(da, db);
         }
     }
@@ -298,8 +298,8 @@ public class TestFromValuesApprox
         int[][] derivs = { new[] { 2, 0 }, new[] { 0, 2 }, new[] { 1, 1 } };
         foreach (int[] deriv in derivs)
         {
-            double da = a.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
-            double db = b.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
+            double da = a.Eval(new[] { 0.3, 0.5 }, deriv);
+            double db = b.Eval(new[] { 0.3, 0.5 }, deriv);
             Assert.Equal(da, db);
         }
     }
@@ -329,8 +329,8 @@ public class TestFromValuesApprox
 
         double[] pt = { 0.3 };
         Assert.Equal(
-            ra.VectorizedEval(pt, new[] { 0 }),
-            rb.VectorizedEval(pt, new[] { 0 }));
+            ra.Eval(pt, new[] { 0 }),
+            rb.Eval(pt, new[] { 0 }));
     }
 
     [Fact]
@@ -345,7 +345,7 @@ public class TestFromValuesApprox
 
         var reduced = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 1 });
 
-        double actual = reduced.VectorizedEval(new[] { 0.25 }, new[] { 1 });
+        double actual = reduced.Eval(new[] { 0.25 }, new[] { 1 });
 
         TestFixtures.AssertClose(1.0, actual, atol: 1e-10);
     }
@@ -418,7 +418,7 @@ public class TestFromValuesApprox
 
         var result = fb + gb;
         double expected = Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -430,7 +430,7 @@ public class TestFromValuesApprox
 
         var result = fb * 3.0;
         double expected = 3.0 * Math.Sin(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -441,7 +441,7 @@ public class TestFromValuesApprox
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         var extruded = b.Extrude((1, new[] { 0.0, 2.0 }, 5));
-        double val = extruded.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 0, 0 });
+        double val = extruded.Eval(new[] { 0.5, 1.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(val - Math.Sin(0.5)) < 1e-10);
     }
 
@@ -454,7 +454,7 @@ public class TestFromValuesApprox
 
         var sliced = b.Slice((1, 1.0));
         double expected = Math.Sin(0.5) * Math.Exp(-1.0);
-        Assert.True(Math.Abs(sliced.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(sliced.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -470,8 +470,8 @@ public class TestFromValuesApprox
             b.Save(path);
             var loaded = ChebyshevApproximation.Load(path);
             Assert.Equal(
-                b.VectorizedEval(new[] { 0.5 }, new[] { 0 }),
-                loaded.VectorizedEval(new[] { 0.5 }, new[] { 0 }));
+                b.Eval(new[] { 0.5 }, new[] { 0 }),
+                loaded.Eval(new[] { 0.5 }, new[] { 0 }));
         }
         finally
         {
@@ -497,17 +497,17 @@ public class TestFromValuesApprox
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         // Python test uses vectorized_eval_multi with multiple points and single deriv order
-        // In our API that is VectorizedEvalMulti with multiple points
-        double[] ra = a.VectorizedEvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
-        double[] rb = b.VectorizedEvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
+        // In our API that is EvalMulti with multiple points
+        double[] ra = a.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
+        double[] rb = b.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
 
-        ra = a.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
-        rb = b.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
+        ra = a.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
+        rb = b.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
 
-        ra = a.VectorizedEvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
-        rb = b.VectorizedEvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
+        ra = a.EvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
+        rb = b.EvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
     }
 
@@ -519,8 +519,8 @@ public class TestFromValuesApprox
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         // Value and first derivative at same point
-        double[] ra = a.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
-        double[] rb = b.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
+        double[] ra = a.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
+        double[] rb = b.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
         Assert.Equal(ra.Length, rb.Length);
         for (int i = 0; i < ra.Length; i++)
             Assert.Equal(ra[i], rb[i]);
@@ -544,7 +544,7 @@ public class TestFromValuesApprox
             values, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
         double expected = Math.Sin(0.5) * Math.Exp(-1.0);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 0, 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 0.5, 1.0 }, new[] { 0, 0 }) - expected) < 1e-10);
     }
 
     // --- Edge cases ---
@@ -601,7 +601,7 @@ public class TestFromValuesApprox
             new[] { 1, 15 });
 
         // Should be able to evaluate (dim 0 is constant)
-        double val = cheb.VectorizedEval(new[] { 0.0, 1.0 }, new[] { 0, 0 });
+        double val = cheb.Eval(new[] { 0.0, 1.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(val - Math.Sin(1.0)) < 1e-10);
     }
 
@@ -623,7 +623,7 @@ public class TestFromValuesApprox
             maxDerivativeOrder: 3);
 
         // 3rd derivative of sin(x) = -cos(x)
-        double d3 = cheb.VectorizedEval(new[] { 1.0 }, new[] { 3 });
+        double d3 = cheb.Eval(new[] { 1.0 }, new[] { 3 });
         double expected = -Math.Cos(1.0);
         Assert.True(Math.Abs(d3 - expected) < 1e-4,
             $"3rd deriv: {d3} vs {expected}");
@@ -664,7 +664,7 @@ public class TestFromValuesApprox
 
         var result = chebF + chebG;
         double expected = Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -720,7 +720,7 @@ public class TestFromValuesEdgeCases
             values, new[] { new[] { -10.0, -5.0 } }, new[] { 15 });
 
         double expected = Math.Sin(-7.5);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { -7.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { -7.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -738,7 +738,7 @@ public class TestFromValuesEdgeCases
             values, new[] { new[] { -1000.0, 1000.0 } }, new[] { 25 });
 
         double expected = Math.Sin(500.0 / 100.0);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 500.0 }, new[] { 0 }) - expected) < 1e-6);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 500.0 }, new[] { 0 }) - expected) < 1e-6);
     }
 
     [Fact]
@@ -756,7 +756,7 @@ public class TestFromValuesEdgeCases
             values, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
 
         double expected = 1.0 * 1.0;
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 1.0 }, new[] { 0 }) - expected) < 1e-12);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 1.0 }, new[] { 0 }) - expected) < 1e-12);
     }
 
     [Fact]
@@ -774,9 +774,9 @@ public class TestFromValuesEdgeCases
             values, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
         // Left boundary: sin(0) = 0
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 0.0 }, new[] { 0 })) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 0.0 }, new[] { 0 })) < 1e-10);
         // Right boundary: sin(pi) ~ 0
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { Math.PI }, new[] { 0 })) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { Math.PI }, new[] { 0 })) < 1e-10);
     }
 
     [Fact]
@@ -802,7 +802,7 @@ public class TestFromValuesEdgeCases
         // (f + g) * 2 - g = 2*sin + 2*cos - cos = 2*sin + cos
         var result = (chebF + chebG) * 2.0 - chebG;
         double expected = 2.0 * Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -849,7 +849,7 @@ public class TestFromValuesEdgeCases
 
         // f(0.5, 0.5, 0.5, 0.5) = 4 * 0.25 = 1.0
         double expected = 1.0;
-        double actual = cheb.VectorizedEval(new[] { 0.5, 0.5, 0.5, 0.5 }, new[] { 0, 0, 0, 0 });
+        double actual = cheb.Eval(new[] { 0.5, 0.5, 0.5, 0.5 }, new[] { 0, 0, 0, 0 });
         Assert.True(Math.Abs(actual - expected) < 1e-10);
     }
 }
@@ -884,7 +884,7 @@ public class TestFromValuesCSharpEdgeCases
 
         double testX = -3.0;
         double expected = Math.Exp(testX);
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-10);
     }
 
@@ -912,7 +912,7 @@ public class TestFromValuesCSharpEdgeCases
         double testX = 500.0;
         double xNorm = testX / 1000.0;
         double expected = xNorm * xNorm - xNorm + 0.25;
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-10);
     }
 
@@ -935,7 +935,7 @@ public class TestFromValuesCSharpEdgeCases
 
         double testX = 1.0;
         double expected = Math.Exp(testX);
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-12);
     }
 
@@ -959,12 +959,12 @@ public class TestFromValuesCSharpEdgeCases
 
         // Left boundary
         double leftExpected = Math.Log(lo);
-        double leftActual = cheb.VectorizedEval(new[] { lo }, new[] { 0 });
+        double leftActual = cheb.Eval(new[] { lo }, new[] { 0 });
         TestFixtures.AssertClose(leftExpected, leftActual, rtol: 0, atol: 1e-10);
 
         // Right boundary
         double rightExpected = Math.Log(hi);
-        double rightActual = cheb.VectorizedEval(new[] { hi }, new[] { 0 });
+        double rightActual = cheb.Eval(new[] { hi }, new[] { 0 });
         TestFixtures.AssertClose(rightExpected, rightActual, rtol: 0, atol: 1e-10);
     }
 }

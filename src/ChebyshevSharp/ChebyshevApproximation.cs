@@ -407,34 +407,13 @@ public class ChebyshevApproximation
                 "build cannot proceed with NaN/Infinity in TensorValues");
     }
 
-    /// <summary>
-    /// Evaluate the interpolant or a derivative. Same as <see cref="VectorizedEval"/>.
-    /// </summary>
-    /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
-    /// <param name="derivativeOrder">Derivative order per dimension.</param>
-    /// <returns>Interpolated value or derivative at the query point.</returns>
-    /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
-    /// <exception cref="ArgumentException">If <paramref name="point"/> or <paramref name="derivativeOrder"/> has the wrong length.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double Eval(double[] point, int[] derivativeOrder) => VectorizedEval(point, derivativeOrder);
-
-    /// <summary>
-    /// Evaluate the function value (no derivatives) at the given point.
-    /// Convenience overload equivalent to <c>Eval(point, new int[NumDimensions])</c>.
-    /// </summary>
+    /// <summary>Evaluate the interpolant at a point, without derivatives.</summary>
     /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
     /// <returns>Interpolated value at the query point.</returns>
     /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
     /// <exception cref="ArgumentException">If <paramref name="point"/> has the wrong length or contains a non-finite value.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain.</exception>
-    public double Eval(double[] point)
-    {
-        if (_tensorValues == null)
-            throw new InvalidOperationException(
-                "Cannot evaluate an unbuilt interpolant. Call Build() or SetOriginalFunctionValues() first.");
-        EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
-        return Eval(point, new int[NumDimensions]);
-    }
+    public double Eval(double[] point) => Eval(point, new int[NumDimensions]);
 
     /// <summary>
     /// Evaluate the interpolant or a derivative by contracting one axis at a time
@@ -446,10 +425,11 @@ public class ChebyshevApproximation
     /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
     /// <exception cref="ArgumentException">If <paramref name="point"/> or <paramref name="derivativeOrder"/> has the wrong length.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double VectorizedEval(double[] point, int[] derivativeOrder)
+    public double Eval(double[] point, int[] derivativeOrder)
     {
         if (_tensorValues == null)
-            throw new InvalidOperationException("Call Build() first");
+            throw new InvalidOperationException(
+                "Cannot evaluate an unbuilt interpolant. Call Build() or SetOriginalFunctionValues() first.");
         EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
@@ -464,15 +444,16 @@ public class ChebyshevApproximation
     /// Evaluate at multiple points.
     /// </summary>
     /// <param name="points">Points inside the declared domain as double[N][numDimensions].</param>
-    /// <param name="derivativeOrder">Derivative order per dimension.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
     /// <returns>Results array of length N.</returns>
     /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
     /// <exception cref="ArgumentException">If a point row or <paramref name="derivativeOrder"/> has the wrong length.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double[] VectorizedEvalBatch(double[][] points, int[] derivativeOrder)
+    public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");
+        derivativeOrder ??= new int[NumDimensions];
         EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
@@ -515,7 +496,7 @@ public class ChebyshevApproximation
     /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
     /// <exception cref="ArgumentException">If <paramref name="point"/> or any derivative-order row has the wrong length.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double[] VectorizedEvalMulti(double[] point, int[][] derivativeOrders)
+    public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");

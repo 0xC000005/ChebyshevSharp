@@ -56,9 +56,9 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentException>(() =>
             approx.Eval(new[] { double.NaN, 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEval(new[] { 0.0, double.PositiveInfinity }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0, double.PositiveInfinity }, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalMulti(new[] { 0.0, double.NegativeInfinity }, new[] { new[] { 0, 0 } }));
+            approx.EvalMulti(new[] { 0.0, double.NegativeInfinity }, new[] { new[] { 0, 0 } }));
     }
 
     [Fact]
@@ -69,9 +69,9 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             approx.Eval(new[] { -1.1, 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEval(new[] { 0.0, 1.1 }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0, 1.1 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEvalMulti(new[] { 0.0, -1.1 }, new[] { new[] { 0, 0 } }));
+            approx.EvalMulti(new[] { 0.0, -1.1 }, new[] { new[] { 0, 0 } }));
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class EvaluationValidationTests
         var approx = BuildApproximation();
 
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalBatch(
+            approx.EvalBatch(
                 new[] { new[] { 0.0, 0.0 }, new[] { double.NaN, 0.0 } },
                 new[] { 0, 0 }));
     }
@@ -91,7 +91,7 @@ public class EvaluationValidationTests
         var approx = BuildApproximation();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEvalBatch(
+            approx.EvalBatch(
                 new[] { new[] { 0.0, 0.0 }, new[] { 1.1, 0.0 } },
                 new[] { 0, 0 }));
     }
@@ -104,11 +104,11 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentNullException>(() =>
             approx.Eval(null!, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEval(new[] { 0.0 }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentNullException>(() =>
-            approx.VectorizedEvalBatch(null!, new[] { 0, 0 }));
+            approx.EvalBatch(null!, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalBatch(new double[][] { null! }, new[] { 0, 0 }));
+            approx.EvalBatch(new double[][] { null! }, new[] { 0, 0 }));
     }
 
     [Fact]
@@ -273,11 +273,11 @@ public class EvaluationDerivativeOrderValidationTests
         var cheb = TestFixtures.ChebSin3D;
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEval([0.1, 0.3, 1.7], [-1, 0, 0]));
+            cheb.Eval([0.1, 0.3, 1.7], [-1, 0, 0]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalBatch([[0.1, 0.3, 1.7]], [-1, 0, 0]));
+            cheb.EvalBatch([[0.1, 0.3, 1.7]], [-1, 0, 0]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalMulti([0.1, 0.3, 1.7], [[-1, 0, 0]]));
+            cheb.EvalMulti([0.1, 0.3, 1.7], [[-1, 0, 0]]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.GetDerivativeId([-1, 0, 0]));
     }
@@ -334,11 +334,9 @@ public class EvaluationDerivativeOrderValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.Eval([0.25], [2]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEval([0.25], [2]));
+            cheb.EvalBatch([[0.25]], [2]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalBatch([[0.25]], [2]));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalMulti([0.25], [[2]]));
+            cheb.EvalMulti([0.25], [[2]]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.GetDerivativeId([2]));
     }

@@ -90,13 +90,13 @@ public class SplineBenchmarks
     public double Spline_1D_Value() => _abs1D.Eval(_point1D, _noDerivs1D);
 
     [Benchmark]
-    public double Global_1D_Value() => _absGlobal1D.VectorizedEval(_point1D, _noDerivs1D);
+    public double Global_1D_Value() => _absGlobal1D.Eval(_point1D, _noDerivs1D);
 
     [Benchmark]
     public double Spline_1D_Deriv1() => _abs1D.Eval(_point1D, _deriv1_1D);
 
     [Benchmark]
-    public double Global_1D_Deriv1() => _absGlobal1D.VectorizedEval(_point1D, _deriv1_1D);
+    public double Global_1D_Deriv1() => _absGlobal1D.Eval(_point1D, _deriv1_1D);
 
     // --- 2D Spline vs Global ---
 
@@ -104,13 +104,13 @@ public class SplineBenchmarks
     public double Spline_2D_Value() => _bs2D.Eval(_point2D, _noDerivs2D);
 
     [Benchmark]
-    public double Global_2D_Value() => _bsGlobal2D.VectorizedEval(_point2D, _noDerivs2D);
+    public double Global_2D_Value() => _bsGlobal2D.Eval(_point2D, _noDerivs2D);
 
     [Benchmark]
     public double Spline_2D_Delta() => _bs2D.Eval(_point2D, _deriv1_2D);
 
     [Benchmark]
-    public double Global_2D_Delta() => _bsGlobal2D.VectorizedEval(_point2D, _deriv1_2D);
+    public double Global_2D_Delta() => _bsGlobal2D.Eval(_point2D, _deriv1_2D);
 
     // --- 2D Batch ---
 
@@ -118,7 +118,7 @@ public class SplineBenchmarks
     public double[] Spline_2D_Batch100() => _bs2D.EvalBatch(_batchPoints2D, _noDerivs2D);
 
     [Benchmark]
-    public double[] Global_2D_Batch100() => _bsGlobal2D.VectorizedEvalBatch(_batchPoints2D, _noDerivs2D);
+    public double[] Global_2D_Batch100() => _bsGlobal2D.EvalBatch(_batchPoints2D, _noDerivs2D);
 
     // --- 2D Multi (value + delta + gamma) ---
 
@@ -126,7 +126,7 @@ public class SplineBenchmarks
     public double[] Spline_2D_Multi() => _bs2D.EvalMulti(_point2D, _multiDerivs2D);
 
     [Benchmark]
-    public double[] Global_2D_Multi() => _bsGlobal2D.VectorizedEvalMulti(_point2D, _multiDerivs2D);
+    public double[] Global_2D_Multi() => _bsGlobal2D.EvalMulti(_point2D, _multiDerivs2D);
 
     // --- Error Estimate ---
 

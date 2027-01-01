@@ -142,7 +142,7 @@ internal static class AdaptiveBuild
 
         double Residual(double[] point, double expected)
         {
-            double diff = Math.Abs(expected - approx.VectorizedEval(point, orders));
+            double diff = Math.Abs(expected - approx.Eval(point, orders));
             if (!double.IsFinite(diff))
                 throw new ArgumentException("Adaptive validation produced a non-finite residual.");
             return diff;

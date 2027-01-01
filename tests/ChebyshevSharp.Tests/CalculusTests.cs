@@ -180,7 +180,7 @@ public class TestIntegrateApprox
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.7, 0.0, 0.3, 0.9 })
         {
-            double val = result.VectorizedEval(new[] { y }, new[] { 0 });
+            double val = result.Eval(new[] { y }, new[] { 0 });
             double expected = 2.0 * Math.Cos(y);
             TestFixtures.AssertClose(expected, val, rtol: 1e-8, atol: 1e-8);
         }
@@ -196,7 +196,7 @@ public class TestIntegrateApprox
         Assert.Equal(1, result.NumDimensions);
         foreach (double x in new[] { -0.7, 0.0, 0.3, 0.9 })
         {
-            double val = result.VectorizedEval(new[] { x }, new[] { 0 });
+            double val = result.Eval(new[] { x }, new[] { 0 });
             double expected = 2.0 * Math.Sin(x) + 2.0 * Math.Sin(1.0);
             TestFixtures.AssertClose(expected, val, rtol: 1e-8, atol: 1e-8);
         }
@@ -610,7 +610,7 @@ public class TestSubIntervalIntegrateApprox
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.5, 0.0, 0.7 })
         {
-            double val = result.VectorizedEval(new[] { y }, new[] { 0 });
+            double val = result.Eval(new[] { y }, new[] { 0 });
             double expected = 1.0 / 3.0 + Math.Cos(y);
             TestFixtures.AssertClose(expected, val, rtol: 1e-8, atol: 1e-8);
         }

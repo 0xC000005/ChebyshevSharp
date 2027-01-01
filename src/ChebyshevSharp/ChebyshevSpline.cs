@@ -610,7 +610,7 @@ public class ChebyshevSpline
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
         CheckKnotBoundary(point, derivativeOrder);
         var (_, piece) = FindPiece(point);
-        return piece.VectorizedEval(point, derivativeOrder);
+        return piece.Eval(point, derivativeOrder);
     }
 
     /// <summary>
@@ -631,22 +631,23 @@ public class ChebyshevSpline
         foreach (var dord in derivativeOrders)
             CheckKnotBoundary(point, dord);
         var (_, piece) = FindPiece(point);
-        return piece.VectorizedEvalMulti(point, derivativeOrders);
+        return piece.EvalMulti(point, derivativeOrders);
     }
 
     /// <summary>
     /// Evaluate at multiple points, grouping by piece for efficiency.
     /// </summary>
     /// <param name="points">Evaluation points inside the declared domain (N x numDimensions).</param>
-    /// <param name="derivativeOrder">Derivative order for each dimension.</param>
+    /// <param name="derivativeOrder">Derivative order for each dimension. Omit it for values.</param>
     /// <returns>Approximated values at each point.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     /// <exception cref="ArgumentException">If any point or derivative-order shape is invalid, or if a derivative is requested at a knot along the axis that the knot splits.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double[] EvalBatch(double[][] points, int[] derivativeOrder)
+    public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
     {
         if (!Built)
             throw new InvalidOperationException("Call Build() before EvalBatch().");
+        derivativeOrder ??= new int[NumDimensions];
         EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
@@ -679,7 +680,7 @@ public class ChebyshevSpline
             var piece = Pieces[kvp.Key]!;
             var indices = kvp.Value;
             var subPoints = indices.Select(i => points[i]).ToArray();
-            var subResults = piece.VectorizedEvalBatch(subPoints, derivativeOrder);
+            var subResults = piece.EvalBatch(subPoints, derivativeOrder);
             for (int j = 0; j < indices.Count; j++)
                 results[indices[j]] = subResults[j];
         }

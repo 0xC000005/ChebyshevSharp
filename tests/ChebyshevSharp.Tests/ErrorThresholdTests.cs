@@ -176,7 +176,7 @@ public class DoublingLoopTests
         Assert.NotNull(cheb.BuildWarning);
         Assert.Contains("maxN", cheb.BuildWarning);
         Assert.True(cheb.NNodes[0] <= 16);
-        double v = cheb.VectorizedEval(new[] { 0.1 }, new[] { 0 });
+        double v = cheb.Eval(new[] { 0.1 }, new[] { 0 });
         Assert.True(double.IsFinite(v));
     }
 

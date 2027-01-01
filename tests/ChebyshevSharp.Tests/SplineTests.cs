@@ -188,7 +188,7 @@ public class TestSpline1DAccuracy
         {
             double exact = Math.Abs(x);
             double splineErr = Math.Abs(sp.Eval([x], [0]) - exact);
-            double globalErr = Math.Abs(globalCheb.VectorizedEval([x], [0]) - exact);
+            double globalErr = Math.Abs(globalCheb.Eval([x], [0]) - exact);
             splineMaxErr = Math.Max(splineMaxErr, splineErr);
             globalMaxErr = Math.Max(globalMaxErr, globalErr);
         }
@@ -645,7 +645,7 @@ public class TestSplineVsGlobal
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
         double globalMaxErr = testPts.Max(x =>
-            Math.Abs(globalCheb.VectorizedEval([x], [0]) - Math.Abs(x)));
+            Math.Abs(globalCheb.Eval([x], [0]) - Math.Abs(x)));
         double splineMaxErr = testPts.Max(x =>
             Math.Abs(sp.Eval([x], [0]) - Math.Abs(x)));
 
@@ -670,7 +670,7 @@ public class TestSplineVsGlobal
 
         double[] testPts = [85, 90, 95, 105, 110, 115];
         double globalMaxErr = testPts.Max(x =>
-            Math.Abs(globalCheb.VectorizedEval([x], [0]) - Math.Max(x - 100.0, 0.0)));
+            Math.Abs(globalCheb.Eval([x], [0]) - Math.Max(x - 100.0, 0.0)));
         double splineMaxErr = testPts.Max(x =>
             Math.Abs(sp.Eval([x], [0]) - Math.Max(x - 100.0, 0.0)));
 
@@ -693,7 +693,7 @@ public class TestSplineVsGlobal
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
         double globalMaxErr = testPts.Max(x =>
-            Math.Abs(globalCheb.VectorizedEval([x], [0]) - Math.Sin(x)));
+            Math.Abs(globalCheb.Eval([x], [0]) - Math.Sin(x)));
         double splineMaxErr = testPts.Max(x =>
             Math.Abs(sp.Eval([x], [0]) - Math.Sin(x)));
 
@@ -720,7 +720,7 @@ public class TestSplineVsGlobal
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
         Func<double, double> f = x => Math.Max(x, 0.0) * Math.Max(x, 0.0);
         double globalMaxErr = testPts.Max(x =>
-            Math.Abs(globalCheb.VectorizedEval([x], [0]) - f(x)));
+            Math.Abs(globalCheb.Eval([x], [0]) - f(x)));
         double splineMaxErr = testPts.Max(x =>
             Math.Abs(sp.Eval([x], [0]) - f(x)));
 
@@ -1098,7 +1098,7 @@ public class TestSplineEmptyKnotsEquivalence
         {
             double x = -1.0 + 2.0 * rng.NextDouble();
             double spVal = sp.Eval([x], [0]);
-            double caVal = ca.VectorizedEval([x], [0]);
+            double caVal = ca.Eval([x], [0]);
             Assert.True(Math.Abs(spVal - caVal) < 1e-13,
                 $"Spline vs Approx mismatch at x={x}: {spVal} vs {caVal}");
         }

@@ -157,7 +157,7 @@ public class ApproxPublicStateOwnershipTests
     }
 
     [Fact]
-    public void VectorizedEvalBatch_requires_built_interpolant()
+    public void EvalBatch_requires_built_interpolant()
     {
         var approx = new ChebyshevApproximation(
             p => p[0],
@@ -166,7 +166,7 @@ public class ApproxPublicStateOwnershipTests
             deferBuild: true);
 
         Assert.Throws<InvalidOperationException>(
-            () => approx.VectorizedEvalBatch(new[] { new[] { 0.0 } }, new[] { 0 }));
+            () => approx.EvalBatch(new[] { new[] { 0.0 } }, new[] { 0 }));
     }
 
     [Fact]

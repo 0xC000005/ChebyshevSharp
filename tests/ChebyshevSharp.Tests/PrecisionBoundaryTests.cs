@@ -86,9 +86,8 @@ public class PrecisionBoundaryTests
         {
             double[] x = [u * w];
             Assert.Equal(u, a.Eval(x), tolerance: 1e-12);
-            Assert.Equal(u, a.VectorizedEval(x, [0]), tolerance: 1e-12);
-            Assert.Equal(u, a.VectorizedEvalBatch([x], [0])[0], tolerance: 1e-12);
-            Assert.Equal(u, a.VectorizedEvalMulti(x, [[0]])[0], tolerance: 1e-12);
+            Assert.Equal(u, a.EvalBatch([x], [0])[0], tolerance: 1e-12);
+            Assert.Equal(u, a.EvalMulti(x, [[0]])[0], tolerance: 1e-12);
         }
         var slice = a.Extrude((1, [-1, 1], 3)).Slice((0, w / 2));
         Assert.Equal(0.5, slice.Eval([0]), tolerance: 1e-12);
@@ -146,9 +145,8 @@ public class PrecisionBoundaryTests
         {
             double expected = 1 + x / 4;
             Assert.Equal(expected, a.Eval([x]) / scale, tolerance: 2e-15);
-            Assert.Equal(expected, a.VectorizedEval([x], [0]) / scale, tolerance: 2e-15);
-            Assert.Equal(expected, a.VectorizedEvalBatch([[x]], [0])[0] / scale, tolerance: 2e-15);
-            Assert.Equal(expected, a.VectorizedEvalMulti([x], [[0]])[0] / scale, tolerance: 2e-15);
+            Assert.Equal(expected, a.EvalBatch([[x]], [0])[0] / scale, tolerance: 2e-15);
+            Assert.Equal(expected, a.EvalMulti([x], [[0]])[0] / scale, tolerance: 2e-15);
         }
     }
 

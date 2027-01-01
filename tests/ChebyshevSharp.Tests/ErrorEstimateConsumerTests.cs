@@ -62,7 +62,7 @@ public class TestErrorEstimateConsumers
             {
                 double y = -1.0 + 2.0 * j / 20.0;
                 double[] point = { x, y };
-                double diff = Math.Abs(F(point) - approx.VectorizedEval(point, new[] { 0, 0 }));
+                double diff = Math.Abs(F(point) - approx.Eval(point, new[] { 0, 0 }));
                 maxActualError = Math.Max(maxActualError, diff);
             }
         }

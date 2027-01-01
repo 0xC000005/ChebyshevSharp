@@ -20,7 +20,7 @@ public sealed class SavedModelTests : IDisposable
             case "dense":
                 var dense = new ChebyshevApproximation(F, domain, [9, 7]);
                 dense.Build();
-                return (path => dense.Save(path), dense.VectorizedEval);
+                return (path => dense.Save(path), dense.Eval);
             case "slider":
                 var slider = new ChebyshevSlider(F, domain, [9, 7], [[1], [0]], [0.1, 0.5]);
                 slider.Build();
@@ -46,7 +46,7 @@ public sealed class SavedModelTests : IDisposable
     {
         switch (kind)
         {
-            case "dense": return ChebyshevApproximation.Load(path).VectorizedEval;
+            case "dense": return ChebyshevApproximation.Load(path).Eval;
             case "slider": return ChebyshevSlider.Load(path).Eval;
             case "tt":
                 var tt = ChebyshevTT.Load(path);

@@ -223,7 +223,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         int derivativeOrder)
     {
         double clamped = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
-        return approximation.VectorizedEval([clamped], [derivativeOrder]);
+        return approximation.Eval([clamped], [derivativeOrder]);
     }
 
     /// <summary>

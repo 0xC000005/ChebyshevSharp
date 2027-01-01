@@ -68,13 +68,12 @@ public class EvaluationKernelTests
 
         foreach (int[] order in orders)
         {
-            double[] batch = model.VectorizedEvalBatch(points, order);
+            double[] batch = model.EvalBatch(points, order);
             for (int i = 0; i < points.Length; i++)
             {
-                double value = model.VectorizedEval(points[i], order);
-                Assert.Equal(value, model.Eval(points[i], order));
+                double value = model.Eval(points[i], order);
                 Assert.Equal(value, batch[i]);
-                Assert.Equal(value, model.VectorizedEvalMulti(points[i], [order])[0]);
+                Assert.Equal(value, model.EvalMulti(points[i], [order])[0]);
             }
         }
     }
@@ -88,12 +87,12 @@ public class EvaluationKernelTests
 
         for (int order = 0; order <= 2; order++)
         {
-            double[] batch = model.VectorizedEvalBatch(points, [order]);
+            double[] batch = model.EvalBatch(points, [order]);
             for (int i = 0; i < points.Length; i++)
             {
                 Assert.Equal(Math.Exp(points[i][0]), batch[i], 1e-10);
-                Assert.Equal(batch[i], model.VectorizedEval(points[i], [order]));
-                Assert.Equal(batch[i], model.VectorizedEvalMulti(points[i], [[order]])[0], 1e-10);
+                Assert.Equal(batch[i], model.Eval(points[i], [order]));
+                Assert.Equal(batch[i], model.EvalMulti(points[i], [[order]])[0], 1e-10);
             }
         }
     }
@@ -111,9 +110,9 @@ public class EvaluationKernelTests
         double[][] points = Enumerable.Range(0, 40)
             .Select(i => new[] { Math.Sin(i), 1 + Math.Cos(i) }).ToArray();
 
-        double[] batch = model.VectorizedEvalBatch(points, [order0, order1]);
+        double[] batch = model.EvalBatch(points, [order0, order1]);
 
         for (int i = 0; i < points.Length; i++)
-            Assert.Equal(model.VectorizedEval(points[i], [order0, order1]), batch[i], 1e-11);
+            Assert.Equal(model.Eval(points[i], [order0, order1]), batch[i], 1e-11);
     }
 }

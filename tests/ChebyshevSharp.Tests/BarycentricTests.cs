@@ -74,17 +74,6 @@ public class TestSimple3D
         Assert.True(Math.Abs(approx - exact) < 1e-4,
             $"Expected {exact}, got {approx}, diff={Math.Abs(approx - exact)}");
     }
-
-    [Fact]
-    public void Test_vectorized_matches_eval()
-    {
-        var cheb = TestFixtures.ChebSin3D;
-        double[] p = [0.1, 0.3, 1.7];
-        double v1 = cheb.Eval(p, [0, 0, 0]);
-        double v2 = cheb.VectorizedEval(p, [0, 0, 0]);
-        Assert.True(Math.Abs(v1 - v2) < 1e-12,
-            $"Eval={v1}, VectorizedEval={v2}, diff={Math.Abs(v1 - v2)}");
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -193,17 +182,6 @@ public class TestBlackScholes5D
 public class TestEvalMethods
 {
     [Fact]
-    public void Test_vectorized_matches_eval()
-    {
-        var cheb = TestFixtures.ChebBs5D;
-        double[] p = [100, 100, 1.0, 0.25, 0.05];
-        double v1 = cheb.Eval(p, [0, 0, 0, 0, 0]);
-        double v2 = cheb.VectorizedEval(p, [0, 0, 0, 0, 0]);
-        Assert.True(Math.Abs(v1 - v2) < 1e-12,
-            $"Eval={v1}, VectorizedEval={v2}, diff={Math.Abs(v1 - v2)}");
-    }
-
-    [Fact]
     public void Test_multi_matches_single()
     {
         var cheb = TestFixtures.ChebBs5D;
@@ -216,10 +194,10 @@ public class TestEvalMethods
             [0, 0, 0, 1, 0],
             [0, 0, 0, 0, 1]
         ];
-        double[] multi = cheb.VectorizedEvalMulti(p, derivs);
+        double[] multi = cheb.EvalMulti(p, derivs);
         for (int i = 0; i < derivs.Length; i++)
         {
-            double single = cheb.VectorizedEval(p, derivs[i]);
+            double single = cheb.Eval(p, derivs[i]);
             Assert.True(Math.Abs(multi[i] - single) < 1e-12,
                 $"Multi[{i}]={multi[i]}, Single={single}, diff={Math.Abs(multi[i] - single)}");
         }
@@ -234,11 +212,11 @@ public class TestEvalMethods
             [100, 100, 1.0, 0.25, 0.05],
             [110, 100, 1.0, 0.25, 0.05]
         ];
-        double[] results = cheb.VectorizedEvalBatch(points, [0, 0, 0, 0, 0]);
+        double[] results = cheb.EvalBatch(points, [0, 0, 0, 0, 0]);
         Assert.Equal(2, results.Length);
         for (int i = 0; i < 2; i++)
         {
-            double single = cheb.VectorizedEval(points[i], [0, 0, 0, 0, 0]);
+            double single = cheb.Eval(points[i], [0, 0, 0, 0, 0]);
             Assert.True(Math.Abs(results[i] - single) < 1e-12,
                 $"Batch[{i}]={results[i]}, Single={single}, diff={Math.Abs(results[i] - single)}");
         }
@@ -253,10 +231,8 @@ public class TestEvalMethods
         for (int d = 0; d < 5; d++)
             p[d] = cheb.NodeArrays[d][5];
 
-        double v1 = cheb.Eval(p, [0, 0, 0, 0, 0]);
-        double v2 = cheb.VectorizedEval(p, [0, 0, 0, 0, 0]);
-        Assert.True(Math.Abs(v1 - v2) < 1e-12,
-            $"Eval={v1}, VectorizedEval={v2}, diff={Math.Abs(v1 - v2)}");
+        double stored = cheb.TensorValues![cheb.NNodes.Aggregate(0, (flat, n) => flat * n + 5)];
+        Assert.Equal(stored, cheb.Eval(p, [0, 0, 0, 0, 0]), tolerance: 1e-12);
     }
 
     [Fact]
@@ -265,7 +241,7 @@ public class TestEvalMethods
         static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
-            cheb.VectorizedEval([0.5], [0]));
+            cheb.Eval([0.5], [0]));
     }
 }
 
@@ -306,10 +282,6 @@ public class TestBarycentricDifferentiationExactness
 
         foreach (double x in points)
         {
-            TestFixtures.AssertClose(Polynomial(x), cheb.VectorizedEval([x], [0]), rtol: 1e-10, atol: 1e-11);
-            TestFixtures.AssertClose(FirstDerivative(x), cheb.VectorizedEval([x], [1]), rtol: 1e-10, atol: 1e-10);
-            TestFixtures.AssertClose(SecondDerivative(x), cheb.VectorizedEval([x], [2]), rtol: 1e-9, atol: 1e-9);
-
             TestFixtures.AssertClose(Polynomial(x), cheb.Eval([x], [0]), rtol: 1e-10, atol: 1e-11);
             TestFixtures.AssertClose(FirstDerivative(x), cheb.Eval([x], [1]), rtol: 1e-10, atol: 1e-10);
             TestFixtures.AssertClose(SecondDerivative(x), cheb.Eval([x], [2]), rtol: 1e-9, atol: 1e-9);
@@ -344,8 +316,8 @@ public class TestSerialization
 
             foreach (double[] pt in TestPoints)
             {
-                double orig = cheb.VectorizedEval(pt, [0, 0, 0]);
-                double rest = loaded.VectorizedEval(pt, [0, 0, 0]);
+                double orig = cheb.Eval(pt, [0, 0, 0]);
+                double rest = loaded.Eval(pt, [0, 0, 0]);
                 Assert.Equal(orig, rest, precision: 15);
             }
         }
@@ -525,7 +497,7 @@ public class TestErrorEstimation
         {
             double x = -1.0 + 2.0 * i / 999.0;
             double exact = Math.Sin(x);
-            double approx = cheb.VectorizedEval([x], [0]);
+            double approx = cheb.Eval([x], [0]);
             maxErr = Math.Max(maxErr, Math.Abs(exact - approx));
         }
 
@@ -639,7 +611,7 @@ public class TestCoverageGaps
         static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
-            cheb.VectorizedEvalMulti([0.5], [[0]]));
+            cheb.EvalMulti([0.5], [[0]]));
     }
 
     [Fact]
@@ -708,25 +680,25 @@ public class TestCoverageGaps
 public class TestNullSafety
 {
     /// <summary>
-    /// VectorizedEval with null derivativeOrder should throw.
+    /// Eval with null derivativeOrder should throw.
     /// </summary>
     [Fact]
     public void Test_null_derivative_order_in_eval()
     {
         var cheb = TestFixtures.ChebSin3D;
         Assert.Throws<ArgumentNullException>(() =>
-            cheb.VectorizedEval([0.1, 0.3, 1.7], null!));
+            cheb.Eval([0.1, 0.3, 1.7], null!));
     }
 
     /// <summary>
-    /// VectorizedEval with null point should throw.
+    /// Eval with null point should throw.
     /// </summary>
     [Fact]
     public void Test_null_point_in_eval()
     {
         var cheb = TestFixtures.ChebSin3D;
         Assert.Throws<ArgumentNullException>(() =>
-            cheb.VectorizedEval(null!, [0, 0, 0]));
+            cheb.Eval(null!, [0, 0, 0]));
     }
 }
 
@@ -742,7 +714,7 @@ public class TestNullSafety
 public class TestBoundaryValidation
 {
     /// <summary>
-    /// VectorizedEval with a point of wrong dimension should throw.
+    /// Eval with a point of wrong dimension should throw.
     /// </summary>
     [Fact]
     public void Test_eval_point_wrong_dimension()
@@ -750,11 +722,11 @@ public class TestBoundaryValidation
         var cheb = TestFixtures.ChebSin3D; // 3D interpolant
         // Point has 2 dimensions instead of 3
         Assert.Throws<ArgumentException>(() =>
-            cheb.VectorizedEval([0.1, 0.3], [0, 0, 0]));
+            cheb.Eval([0.1, 0.3], [0, 0, 0]));
     }
 
     /// <summary>
-    /// VectorizedEval with derivativeOrder of wrong length should throw.
+    /// Eval with derivativeOrder of wrong length should throw.
     /// </summary>
     [Fact]
     public void Test_derivative_order_wrong_length()
@@ -762,11 +734,11 @@ public class TestBoundaryValidation
         var cheb = TestFixtures.ChebSin3D; // 3D interpolant
         // derivativeOrder has 2 elements instead of 3
         Assert.Throws<ArgumentException>(() =>
-            cheb.VectorizedEval([0.1, 0.3, 1.7], [0, 0]));
+            cheb.Eval([0.1, 0.3, 1.7], [0, 0]));
     }
 
     /// <summary>
-    /// VectorizedEval with negative derivative order should reject the invalid
+    /// Eval with negative derivative order should reject the invalid
     /// public argument instead of treating it like derivative order 0.
     /// </summary>
     [Fact]
@@ -774,7 +746,7 @@ public class TestBoundaryValidation
     {
         var cheb = TestFixtures.ChebSin3D;
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEval([0.1, 0.3, 1.7], [-1, 0, 0]));
+            cheb.Eval([0.1, 0.3, 1.7], [-1, 0, 0]));
     }
 
     /// <summary>
@@ -801,7 +773,7 @@ public class TestBoundaryValidation
         static double f(double[] x) => 42.0;
         var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [1]);
         cheb.Build();
-        double val = cheb.VectorizedEval([0.5], [0]);
+        double val = cheb.Eval([0.5], [0]);
         TestFixtures.AssertClose(42.0, val, rtol: 1e-10);
     }
 
@@ -872,10 +844,10 @@ public class TestBuildState
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }], [10, 10]);
 
         cheb.Build();
-        double v1 = cheb.VectorizedEval([0.3, 0.7], [0, 0]);
+        double v1 = cheb.Eval([0.3, 0.7], [0, 0]);
 
         cheb.Build();
-        double v2 = cheb.VectorizedEval([0.3, 0.7], [0, 0]);
+        double v2 = cheb.Eval([0.3, 0.7], [0, 0]);
 
         Assert.Equal(v1, v2);
     }
@@ -891,7 +863,7 @@ public class TestBuildState
         cheb.Build();
 
         double expected = Math.Sin(0.0);
-        double actual = cheb.VectorizedEval([0.0], [0]);
+        double actual = cheb.Eval([0.0], [0]);
         TestFixtures.AssertClose(expected, actual, rtol: 0, atol: 1e-10);
     }
 
@@ -906,7 +878,7 @@ public class TestBuildState
         cheb.Build();
 
         double expected = Math.Sin(Math.PI);
-        double actual = cheb.VectorizedEval([Math.PI], [0]);
+        double actual = cheb.Eval([Math.PI], [0]);
         TestFixtures.AssertClose(expected, actual, rtol: 0, atol: 1e-10);
     }
 }
@@ -923,7 +895,7 @@ public class TestBuildState
 public class TestThreadSafety
 {
     /// <summary>
-    /// 100 parallel VectorizedEval calls on the same built interpolant should
+    /// 100 parallel Eval calls on the same built interpolant should
     /// all produce the correct result (no data races on shared state).
     /// </summary>
     [Fact]
@@ -932,7 +904,7 @@ public class TestThreadSafety
         var cheb = TestFixtures.ChebBs5D;
         double[] point = [100, 100, 1.0, 0.25, 0.05];
         int[] deriv = [0, 0, 0, 0, 0];
-        double expected = cheb.VectorizedEval(point, deriv);
+        double expected = cheb.Eval(point, deriv);
 
         const int numParallel = 100;
         double[] results = new double[numParallel];
@@ -942,7 +914,7 @@ public class TestThreadSafety
         {
             try
             {
-                results[i] = cheb.VectorizedEval(
+                results[i] = cheb.Eval(
                     [100, 100, 1.0, 0.25, 0.05], [0, 0, 0, 0, 0]);
             }
             catch (Exception ex)
@@ -1133,8 +1105,8 @@ public class TestSerializationEdgeCases
 
             foreach (double[] pt in testPoints)
             {
-                double orig = cheb.VectorizedEval(pt, [0, 0, 0, 0, 0]);
-                double rest = loaded.VectorizedEval(pt, [0, 0, 0, 0, 0]);
+                double orig = cheb.Eval(pt, [0, 0, 0, 0, 0]);
+                double rest = loaded.Eval(pt, [0, 0, 0, 0, 0]);
                 Assert.Equal(orig, rest); // Exact equality, not approximate
             }
         }

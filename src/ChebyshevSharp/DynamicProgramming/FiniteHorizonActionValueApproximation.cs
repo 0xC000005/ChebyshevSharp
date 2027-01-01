@@ -21,5 +21,5 @@ public sealed class FiniteHorizonActionValueApproximation
 
     /// <summary>Evaluate this action-value branch.</summary>
     public double Evaluate(double state, int derivativeOrder = 0)
-        => Approximation.VectorizedEval([state], [derivativeOrder]);
+        => Approximation.Eval([state], [derivativeOrder]);
 }

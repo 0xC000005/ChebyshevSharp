@@ -88,36 +88,36 @@ public class EvalBenchmarks
     // --- 1D Eval ---
 
     [Benchmark]
-    public double Eval_1D_Value() => _sin1D.VectorizedEval(_point1D, _noDerivs1D);
+    public double Eval_1D_Value() => _sin1D.Eval(_point1D, _noDerivs1D);
 
     [Benchmark]
-    public double Eval_1D_Deriv1() => _sin1D.VectorizedEval(_point1D, _deriv1_1D);
+    public double Eval_1D_Deriv1() => _sin1D.Eval(_point1D, _deriv1_1D);
 
     // --- 3D Eval ---
 
     [Benchmark]
-    public double Eval_3D_Value() => _bs3D.VectorizedEval(_point3D, _noDerivs3D);
+    public double Eval_3D_Value() => _bs3D.Eval(_point3D, _noDerivs3D);
 
     [Benchmark]
-    public double Eval_3D_Delta() => _bs3D.VectorizedEval(_point3D, _deriv1_3D);
+    public double Eval_3D_Delta() => _bs3D.Eval(_point3D, _deriv1_3D);
 
     // --- 5D Eval ---
 
     [Benchmark]
-    public double Eval_5D_Value() => _bs5D.VectorizedEval(_point5D, _noDerivs5D);
+    public double Eval_5D_Value() => _bs5D.Eval(_point5D, _noDerivs5D);
 
     [Benchmark]
-    public double Eval_5D_Delta() => _bs5D.VectorizedEval(_point5D, _deriv1_5D);
+    public double Eval_5D_Delta() => _bs5D.Eval(_point5D, _deriv1_5D);
 
     // --- Batch ---
 
     [Benchmark]
-    public double[] Batch_3D_100pts() => _bs3D.VectorizedEvalBatch(_batchPoints3D, _noDerivs3D);
+    public double[] Batch_3D_100pts() => _bs3D.EvalBatch(_batchPoints3D, _noDerivs3D);
 
     // --- Multi (price + delta + gamma) ---
 
     [Benchmark]
-    public double[] Multi_3D_Greeks() => _bs3D.VectorizedEvalMulti(_point3D, _multiDerivs3D);
+    public double[] Multi_3D_Greeks() => _bs3D.EvalMulti(_point3D, _multiDerivs3D);
 
     // --- Error Estimate ---
 

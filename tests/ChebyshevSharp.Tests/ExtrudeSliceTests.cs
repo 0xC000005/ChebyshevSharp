@@ -77,10 +77,10 @@ public class TestApproxExtrude
         var ct3 = Cheb2D.Extrude((2, new[] { 0.0, 5.0 }, 9));
         foreach (var p in ExtrudeSliceTestData.TestPoints2D)
         {
-            double orig = Cheb2D.VectorizedEval(p, new[] { 0, 0 });
+            double orig = Cheb2D.Eval(p, new[] { 0, 0 });
             foreach (double newCoord in new[] { 0.0, 1.5, 3.7, 5.0 })
             {
-                double extruded = ct3.VectorizedEval(
+                double extruded = ct3.Eval(
                     new[] { p[0], p[1], newCoord }, new[] { 0, 0, 0 });
                 Assert.True(Math.Abs(extruded - orig) < 1e-12,
                     $"Value mismatch at [{p[0]},{p[1]}]+[{newCoord}]: {extruded} vs {orig}");
@@ -93,10 +93,10 @@ public class TestApproxExtrude
     {
         var ct2 = Cheb1D.Extrude((1, new[] { -10.0, 10.0 }, 11));
         double x = 0.5;
-        double refVal = Cheb1D.VectorizedEval(new[] { x }, new[] { 0 });
+        double refVal = Cheb1D.Eval(new[] { x }, new[] { 0 });
         foreach (double y in new[] { -10.0, -3.3, 0.0, 5.5, 10.0 })
         {
-            double val = ct2.VectorizedEval(new[] { x, y }, new[] { 0, 0 });
+            double val = ct2.Eval(new[] { x, y }, new[] { 0, 0 });
             Assert.True(Math.Abs(val - refVal) < 1e-12);
         }
     }
@@ -107,8 +107,8 @@ public class TestApproxExtrude
         var ct3 = Cheb2D.Extrude((2, new[] { 0.0, 5.0 }, 9));
         foreach (var p in ExtrudeSliceTestData.TestPoints2D)
         {
-            double orig = Cheb2D.VectorizedEval(p, new[] { 1, 0 });
-            double ext = ct3.VectorizedEval(
+            double orig = Cheb2D.Eval(p, new[] { 1, 0 });
+            double ext = ct3.Eval(
                 new[] { p[0], p[1], 2.5 }, new[] { 1, 0, 0 });
             Assert.True(Math.Abs(ext - orig) < 1e-10,
                 $"Derivative mismatch at [{p[0]},{p[1]}]: {ext} vs {orig}");
@@ -121,7 +121,7 @@ public class TestApproxExtrude
         var ct3 = Cheb2D.Extrude((2, new[] { 0.0, 5.0 }, 9));
         foreach (var p in ExtrudeSliceTestData.TestPoints2D)
         {
-            double deriv = ct3.VectorizedEval(
+            double deriv = ct3.Eval(
                 new[] { p[0], p[1], 2.5 }, new[] { 0, 0, 1 });
             Assert.True(Math.Abs(deriv) < 1e-10,
                 $"Derivative along new dim not zero at [{p[0]},{p[1]}]: {deriv}");
@@ -186,8 +186,8 @@ public class TestApproxExtrude
             ct2.Save(path);
             var loaded = ChebyshevApproximation.Load(path);
             double[] p = { 0.5, 2.5 };
-            double orig = ct2.VectorizedEval(p, new[] { 0, 0 });
-            double back = loaded.VectorizedEval(p, new[] { 0, 0 });
+            double orig = ct2.Eval(p, new[] { 0, 0 });
+            double back = loaded.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(orig - back) < 1e-15);
         }
         finally
@@ -213,8 +213,8 @@ public class TestApproxSlice
         Assert.Equal(1, ct1.NumDimensions);
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, yFixed }, new[] { 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double exact = Cheb2D.Eval(new[] { x, yFixed }, new[] { 0, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10,
                 $"Slice 2D->1D failed at x={x}: {sliced} vs {exact}");
         }
@@ -236,8 +236,8 @@ public class TestApproxSlice
         double[][] testPts = { new[] { 0.3, -0.7 }, new[] { -0.5, 0.8 }, new[] { 0.0, 0.0 } };
         foreach (var p in testPts)
         {
-            double exact = ct3.VectorizedEval(new[] { p[0], yFixed, p[1] }, new[] { 0, 0, 0 });
-            double sliced = ct2.VectorizedEval(p, new[] { 0, 0 });
+            double exact = ct3.Eval(new[] { p[0], yFixed, p[1] }, new[] { 0, 0, 0 });
+            double sliced = ct2.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10);
         }
     }
@@ -249,8 +249,8 @@ public class TestApproxSlice
         var ct1 = Cheb2D.Slice((1, nodeVal));
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, nodeVal }, new[] { 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double exact = Cheb2D.Eval(new[] { x, nodeVal }, new[] { 0, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-13);
         }
     }
@@ -262,8 +262,8 @@ public class TestApproxSlice
         var ct1 = Cheb2D.Slice((1, yFixed));
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, yFixed }, new[] { 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double exact = Cheb2D.Eval(new[] { x, yFixed }, new[] { 0, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10);
         }
     }
@@ -274,8 +274,8 @@ public class TestApproxSlice
         var ct1 = Cheb2D.Slice((1, -1.0));
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, -1.0 }, new[] { 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double exact = Cheb2D.Eval(new[] { x, -1.0 }, new[] { 0, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10);
         }
     }
@@ -296,9 +296,9 @@ public class TestApproxSlice
 
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = ct3.VectorizedEval(
+            double exact = ct3.Eval(
                 new[] { x, yFixed, zFixed }, new[] { 0, 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10);
         }
     }
@@ -310,8 +310,8 @@ public class TestApproxSlice
         var ct1 = Cheb2D.Slice((1, yFixed));
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, yFixed }, new[] { 1, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 1 });
+            double exact = Cheb2D.Eval(new[] { x, yFixed }, new[] { 1, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 1 });
             Assert.True(Math.Abs(sliced - exact) < 1e-8);
         }
     }
@@ -379,8 +379,8 @@ public class TestApproxSlice
             ct1.Save(path);
             var loaded = ChebyshevApproximation.Load(path);
             double x = 0.3;
-            double orig = ct1.VectorizedEval(new[] { x }, new[] { 0 });
-            double back = loaded.VectorizedEval(new[] { x }, new[] { 0 });
+            double orig = ct1.Eval(new[] { x }, new[] { 0 });
+            double back = loaded.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(orig - back) < 1e-15);
         }
         finally
@@ -405,8 +405,8 @@ public class TestSliceExtrudeInverse
 
         foreach (var p in ExtrudeSliceTestData.TestPoints2D)
         {
-            double orig = cheb2D.VectorizedEval(p, new[] { 0, 0 });
-            double back = ct2Back.VectorizedEval(p, new[] { 0, 0 });
+            double orig = cheb2D.Eval(p, new[] { 0, 0 });
+            double back = ct2Back.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(back - orig) < 1e-12,
                 $"Round-trip failed at [{p[0]},{p[1]}]: {back} vs {orig}");
         }
@@ -424,8 +424,8 @@ public class TestSliceExtrudeInverse
         for (int i = 0; i < 50; i++)
         {
             double x = rng.NextDouble() * 2.0 - 1.0; // uniform(-1, 1)
-            double orig = cheb1D.VectorizedEval(new[] { x }, new[] { 0 });
-            double back = ct1Back.VectorizedEval(new[] { x }, new[] { 0 });
+            double orig = cheb1D.Eval(new[] { x }, new[] { 0 });
+            double back = ct1Back.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(back - orig) < 1e-12);
         }
     }
@@ -482,9 +482,9 @@ public class TestExtrudeAlgebraUseCase
         foreach (var pt in testPts)
         {
             double spot = pt[0], rate = pt[1], vol = pt[2];
-            double valA = ctA.VectorizedEval(new[] { spot, rate }, new[] { 0, 0 });
-            double valB = ctB.VectorizedEval(new[] { spot, vol }, new[] { 0, 0 });
-            double portVal = portfolio.VectorizedEval(pt, new[] { 0, 0, 0 });
+            double valA = ctA.Eval(new[] { spot, rate }, new[] { 0, 0 });
+            double valB = ctB.Eval(new[] { spot, vol }, new[] { 0, 0 });
+            double portVal = portfolio.Eval(pt, new[] { 0, 0, 0 });
             Assert.True(Math.Abs(portVal - (valA + valB)) < 1e-10,
                 $"Portfolio mismatch at [{spot},{rate},{vol}]: {portVal} vs {valA + valB}");
         }
@@ -498,19 +498,19 @@ public class TestExtrudeAlgebraUseCase
         double spot = pt[0], rate = pt[1], vol = pt[2];
 
         // d/dspot of portfolio = d/dspot(trade_a) + d/dspot(trade_b)
-        double deltaA = ctA.VectorizedEval(new[] { spot, rate }, new[] { 1, 0 });
-        double deltaB = ctB.VectorizedEval(new[] { spot, vol }, new[] { 1, 0 });
-        double deltaPort = portfolio.VectorizedEval(pt, new[] { 1, 0, 0 });
+        double deltaA = ctA.Eval(new[] { spot, rate }, new[] { 1, 0 });
+        double deltaB = ctB.Eval(new[] { spot, vol }, new[] { 1, 0 });
+        double deltaPort = portfolio.Eval(pt, new[] { 1, 0, 0 });
         Assert.True(Math.Abs(deltaPort - (deltaA + deltaB)) < 1e-8);
 
         // d/drate of portfolio = d/drate(trade_a) + 0
-        double rhoA = ctA.VectorizedEval(new[] { spot, rate }, new[] { 0, 1 });
-        double rhoPort = portfolio.VectorizedEval(pt, new[] { 0, 1, 0 });
+        double rhoA = ctA.Eval(new[] { spot, rate }, new[] { 0, 1 });
+        double rhoPort = portfolio.Eval(pt, new[] { 0, 1, 0 });
         Assert.True(Math.Abs(rhoPort - rhoA) < 1e-8);
 
         // d/dvol of portfolio = 0 + d/dvol(trade_b)
-        double vegaB = ctB.VectorizedEval(new[] { spot, vol }, new[] { 0, 1 });
-        double vegaPort = portfolio.VectorizedEval(pt, new[] { 0, 0, 1 });
+        double vegaB = ctB.Eval(new[] { spot, vol }, new[] { 0, 1 });
+        double vegaPort = portfolio.Eval(pt, new[] { 0, 0, 1 });
         Assert.True(Math.Abs(vegaPort - vegaB) < 1e-8);
     }
 }
@@ -531,8 +531,8 @@ public class TestExtrudeSliceEdgeCases
         Assert.Equal(2, ct2.NumDimensions);
         Assert.Equal(new[] { 11, 2 }, ct2.NNodes);
 
-        double refVal = Cheb1D.VectorizedEval(new[] { 0.5 }, new[] { 0 });
-        double val = ct2.VectorizedEval(new[] { 0.5, 5.0 }, new[] { 0, 0 });
+        double refVal = Cheb1D.Eval(new[] { 0.5 }, new[] { 0 });
+        double val = ct2.Eval(new[] { 0.5, 5.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(val - refVal) < 1e-12);
     }
 
@@ -542,8 +542,8 @@ public class TestExtrudeSliceEdgeCases
         var ct1 = Cheb2D.Slice((1, 1.0));
         foreach (double x in ExtrudeSliceTestData.TestPoints1D)
         {
-            double exact = Cheb2D.VectorizedEval(new[] { x, 1.0 }, new[] { 0, 0 });
-            double sliced = ct1.VectorizedEval(new[] { x }, new[] { 0 });
+            double exact = Cheb2D.Eval(new[] { x, 1.0 }, new[] { 0, 0 });
+            double sliced = ct1.Eval(new[] { x }, new[] { 0 });
             Assert.True(Math.Abs(sliced - exact) < 1e-10);
         }
     }
@@ -576,8 +576,8 @@ public class TestExtrudeSliceEdgeCases
             new[] { -0.3, 1.0 },
             new[] { 0.8, -1.5 },
         };
-        double[] results = ct2.VectorizedEvalBatch(pts, new[] { 0, 0 });
-        double refVal = Cheb1D.VectorizedEval(new[] { 0.5 }, new[] { 0 });
+        double[] results = ct2.EvalBatch(pts, new[] { 0, 0 });
+        double refVal = Cheb1D.Eval(new[] { 0.5 }, new[] { 0 });
         Assert.True(Math.Abs(results[0] - refVal) < 1e-12);
     }
 
@@ -591,11 +591,11 @@ public class TestExtrudeSliceEdgeCases
             new[] { -0.3 },
             new[] { 0.8 },
         };
-        double[] results = ct1.VectorizedEvalBatch(pts, new[] { 0 });
+        double[] results = ct1.EvalBatch(pts, new[] { 0 });
         double[] xValues = { 0.5, -0.3, 0.8 };
         for (int i = 0; i < xValues.Length; i++)
         {
-            double refVal = Cheb2D.VectorizedEval(new[] { xValues[i], 0.3 }, new[] { 0, 0 });
+            double refVal = Cheb2D.Eval(new[] { xValues[i], 0.3 }, new[] { 0, 0 });
             Assert.True(Math.Abs(results[i] - refVal) < 1e-10);
         }
     }
@@ -611,7 +611,7 @@ public class TestExtrudeSliceEdgeCases
             new[] { 1, 0, 0 },
             new[] { 0, 0, 1 },
         };
-        double[] results = ct3.VectorizedEvalMulti(pt, derivOrders);
+        double[] results = ct3.EvalMulti(pt, derivOrders);
         Assert.Equal(3, results.Length);
         // d/d(new_dim) should be ~0
         Assert.True(Math.Abs(results[2]) < 1e-10);
@@ -626,9 +626,9 @@ public class TestExtrudeSliceEdgeCases
             new[] { 0 },
             new[] { 1 },
         };
-        double[] results = ct1.VectorizedEvalMulti(new[] { 0.5 }, derivOrders);
+        double[] results = ct1.EvalMulti(new[] { 0.5 }, derivOrders);
         Assert.Equal(2, results.Length);
-        double refVal = Cheb2D.VectorizedEval(new[] { 0.5, 0.4 }, new[] { 0, 0 });
+        double refVal = Cheb2D.Eval(new[] { 0.5, 0.4 }, new[] { 0, 0 });
         Assert.True(Math.Abs(results[0] - refVal) < 1e-10);
     }
 

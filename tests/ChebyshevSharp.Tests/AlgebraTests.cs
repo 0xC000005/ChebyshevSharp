@@ -40,7 +40,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) + AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Add failed at [{p[0]}, {p[1]}]: {approx} vs {exact}");
         }
@@ -53,7 +53,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.DF_DX0(p) + AlgebraHelpers.DG_DX0(p);
-            double approx = c.VectorizedEval(p, new[] { 1, 0 });
+            double approx = c.Eval(p, new[] { 1, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-8,
                 $"Add deriv failed at [{p[0]}, {p[1]}]");
         }
@@ -66,7 +66,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.D2F_DX0(p) + AlgebraHelpers.D2G_DX0(p);
-            double approx = c.VectorizedEval(p, new[] { 2, 0 });
+            double approx = c.Eval(p, new[] { 2, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-6,
                 $"Add 2nd deriv failed at [{p[0]}, {p[1]}]");
         }
@@ -79,7 +79,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) - AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Sub failed at [{p[0]}, {p[1]}]");
         }
@@ -91,7 +91,7 @@ public class TestApproxArithmetic
         var c = F - F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double val = c.VectorizedEval(p, new[] { 0, 0 });
+            double val = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(val) < 1e-14,
                 $"f-f not zero at [{p[0]}, {p[1]}]: {val}");
         }
@@ -104,7 +104,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 3.0 * AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-9,
                 $"Scalar mul failed at [{p[0]}, {p[1]}]");
         }
@@ -117,8 +117,8 @@ public class TestApproxArithmetic
         var c2 = F * 3.0;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = c1.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c2.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = c1.Eval(p, new[] { 0, 0 });
+            double v2 = c2.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15,
                 $"rmul != mul at [{p[0]}, {p[1]}]");
         }
@@ -131,7 +131,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) / 2.0;
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Div failed at [{p[0]}, {p[1]}]");
         }
@@ -144,7 +144,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = -AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Neg failed at [{p[0]}, {p[1]}]");
         }
@@ -159,7 +159,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) + AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"iadd failed at [{p[0]}, {p[1]}]");
         }
@@ -173,7 +173,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) - AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"isub failed at [{p[0]}, {p[1]}]");
         }
@@ -187,7 +187,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 2.0 * AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"imul failed at [{p[0]}, {p[1]}]");
         }
@@ -201,7 +201,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) / 2.0;
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"itruediv failed at [{p[0]}, {p[1]}]");
         }
@@ -232,8 +232,8 @@ public class TestApproxArithmetic
             var loaded = ChebyshevApproximation.Load(path);
             foreach (var p in AlgebraHelpers.TestPoints2D.Take(2))
             {
-                double vOrig = c.VectorizedEval(p, new[] { 0, 0 });
-                double vLoaded = loaded.VectorizedEval(p, new[] { 0, 0 });
+                double vOrig = c.Eval(p, new[] { 0, 0 });
+                double vLoaded = loaded.Eval(p, new[] { 0, 0 });
                 Assert.True(Math.Abs(vOrig - vLoaded) < 1e-15);
             }
         }
@@ -258,10 +258,10 @@ public class TestApproxBatchAndMulti
     {
         var c = F + G;
         var pts = AlgebraHelpers.TestPoints2D;
-        double[] batchVals = c.VectorizedEvalBatch(pts, new[] { 0, 0 });
+        double[] batchVals = c.EvalBatch(pts, new[] { 0, 0 });
         for (int i = 0; i < pts.Length; i++)
         {
-            double single = c.VectorizedEval(pts[i], new[] { 0, 0 });
+            double single = c.Eval(pts[i], new[] { 0, 0 });
             Assert.True(Math.Abs(batchVals[i] - single) < 1e-14);
         }
     }
@@ -272,10 +272,10 @@ public class TestApproxBatchAndMulti
         var c = F + G;
         double[] p = { 0.5, 0.3 };
         int[][] derivs = { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 } };
-        double[] results = c.VectorizedEvalMulti(p, derivs);
+        double[] results = c.EvalMulti(p, derivs);
         for (int i = 0; i < derivs.Length; i++)
         {
-            double single = c.VectorizedEval(p, derivs[i]);
+            double single = c.Eval(p, derivs[i]);
             Assert.True(Math.Abs(results[i] - single) < 1e-14);
         }
     }
@@ -285,8 +285,8 @@ public class TestApproxBatchAndMulti
     {
         var c = 3.0 * F;
         var pts = AlgebraHelpers.TestPoints2D;
-        double[] batchC = c.VectorizedEvalBatch(pts, new[] { 0, 0 });
-        double[] batchF = F.VectorizedEvalBatch(pts, new[] { 0, 0 });
+        double[] batchC = c.EvalBatch(pts, new[] { 0, 0 });
+        double[] batchF = F.EvalBatch(pts, new[] { 0, 0 });
         for (int i = 0; i < pts.Length; i++)
         {
             Assert.True(Math.Abs(batchC[i] - 3.0 * batchF[i]) < 1e-14);
@@ -301,7 +301,7 @@ public class TestApproxBatchAndMulti
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 0.3 * AlgebraHelpers.F2D(p) + 0.3 * AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10);
         }
     }
@@ -323,7 +323,7 @@ public class TestEdgeCases
         var c = 2.0 * F;
         double[] p = { 0.5, 0.3 };
         double exact = 2.0 * AlgebraHelpers.F2D(p);
-        double approx = c.VectorizedEval(p, new[] { 0, 0 });
+        double approx = c.Eval(p, new[] { 0, 0 });
         Assert.True(Math.Abs(approx - exact) < 1e-10);
     }
 
@@ -333,7 +333,7 @@ public class TestEdgeCases
         var c = 0.0 * F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            Assert.True(Math.Abs(c.VectorizedEval(p, new[] { 0, 0 })) < 1e-15);
+            Assert.True(Math.Abs(c.Eval(p, new[] { 0, 0 })) < 1e-15);
         }
     }
 
@@ -343,8 +343,8 @@ public class TestEdgeCases
         var c = 1.0 * F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -355,8 +355,8 @@ public class TestEdgeCases
         var c = -(-F);
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -367,8 +367,8 @@ public class TestEdgeCases
         var c = F / 1.0;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -561,10 +561,10 @@ public class TestPortfolioUseCase
             // Compare portfolio eval to weighted sum of individual evals
             // This tests the algebra, not interpolation accuracy
             double weighted =
-                0.4 * call.VectorizedEval(p, new[] { 0, 0 })
-                + 0.3 * put.VectorizedEval(p, new[] { 0, 0 })
-                + 0.3 * straddle.VectorizedEval(p, new[] { 0, 0 });
-            double approx = portfolio.VectorizedEval(p, new[] { 0, 0 });
+                0.4 * call.Eval(p, new[] { 0, 0 })
+                + 0.3 * put.Eval(p, new[] { 0, 0 })
+                + 0.3 * straddle.Eval(p, new[] { 0, 0 });
+            double approx = portfolio.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - weighted) < 1e-14,
                 $"Portfolio algebra failed at [{p[0]}, {p[1]}]");
         }
@@ -576,10 +576,10 @@ public class TestPortfolioUseCase
         var (call, put, straddle) = _instruments.Value;
         var portfolio = 0.4 * call + 0.3 * put + 0.3 * straddle;
 
-        double[] batch = portfolio.VectorizedEvalBatch(PortfolioTestPoints, new[] { 0, 0 });
+        double[] batch = portfolio.EvalBatch(PortfolioTestPoints, new[] { 0, 0 });
         for (int i = 0; i < PortfolioTestPoints.Length; i++)
         {
-            double single = portfolio.VectorizedEval(PortfolioTestPoints[i], new[] { 0, 0 });
+            double single = portfolio.Eval(PortfolioTestPoints[i], new[] { 0, 0 });
             Assert.True(Math.Abs(batch[i] - single) < 1e-14);
         }
     }
@@ -594,10 +594,10 @@ public class TestPortfolioUseCase
         double[][] itmPoints = { new[] { 0.7, 0.5 }, new[] { 0.3, 0.5 }, new[] { 0.8, 0.2 } };
         foreach (var p in itmPoints)
         {
-            double deltaPort = portfolio.VectorizedEval(p, new[] { 1, 0 });
-            double deltaCall = call.VectorizedEval(p, new[] { 1, 0 });
-            double deltaPut = put.VectorizedEval(p, new[] { 1, 0 });
-            double deltaStrad = straddle.VectorizedEval(p, new[] { 1, 0 });
+            double deltaPort = portfolio.Eval(p, new[] { 1, 0 });
+            double deltaCall = call.Eval(p, new[] { 1, 0 });
+            double deltaPut = put.Eval(p, new[] { 1, 0 });
+            double deltaStrad = straddle.Eval(p, new[] { 1, 0 });
             double weighted = 0.4 * deltaCall + 0.3 * deltaPut + 0.3 * deltaStrad;
             Assert.True(Math.Abs(deltaPort - weighted) < 1e-10,
                 $"Delta mismatch at [{p[0]}, {p[1]}]");
@@ -964,7 +964,7 @@ public class TestArithmeticEdgeCases
         var c = F - F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double val = c.VectorizedEval(p, new[] { 0, 0 });
+            double val = c.Eval(p, new[] { 0, 0 });
             Assert.Equal(0.0, val);
         }
     }

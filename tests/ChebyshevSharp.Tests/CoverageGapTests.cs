@@ -481,7 +481,7 @@ public class TestDctIIviaFFT
         Assert.True(err < 1e-6, $"Error estimate {err:E2} too large for 33 nodes on exp(-x²)");
 
         // Also verify actual interpolation accuracy is good
-        double actual = cheb.VectorizedEval(new[] { 1.5 }, new[] { 0 });
+        double actual = cheb.Eval(new[] { 1.5 }, new[] { 0 });
         double expected = Math.Exp(-1.5 * 1.5);
         Assert.True(Math.Abs(actual - expected) < 1e-8,
             $"Interpolation error too large: expected {expected:E10}, got {actual:E10}");
@@ -819,7 +819,7 @@ public class TestDefensiveErrorPaths
         // Requesting derivative order 0 for a dimension should work (no derivative)
         // but the internal BarycentricDerivativeAnalytical should not be called with order < 1
         // Just verify normal eval works with zeroth order
-        double val = cheb.VectorizedEval(new[] { 0.5 }, new[] { 0 });
+        double val = cheb.Eval(new[] { 0.5 }, new[] { 0 });
         TestFixtures.AssertClose(Math.Sin(0.5), val, rtol: 1e-10);
     }
 

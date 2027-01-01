@@ -27,9 +27,9 @@ var approximation = new ChebyshevApproximation(
 approximation.Build();
 
 double[] point = [0.35, -0.25];
-double value = approximation.VectorizedEval(point, [0, 0]);
-double dfdx = approximation.VectorizedEval(point, [1, 0]);
-double dfdy = approximation.VectorizedEval(point, [0, 1]);
+double value = approximation.Eval(point, [0, 0]);
+double dfdx = approximation.Eval(point, [1, 0]);
+double dfdy = approximation.Eval(point, [0, 1]);
 double errorEstimate = approximation.ErrorEstimate();
 
 double exactValue = Surface(point);

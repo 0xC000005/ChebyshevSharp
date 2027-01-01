@@ -405,7 +405,7 @@ public class ChebyshevSlider
                 subPoint[i] = point[group[i]];
                 subDeriv[i] = derivativeOrder[group[i]];
             }
-            return Slides[activeSlide].VectorizedEval(subPoint, subDeriv);
+            return Slides[activeSlide].Eval(subPoint, subDeriv);
         }
         else
         {
@@ -421,11 +421,28 @@ public class ChebyshevSlider
                     subPoint[i] = point[group[i]];
                     // subDeriv[i] already 0
                 }
-                double slideVal = Slides[slideIdx].VectorizedEval(subPoint, subDeriv);
+                double slideVal = Slides[slideIdx].Eval(subPoint, subDeriv);
                 result += slideVal - PivotValue;
             }
             return result;
         }
+    }
+
+    /// <summary>Evaluate at multiple points. Takes as long as calling <c>Eval</c> in a loop.</summary>
+    /// <param name="points">Evaluation points inside the declared domain, one row per point.</param>
+    /// <param name="derivativeOrder">Derivative order for each dimension. Omit it for values.</param>
+    /// <returns>One result per point.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If a point row or <paramref name="derivativeOrder"/> has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
+    {
+        if (!Built)
+            throw new InvalidOperationException("Call Build() before EvalBatch().");
+        derivativeOrder ??= new int[NumDimensions];
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return points.Select(point => Eval(point, derivativeOrder)).ToArray();
     }
 
     /// <summary>
