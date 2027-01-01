@@ -160,10 +160,7 @@ public class ChebyshevSpline
         Shape = Intervals.Select(iv => iv.Length).ToArray();
 
         // Allocate flat piece storage
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(Shape, "spline pieces"),
-            "ChebyshevSpline constructor",
-            Shape);
+        int totalPieces = TensorShape.Length(Shape, "ChebyshevSpline constructor");
         Pieces = new ChebyshevApproximation?[totalPieces];
 
         Built = false;
@@ -251,10 +248,7 @@ public class ChebyshevSpline
         Intervals = ComputeIntervals(numDimensions, domain, knots);
         Shape = Intervals.Select(iv => iv.Length).ToArray();
 
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(Shape, nameof(ChebyshevSpline)),
-            nameof(ChebyshevSpline),
-            Shape);
+        int totalPieces = TensorShape.Length(Shape, nameof(ChebyshevSpline));
         Pieces = new ChebyshevApproximation?[totalPieces];
 
         Built = false;
@@ -314,10 +308,7 @@ public class ChebyshevSpline
         // full per-piece data lives in NestedNNodes.
         _nNodes = nNodesNested.Select(row => row[0]).ToArray();
 
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(Shape, nameof(ChebyshevSpline)),
-            nameof(ChebyshevSpline),
-            Shape);
+        int totalPieces = TensorShape.Length(Shape, nameof(ChebyshevSpline));
         Pieces = new ChebyshevApproximation?[totalPieces];
 
         Built = false;
@@ -546,10 +537,7 @@ public class ChebyshevSpline
                     maxDerivativeOrder: MaxDerivativeOrder,
                     additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: pieceProgress);
-                progressOffset = checked(progressOffset + TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(pieceN, nameof(Build)),
-                    nameof(Build),
-                    pieceN));
+                progressOffset = checked(progressOffset + TensorShape.Length(pieceN, nameof(Build)));
             }
             else if (OriginalNNodes.Length > 0 && (OriginalNNodes.Any(n => n == null) || ErrorThreshold != null))
             {
@@ -574,18 +562,12 @@ public class ChebyshevSpline
                     maxDerivativeOrder: MaxDerivativeOrder,
                     additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: pieceProgress);
-                progressOffset = checked(progressOffset + TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(_nNodes, nameof(Build)),
-                    nameof(Build),
-                    _nNodes));
+                progressOffset = checked(progressOffset + TensorShape.Length(_nNodes, nameof(Build)));
             }
             piece.Build(verbose: false);
             // For auto-N path, update offset after Build (N is now known)
             if (OriginalNNodes.Length > 0 && (OriginalNNodes.Any(n => n == null) || ErrorThreshold != null))
-                progressOffset = checked(progressOffset + TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(piece.NNodesStorage, nameof(Build)),
-                    nameof(Build),
-                    piece.NNodesStorage));
+                progressOffset = checked(progressOffset + TensorShape.Length(piece.NNodesStorage, nameof(Build)));
             builtPieces[flatIdx] = piece;
 
             if (verbose)
@@ -797,10 +779,7 @@ public class ChebyshevSpline
     {
         get
         {
-            return TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(Shape, nameof(NumPieces)),
-                nameof(NumPieces),
-                Shape);
+            return TensorShape.Length(Shape, nameof(NumPieces));
         }
     }
 
@@ -1168,7 +1147,7 @@ public class ChebyshevSpline
         ValidateNestedNNodes(state.NestedNNodes, state.Shape, d);
         ValidateDerivativeRegistry(state.RegisteredDerivativeOrders, d, state.MaxDerivativeOrder ?? 2);
 
-        int expectedPieces = CheckedArrayLengthForInvalidData(state.Shape, nameof(SplineSerializationState.PieceStates));
+        int expectedPieces = TensorShape.SavedLength(state.Shape, nameof(SplineSerializationState.PieceStates));
         if (state.PieceStates is null)
             throw new InvalidDataException("PieceStates must be present.");
         if (state.PieceStates.Length != expectedPieces)
@@ -1208,7 +1187,7 @@ public class ChebyshevSpline
         ValidateApproxVectorArray(piece.Weights, piece.NNodes, $"PieceStates[{pieceIndex}].Weights");
         ValidateDiffMatrices(piece.DiffMatrices, piece.NNodes, pieceIndex);
 
-        int expectedTensorLength = CheckedArrayLengthForInvalidData(
+        int expectedTensorLength = TensorShape.SavedLength(
             piece.NNodes,
             $"PieceStates[{pieceIndex}].TensorValues");
         ValidateFiniteVector(
@@ -1360,7 +1339,7 @@ public class ChebyshevSpline
 
         for (int i = 0; i < nNodes.Length; i++)
         {
-            int expectedLength = CheckedArrayLengthForInvalidData(new[] { nNodes[i], nNodes[i] }, $"{name}[{i}]");
+            int expectedLength = TensorShape.SavedLength(new[] { nNodes[i], nNodes[i] }, $"{name}[{i}]");
             ValidateFiniteVector(matrices[i], expectedLength, $"{name}[{i}]");
         }
     }
@@ -1425,19 +1404,6 @@ public class ChebyshevSpline
         return multi;
     }
 
-    private static int CheckedArrayLengthForInvalidData(int[] shape, string name)
-    {
-        try
-        {
-            long product = TensorShape.CheckedProduct(shape, name);
-            return TensorShape.RequireArrayLength(product, name, shape);
-        }
-        catch (Exception ex) when (ex is ArgumentException or OverflowException or ArgumentOutOfRangeException)
-        {
-            throw new InvalidDataException($"{name} shape [{string.Join(",", shape)}] is invalid.", ex);
-        }
-    }
-
     // ------------------------------------------------------------------
     // Nodes and FromValues
     // ------------------------------------------------------------------
@@ -1481,10 +1447,7 @@ public class ChebyshevSpline
             });
         }
 
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(shape, nameof(FromValues)),
-            nameof(FromValues),
-            shape);
+        int totalPieces = TensorShape.Length(shape, nameof(FromValues));
 
         return new SplineNodeInfo
         {
@@ -1521,20 +1484,14 @@ public class ChebyshevSpline
         var intervals = ComputeIntervals(numDimensions, domain, knots);
         int[] shape = intervals.Select(iv => iv.Length).ToArray();
 
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(shape, nameof(FromValues)),
-            nameof(FromValues),
-            shape);
+        int totalPieces = TensorShape.Length(shape, nameof(FromValues));
 
         if (pieceValues.Length != totalPieces)
             throw new ArgumentException(
                 $"Expected {totalPieces} piece_values, got {pieceValues.Length}");
 
         // Validate per-piece shapes
-        int expectedSize = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(FromValues)),
-            nameof(FromValues),
-            nNodes);
+        int expectedSize = TensorShape.Length(nNodes, nameof(FromValues));
 
         for (int i = 0; i < pieceValues.Length; i++)
         {
@@ -1736,10 +1693,7 @@ public class ChebyshevSpline
             var newShape = currentShape.ToList();
             newShape.RemoveAt(dimIdx);
 
-            int newTotal = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(newShape, nameof(Slice)),
-                nameof(Slice),
-                newShape);
+            int newTotal = TensorShape.Length(newShape, nameof(Slice));
             var newPieces = new ChebyshevApproximation?[newTotal];
 
             if (newShape.Count > 0)
@@ -1914,10 +1868,7 @@ public class ChebyshevSpline
             var newShape = currentShape.ToList();
             newShape.RemoveAt(d);
 
-            int newTotal = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(newShape, nameof(Integrate)),
-                nameof(Integrate),
-                newShape);
+            int newTotal = TensorShape.Length(newShape, nameof(Integrate));
 
             var newPieces = new ChebyshevApproximation?[newTotal];
 
@@ -2394,10 +2345,7 @@ public class ChebyshevSpline
             yield break;
         }
 
-        int total = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(shape, nameof(NdIndex)),
-            nameof(NdIndex),
-            shape);
+        int total = TensorShape.Length(shape, nameof(NdIndex));
 
         for (int flat = 0; flat < total; flat++)
         {
@@ -2418,10 +2366,7 @@ public class ChebyshevSpline
     /// </summary>
     internal static int RavelMultiIndex(int[] multiIdx, int[] shape)
     {
-        _ = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(shape, nameof(RavelMultiIndex)),
-            nameof(RavelMultiIndex),
-            shape);
+        _ = TensorShape.Length(shape, nameof(RavelMultiIndex));
         int flat = 0;
         int stride = 1;
         for (int d = shape.Length - 1; d >= 0; d--)
@@ -2490,10 +2435,7 @@ public class ChebyshevSpline
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
 
         int total = GetNumEvaluationPoints();
-        int coordinateCount = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { total, NumDimensions }, nameof(GetEvaluationPoints)),
-            nameof(GetEvaluationPoints),
-            new[] { total, NumDimensions });
+        int coordinateCount = TensorShape.Length([total, NumDimensions], nameof(GetEvaluationPoints));
         var points = new double[coordinateCount];
         int offset = 0;
 
@@ -2584,20 +2526,14 @@ public class ChebyshevSpline
             throw new InvalidOperationException(
                 "spline is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
 
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(Shape, nameof(SetOriginalFunctionValues)),
-            nameof(SetOriginalFunctionValues),
-            Shape);
+        int totalPieces = TensorShape.Length(Shape, nameof(SetOriginalFunctionValues));
 
         var pieceSizes = new int[totalPieces];
         long totalExpected = 0;
         for (int p = 0; p < totalPieces; p++)
         {
             var (_, pieceNNodes) = ComputePieceDomainAndN(p);
-            int n = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(pieceNNodes, nameof(SetOriginalFunctionValues)),
-                nameof(SetOriginalFunctionValues),
-                pieceNNodes);
+            int n = TensorShape.Length(pieceNNodes, nameof(SetOriginalFunctionValues));
             pieceSizes[p] = n;
             totalExpected = checked(totalExpected + n);
         }

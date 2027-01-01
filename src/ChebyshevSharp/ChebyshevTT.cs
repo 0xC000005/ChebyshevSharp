@@ -460,10 +460,7 @@ public class ChebyshevTT
             // Contract: v[i,k] = sum_j q[j] * core[i,j,k]
             var core = _coeffCores![d];
             int rRight = core.RRight;
-            int vLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { resultRows, rRight }, nameof(Eval)),
-                nameof(Eval),
-                new[] { resultRows, rRight });
+            int vLength = TensorShape.Length([resultRows, rRight], nameof(Eval));
             double[] v = new double[vLength];
 
             for (int i = 0; i < resultRows; i++)
@@ -540,10 +537,7 @@ public class ChebyshevTT
             int rRight = core.RRight;
 
             // Compute Q[n, j] = T_j(scaled_n) for all n
-            int qLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { N, nk }, nameof(EvalBatch)),
-                nameof(EvalBatch),
-                new[] { N, nk });
+            int qLength = TensorShape.Length([N, nk], nameof(EvalBatch));
             double[] Q = new double[qLength]; // Q[n * nk + j]
             for (int nn = 0; nn < N; nn++)
             {
@@ -554,10 +548,7 @@ public class ChebyshevTT
             }
 
             // V[n,i,k] = sum_j Q[n,j] * core[i,j,k]
-            int vLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { N, rLeft, rRight }, nameof(EvalBatch)),
-                nameof(EvalBatch),
-                new[] { N, rLeft, rRight });
+            int vLength = TensorShape.Length([N, rLeft, rRight], nameof(EvalBatch));
             double[] V = new double[vLength];
             for (int nn = 0; nn < N; nn++)
                 for (int i = 0; i < rLeft; i++)
@@ -571,10 +562,7 @@ public class ChebyshevTT
 
             // newResult[n, k] = sum_j result[n, j] * V[n, j, k]
             // result is (N, resultCols), V is (N, rLeft, rRight), rLeft == resultCols
-            int newResultLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { N, rRight }, nameof(EvalBatch)),
-                nameof(EvalBatch),
-                new[] { N, rRight });
+            int newResultLength = TensorShape.Length([N, rRight], nameof(EvalBatch));
             double[] newResult = new double[newResultLength];
             for (int nn = 0; nn < N; nn++)
                 for (int k = 0; k < rRight; k++)
@@ -1922,7 +1910,7 @@ public class ChebyshevTT
             if (core.Data is null)
                 throw new InvalidDataException($"Cores[{i}].Data must be present.");
 
-            int expected = CheckedArrayLengthForInvalidData(
+            int expected = TensorShape.SavedLength(
                 new[] { core.RLeft, core.NNodes, core.RRight },
                 $"Cores[{i}].Data");
             if (core.Data.Length != expected)
@@ -2018,19 +2006,6 @@ public class ChebyshevTT
                     throw new InvalidDataException(
                         $"RegisteredDerivativeOrders[{i}][{j}]={orders[j]} exceeds maximum supported derivative order {maxDerivativeOrder}.");
             }
-        }
-    }
-
-    private static int CheckedArrayLengthForInvalidData(int[] shape, string name)
-    {
-        try
-        {
-            long product = TensorShape.CheckedProduct(shape, name);
-            return TensorShape.RequireArrayLength(product, name, shape);
-        }
-        catch (Exception ex) when (ex is ArgumentException or OverflowException or ArgumentOutOfRangeException)
-        {
-            throw new InvalidDataException($"{name} shape [{string.Join(",", shape)}] is invalid.", ex);
         }
     }
 
@@ -2146,10 +2121,7 @@ public class ChebyshevTT
         for (int d = 0; d < ndim; d++)
             nodeArrays[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
 
-        int coordinateCount = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { num, ndim }, nameof(GetEvaluationPoints)),
-            nameof(GetEvaluationPoints),
-            new[] { num, ndim });
+        int coordinateCount = TensorShape.Length([num, ndim], nameof(GetEvaluationPoints));
         var points = new double[coordinateCount];
         var indices = new int[ndim];
 

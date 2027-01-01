@@ -244,10 +244,7 @@ internal static class PcbFormat
         for (int i = 0; i < d; i++) w.Write(domain[i][1]);
         for (int i = 0; i < d; i++) w.Write((uint)nNodes[i]);
 
-        int total = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(WriteApproximationBody)),
-            nameof(WriteApproximationBody),
-            nNodes);
+        int total = TensorShape.Length(nNodes, nameof(WriteApproximationBody));
         if (tensorValues.Length != total)
             throw new ArgumentException(
                 $"tensorValues.Length={tensorValues.Length} does not match prod(nNodes)={total}");
@@ -339,20 +336,14 @@ internal static class PcbFormat
                 w.Write(knotsPerDim[i][j]);
 
         int[] pieceShape = knotsPerDim.Select(k => k.Length + 1).ToArray();
-        int expectedPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(pieceShape, nameof(WriteSplineBody)),
-            nameof(WriteSplineBody),
-            pieceShape);
+        int expectedPieces = TensorShape.Length(pieceShape, nameof(WriteSplineBody));
         if (pieceTensorValues.Length != expectedPieces)
             throw new ArgumentException(
                 $"pieceTensorValues.Length={pieceTensorValues.Length} does not match " +
                 $"prod(num_knots[i]+1)={expectedPieces}");
 
         w.Write((uint)expectedPieces);
-        int perPieceFloats = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(WriteSplineBody)),
-            nameof(WriteSplineBody),
-            nNodes);
+        int perPieceFloats = TensorShape.Length(nNodes, nameof(WriteSplineBody));
         foreach (var piece in pieceTensorValues)
         {
             if (piece.Length != perPieceFloats)

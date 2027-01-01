@@ -43,6 +43,9 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `ChebyshevTT.SobolIndices()` stays accurate when a function has a large constant
+  offset. Indices could be wrong, or far above 1, once the offset was about
+  10<sup>8</sup> times larger than the variation.
 - TT-Cross fits no longer depend on the size of the function values. Values near
   1e-16 could give a poor fit, and values near 1e160 could fail to build.
 - `ChebyshevTT.EvalMulti` differentiates the interpolant exactly instead of using

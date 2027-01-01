@@ -25,10 +25,7 @@ internal static class TensorTrainExtrude
 
         for (int k = 0; k < d - 1; k++)
         {
-            int rows = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rPrev, nNodes[k] }, nameof(FromValuesTtSvd)),
-                nameof(FromValuesTtSvd),
-                new[] { rPrev, nNodes[k] });
+            int rows = TensorShape.Length([rPrev, nNodes[k]], nameof(FromValuesTtSvd));
             int cols = C.Length / rows;
             // Build MathNet matrix from C (flat row-major)
             var Cm = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.Create(rows, cols, 0.0);
@@ -64,10 +61,7 @@ internal static class TensorTrainExtrude
             cores[k] = core;
 
             // C = diag(S[:rank]) @ Vt[:rank, :]
-            int newCLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rank, cols }, nameof(FromValuesTtSvd)),
-                nameof(FromValuesTtSvd),
-                new[] { rank, cols });
+            int newCLength = TensorShape.Length([rank, cols], nameof(FromValuesTtSvd));
             var newC = new double[newCLength];
             for (int r = 0; r < rank; r++)
                 for (int j = 0; j < cols; j++)
@@ -148,10 +142,7 @@ internal static class TensorTrainExtrude
         int rL = valueCore.RLeft, n = valueCore.NNodes, rR = valueCore.RRight;
 
         var (exactIdx, basis) = BarycentricKernel.InterpolationBasis(value, nodes);
-        int matrixLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rL, rR }, nameof(SliceCores)),
-            nameof(SliceCores),
-            new[] { rL, rR });
+        int matrixLength = TensorShape.Length([rL, rR], nameof(SliceCores));
         double[] M = new double[matrixLength];
         if (exactIdx >= 0)
         {

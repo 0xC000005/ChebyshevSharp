@@ -244,4 +244,40 @@ public class TtSobolIndicesTests
         Assert.True(result.TotalOrder[1] < 1e-5,
             $"TotalOrder[1]={result.TotalOrder[1]} should remain at numerical noise level");
     }
+
+    [Theory]
+    [InlineData(1e4)]
+    [InlineData(1e6)]
+    [InlineData(1e7)]
+    public void Sobol_IndicesDoNotDependOnALargeConstant(double constant)
+    {
+        var tt = new ChebyshevTT(
+            x => constant + 1e-3 * x[0] + 2e-3 * x[1] * x[2], 3,
+            [[-1, 1], [-1, 1], [-1, 1]], [7, 7, 7]);
+        tt.Build(verbose: false, seed: 1);
+
+        var result = tt.SobolIndices();
+
+        double[] first = [1.0 / 3, 0, 0], total = [1.0 / 3, 2.0 / 3, 2.0 / 3];
+        for (int d = 0; d < 3; d++)
+        {
+            Assert.Equal(first[d], result.FirstOrder[d], 1e-4);
+            Assert.Equal(total[d], result.TotalOrder[d], 1e-4);
+        }
+        Assert.Equal(1.5e-6, result.Variance, 1e-9);
+    }
+
+    [Theory]
+    [InlineData("cross")]
+    [InlineData("svd")]
+    public void Sobol_ZeroFunctionHasZeroIndices(string method)
+    {
+        var tt = new ChebyshevTT(_ => 0.0, 3, [[-1, 1], [-1, 1], [-1, 1]], [5, 5, 5]);
+        tt.Build(verbose: false, seed: 1, method: method);
+
+        var result = tt.SobolIndices();
+
+        Assert.Equal(0.0, result.Variance);
+        Assert.All(result.FirstOrder.Concat(result.TotalOrder), index => Assert.Equal(0.0, index));
+    }
 }

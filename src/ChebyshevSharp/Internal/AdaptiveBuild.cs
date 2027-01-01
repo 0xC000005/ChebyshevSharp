@@ -176,9 +176,7 @@ internal static class AdaptiveBuild
             }
             var shape = (int[])current.Clone();
             shape[dim] = axis.Length;
-            int count = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(shape, nameof(ValidationErrorPerAutoDim)),
-                nameof(ValidationErrorPerAutoDim), shape);
+            int count = TensorShape.Length(shape, nameof(ValidationErrorPerAutoDim));
             var points = new double[count][];
             for (int flat = 0; flat < count; flat++)
             {
