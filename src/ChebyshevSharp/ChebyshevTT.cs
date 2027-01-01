@@ -1852,7 +1852,7 @@ public class ChebyshevTT
     /// Generated on-demand using the domain and nNodes, independent of the sparse TT sampling.
     /// Length is GetNumEvaluationPoints() * NumDimensions. Result is lazily built and cached internally.
     /// </summary>
-    /// <returns>A snapshot of full-grid node coordinates, flattened in row-major order.</returns>
+    /// <returns>A snapshot of full-grid node coordinates, flattened in row-major order of the original dimensions, like <see cref="ToDense"/>.</returns>
     public double[] GetEvaluationPoints()
     {
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
@@ -1862,7 +1862,7 @@ public class ChebyshevTT
 
         var nodeArrays = new double[ndim][];
         for (int d = 0; d < ndim; d++)
-            nodeArrays[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
+            nodeArrays[_dimOrder[d]] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
 
         int coordinateCount = TensorShape.Length([num, ndim], nameof(GetEvaluationPoints));
         var points = new double[coordinateCount];
@@ -1873,24 +1873,11 @@ public class ChebyshevTT
             int rem = flat;
             for (int d = ndim - 1; d >= 0; d--)
             {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
+                indices[d] = rem % nodeArrays[d].Length;
+                rem /= nodeArrays[d].Length;
             }
             for (int d = 0; d < ndim; d++)
                 points[flat * ndim + d] = nodeArrays[d][indices[d]];
-        }
-
-        // Permute columns by inverse _dimOrder so column k is the user-frame
-        // k-th coord (matches Approximation/Spline/Slider behavior).
-        if (!IsIdentityDimOrder())
-        {
-            var inv = new int[ndim];
-            for (int s = 0; s < ndim; s++) inv[_dimOrder[s]] = s;
-            var permuted = new double[coordinateCount];
-            for (int i = 0; i < num; i++)
-                for (int u = 0; u < ndim; u++)
-                    permuted[i * ndim + u] = points[i * ndim + inv[u]];
-            points = permuted;
         }
 
         _evaluationPointsCache = points;

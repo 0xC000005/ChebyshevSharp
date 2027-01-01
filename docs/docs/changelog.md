@@ -78,6 +78,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `ChebyshevTT.GetEvaluationPoints()` lists points in the same order as `ToDense()` after
+  `Reorder()`. Function values sampled on those points gave a wrong model in `FromValues()`.
 - The dynamic-programming examples use state ranges that cover the states they can reach.
   The stochastic-growth example printed wrong values and actions. Both now print exact
   values too, and the API reference says what happens outside the range.

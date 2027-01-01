@@ -162,4 +162,18 @@ public class WrongAnswerTests
         Assert.NotNull(Build(1e-10).BuildWarning);
         Assert.Null(Build(0.5).BuildWarning);
     }
+
+    [Fact]
+    public void Evaluation_points_follow_the_dense_layout_after_a_reorder()
+    {
+        static double F(double[] x) => x[0] + 10 * x[1] + 100 * x[2];
+        double[][] domain = [[-1, 1], [0, 1], [2, 5]];
+        var tt = new ChebyshevTT(F, 3, domain, [3, 4, 5]);
+        tt.Build(verbose: false);
+        tt = tt.Reorder([2, 0, 1]);
+
+        double[] points = tt.GetEvaluationPoints(), dense = tt.ToDense();
+        for (int i = 0; i < dense.Length; i++)
+            Assert.Equal(F(points[(3 * i)..(3 * i + 3)]), dense[i], 1e-10);
+    }
 }
