@@ -55,7 +55,7 @@ These changes give other results or behave differently **without a compile error
   A dimension given twice in an integral is an error. It used to count once.
   `Slice` and `Extrude` of a tensor train throw `ArgumentException` for every invalid argument, like
   the other classes. They used to throw `ArgumentOutOfRangeException` or `InvalidOperationException`
-  for some.
+  for some. A dense model with a null function throws when you create it, not in `Build()`.
 - **`AutoKnots` without a descriptor** leaves `Descriptor` null. It used to be an empty string.
 
 | Old call | New call |

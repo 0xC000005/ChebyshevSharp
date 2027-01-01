@@ -171,6 +171,7 @@ public class ChebyshevApproximation
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
+        ArgumentNullException.ThrowIfNull(function);
         ValidateFixedGridArguments(nameof(ChebyshevApproximation), domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
@@ -224,6 +225,7 @@ public class ChebyshevApproximation
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
+        ArgumentNullException.ThrowIfNull(function);
         if (maxN < 3)
             throw new ArgumentException(
                 $"maxN must be at least 3 (the initial N of the doubling loop), got maxN={maxN}. " +
