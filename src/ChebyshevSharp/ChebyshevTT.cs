@@ -35,8 +35,6 @@ public class ChebyshevTT
     private readonly List<int[]> _registeredDerivativeOrders = new();
     private readonly IProgress<int>? _progress;
 
-    private int EffectiveMaxDerivativeOrder => Math.Min(MaxDerivativeOrder, 2);
-
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
@@ -61,7 +59,7 @@ public class ChebyshevTT
     /// <summary>Number of Chebyshev nodes per dimension, in the caller's order.</summary>
     public int[] NNodes => ToCallerOrder(_nNodes);
 
-    /// <summary>Largest derivative order accepted by the constructor. Evaluation goes up to order 2.</summary>
+    /// <summary>Largest derivative order per dimension that the evaluation methods accept.</summary>
     public int MaxDerivativeOrder { get; }
 
     /// <summary>Whether <see cref="Build"/>, <see cref="Load"/> or another factory gave the model its cores.</summary>
@@ -240,7 +238,7 @@ public class ChebyshevTT
         // Step 2: Build value cores
         TensorTrainKernel.TtCore[] valueCores;
         int nEvals;
-        Func<double[], double> finiteFunction = point => EvaluateFiniteFunction(function, point, nameof(Build));
+        Func<double[], double> finiteFunction = point => ParallelBuild.FiniteValue(function, point);
 
         if (method == "cross")
         {
@@ -305,19 +303,6 @@ public class ChebyshevTT
                 $"{caller} requires Function to be callable; this TT was loaded or created from values without the original function.");
         }
         return _function;
-    }
-
-    private static double EvaluateFiniteFunction(Func<double[], double> function, double[] point, string caller)
-    {
-        double value = function(point);
-        if (!double.IsFinite(value))
-        {
-            throw new ArgumentException(
-                $"{caller} function returned a non-finite value at a Chebyshev grid point. " +
-                "ChebyshevTT build and completion require finite function values.",
-                "function");
-        }
-        return value;
     }
 
     private void CheckBuilt()
@@ -396,13 +381,13 @@ public class ChebyshevTT
     /// Evaluate a value or a derivative at a single point.
     /// </summary>
     /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
-    /// <param name="derivativeOrder">Derivative order per dimension: 0 for the value, 1 or 2.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension, from 0 to <see cref="MaxDerivativeOrder"/>.</param>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     public double Eval(double[] point, int[] derivativeOrder)
     {
         CheckPoint(point);
         EvaluationArguments.ValidateDerivativeOrder(
-            derivativeOrder, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+            derivativeOrder, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
         return EvalCore(ToStorageOrder(point), ToStorageOrder(derivativeOrder));
     }
 
@@ -476,7 +461,7 @@ public class ChebyshevTT
     /// Evaluate a value or a derivative at many points. Takes as long as calling <c>Eval</c> in a loop.
     /// </summary>
     /// <param name="points">Query points inside the declared domain, one coordinate per dimension.</param>
-    /// <param name="derivativeOrder">Derivative order per dimension: 0 for the value, 1 or 2. Null gives the values.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension, 0 for none. Null gives the values.</param>
     /// <returns>One result per point.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
@@ -485,7 +470,7 @@ public class ChebyshevTT
         EvaluationArguments.ValidatePointsInDomain(points, _numDimensions, ToCallerOrder(_domain));
         derivativeOrder ??= new int[_numDimensions];
         EvaluationArguments.ValidateDerivativeOrder(
-            derivativeOrder, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+            derivativeOrder, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
         int[] order = ToStorageOrder(derivativeOrder);
         return Array.ConvertAll(points, point => EvalCore(ToStorageOrder(point), order));
     }
@@ -498,21 +483,21 @@ public class ChebyshevTT
     /// Evaluate the interpolant and its derivatives at a single point.
     /// </summary>
     /// <param name="point">Evaluation point inside the declared domain.</param>
-    /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.
-    /// Supports 0 (value), 1 (first), and 2 (second).</param>
+    /// <param name="derivativeOrders">One derivative order per dimension in each inner array,
+    /// from 0 to <see cref="MaxDerivativeOrder"/>.</param>
     /// <returns>One result per derivative order specification.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     /// <exception cref="ArgumentException">If <paramref name="point"/> or a derivative-order row has the wrong length.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds the supported TT derivative order.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
     /// <remarks>
     /// Derivatives differentiate the Chebyshev basis exactly, including at the domain
-    /// endpoints. Orders greater than 2 per dimension are not supported.
+    /// endpoints.
     /// </remarks>
     public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
         CheckPoint(point);
         EvaluationArguments.ValidateDerivativeOrders(
-            derivativeOrders, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+            derivativeOrders, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
         double[] stored = ToStorageOrder(point);
         return Array.ConvertAll(derivativeOrders, order => EvalCore(stored, ToStorageOrder(order)));
     }
@@ -1362,7 +1347,7 @@ public class ChebyshevTT
                 _dimOrder = state.DimOrder,
             };
             Internal.ModelFile.RestoreDerivatives(
-                state.RegisteredDerivativeOrders, d, tt.EffectiveMaxDerivativeOrder,
+                state.RegisteredDerivativeOrders, d, tt.MaxDerivativeOrder,
                 tt._registeredDerivativeOrders, tt._derivativeIdRegistry);
             return tt;
         });
@@ -1486,7 +1471,7 @@ public class ChebyshevTT
             orders,
             _numDimensions,
             nameof(orders),
-            EffectiveMaxDerivativeOrder);
+            MaxDerivativeOrder);
         var key = new Internal.TupleKey(orders);
         if (_derivativeIdRegistry.TryGetValue(key, out int existing))
             return existing;
@@ -1617,8 +1602,8 @@ public class ChebyshevTT
     /// <summary>
     /// Compute first-order + total-order variance-based sensitivity indices natively
     /// from the TT coefficient cores. The variance is with respect to the Chebyshev
-    /// orthogonality weight on the normalized domain. O(d · n · r²) per dim,
-    /// no dense materialization.
+    /// orthogonality weight on the normalized domain. Costs O(d · n · r³) in total and
+    /// never forms the dense tensor.
     /// </summary>
     /// <returns><see cref="SobolResult"/> with arrays keyed by user-frame dim indices and Chebyshev-weighted total Variance.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>

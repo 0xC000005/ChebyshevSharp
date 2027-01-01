@@ -44,6 +44,19 @@ internal static class ParallelBuild
         return nWorkers == -1 ? Environment.ProcessorCount : nWorkers;
     }
 
+    /// <summary>Call the function. NaN and infinity are errors that name the point.</summary>
+    internal static double FiniteValue(Func<double[], double> function, double[] point)
+    {
+        double value = function(point);
+        if (!double.IsFinite(value))
+            throw new ArgumentException(
+                string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                    $"The function returned a non-finite value ({value}) at [") +
+                string.Join(", ", point.Select(x => x.ToString(System.Globalization.CultureInfo.InvariantCulture))) + "].",
+                nameof(function));
+        return value;
+    }
+
     /// <summary>
     /// Evaluate <paramref name="function"/> at every <paramref name="points"/> entry,
     /// optionally in parallel via <see cref="System.Threading.Tasks.Parallel.For(int, int, System.Action{int})"/>,
@@ -65,7 +78,7 @@ internal static class ParallelBuild
         {
             for (int i = 0; i < points.Length; i++)
             {
-                results[i] = function(points[i]);
+                results[i] = FiniteValue(function, points[i]);
                 progress?.Report(1);
             }
             return results;
@@ -79,7 +92,7 @@ internal static class ParallelBuild
         {
             System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
             {
-                results[i] = function(points[i]);
+                results[i] = FiniteValue(function, points[i]);
                 progress?.Report(1);
             });
         }

@@ -154,7 +154,7 @@ cases. At spot and strike 100, one year and 25% volatility, every Greek is withi
 can be very large.
 
 > **Tensor Train derivatives.** `ChebyshevTT` differentiates the Chebyshev basis
-> analytically, up to order 2 per dimension, without forming the full tensor.
+> analytically, without forming the full tensor.
 > The result is exact for the fitted interpolant, so its accuracy depends on the
 > node counts and rank error. Validate important Greeks against analytical
 > formulas or held-out checks. See

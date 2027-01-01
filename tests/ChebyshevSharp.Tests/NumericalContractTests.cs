@@ -236,6 +236,19 @@ public class NumericalContractTests
             Assert.Equal(1, t.MaxDerivativeOrder);
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void TrainsDifferentiateUpToTheGivenOrder(int order)
+    {
+        var t = new ChebyshevTT(p => Math.Pow(p[0], 5) * p[1], [[0, 2], [1, 3]], [7, 3], maxDerivativeOrder: order);
+        t.Build();
+        double expected = (order == 3 ? 60 * 1.5 * 1.5 : 120 * 1.5) * 2.5;
+        Assert.Equal(expected, t.Reorder([1, 0]).Eval([1.5, 2.5], [order, 0]), tolerance: 1e-8);
+        Assert.Equal(expected, t.Eval([1.5, 2.5], t.GetDerivativeId([order, 0])), tolerance: 1e-8);
+        Assert.Throws<ArgumentOutOfRangeException>(() => t.Eval([1.5, 2.5], [order + 1, 0]));
+    }
+
     [Fact]
     public void BinaryOperationsKeepLargerRankBudget()
     {

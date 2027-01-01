@@ -39,7 +39,7 @@ Do you already have values on a Chebyshev grid?
 | `ChebyshevApproximation` | The function is smooth and the dense grid `prod(n_i)` is feasible. | Dimension or node counts make the dense tensor too large. | Analytical spectral derivatives. | [Getting Started](getting-started.md), [Error-Driven Construction](error-driven-construction.md) |
 | `ChebyshevSpline` | Smoothness breaks at known knots: strikes, barriers, jumps, or regime boundaries. | Trouble locations are unknown or too numerous to split cleanly. | Analytical inside each piece; undefined at a knot along the axis it splits. | [Piecewise Chebyshev Interpolation](spline.md), [Special Points](special-points.md), [Adaptive Refinement](adaptive-refinement.md) |
 | `ChebyshevSlider` | High dimensions can be partitioned into weakly interacting groups. | Cross-group interactions or cross-group Greeks are important. | Spectral inside each slide; cross-group mixed derivatives are zero by construction. | [Sliding Technique](slider.md), [Performance](performance.md) |
-| `ChebyshevTT` | High-dimensional variables are coupled and a dense grid is infeasible. | You need derivatives above order 2 or frequent dense tensor materialization. | Analytic on the TT interpolant, up to order 2 per dimension. | [Tensor Train Interpolation](tensor-train.md), [Testing & Validation](testing-and-validation.md) |
+| `ChebyshevTT` | High-dimensional variables are coupled and a dense grid is infeasible. | You often need the dense tensor. | Analytic on the TT interpolant. | [Tensor Train Interpolation](tensor-train.md), [Testing & Validation](testing-and-validation.md) |
 
 ## Cost Rules
 

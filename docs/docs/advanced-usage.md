@@ -34,8 +34,8 @@ All four classes have the same three methods:
 | `EvalBatch` | Many points: the values, or the same derivative at each. |
 | `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
 
-Without derivative orders, `Eval` and `EvalBatch` return values. `ChebyshevTT` supports derivatives
-up to order 2 per dimension. The other classes go up to `maxDerivativeOrder`.
+Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to
+`maxDerivativeOrder` per dimension, 2 by default.
 
 ## Multi-Output Evaluation
 

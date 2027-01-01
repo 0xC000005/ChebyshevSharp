@@ -109,6 +109,8 @@ These changes give other results or behave differently **without a compile error
   order in `Eval` and `EvalBatch` of a tensor train, and values of splines and sliders without an
   array of zeros.
 - `Slice` and `Extrude` of a tensor train take several dimensions at once, like the other classes.
+- Tensor trains differentiate up to `maxDerivativeOrder`. They used to stop at order 2.
+- When your function returns NaN or infinity, the error names the point, and the build stops there.
 - `Built`, `Descriptor` and `MaxDerivativeOrder` are properties of all four classes. `ToString()`
   shows the descriptor.
 - `ChebyshevTT.CrossDiagnostics` says why a TT-Cross build stopped and how large the remaining

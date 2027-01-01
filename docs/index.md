@@ -4,6 +4,9 @@ _layout: landing
 
 # ChebyshevSharp
 
+These pages describe the development version. The [changelog](docs/changelog.md) lists what the
+latest release does not have yet.
+
 Fast Chebyshev interpolation, derivatives, splines, Slider, Tensor Train, and
 finite-horizon dynamic programming tools for .NET.
 
