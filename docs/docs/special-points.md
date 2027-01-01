@@ -21,21 +21,20 @@ using ChebyshevSharp;
 
 // Without kink declaration: one global polynomial must approximate the kink.
 var bad = new ChebyshevApproximation(
-    (x, _) => Math.Abs(x[0]),
-    1, new[] { new[] { -1.0, 1.0 } }, new[] { 31 });
-bad.Build(verbose: false);
+    x => Math.Abs(x[0]),
+    new[] { new[] { -1.0, 1.0 } }, new[] { 31 });
+bad.Build();
 
 // With kink declaration: this piecewise-linear example reaches machine precision
 // with 11 nodes per piece in the regression tests.
 var good = ChebyshevSpline.WithSpecialPoints(
-    function: (x, _) => Math.Abs(x[0]),
-    numDimensions: 1,
+    function: x => Math.Abs(x[0]),
     domain: new[] { new[] { -1.0, 1.0 } },
     specialPoints: new[] { new[] { 0.0 } },
     nNodesNested: new[] { new[] { 11, 11 } });
-good.Build(verbose: false);
+good.Build();
 
-double value = good.Eval(new[] { -0.25 }, new[] { 0 });  // approximately 0.25
+double value = good.Eval(new[] { -0.25 });  // approximately 0.25
 ```
 
 ## Factory vs Constructor
@@ -66,8 +65,7 @@ Pass nested arrays to `nNodesNested` for per-piece refinement:
 using ChebyshevSharp;
 
 var spl = ChebyshevSpline.WithSpecialPoints(
-    function: (x, _) => Math.Abs(x[0]) + x[1] * x[1],
-    numDimensions: 2,
+    function: x => Math.Abs(x[0]) + x[1] * x[1],
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     specialPoints: new[] { new[] { 0.0 }, Array.Empty<double>() },
     nNodesNested: new[] { new[] { 7, 9 }, new[] { 11 } });

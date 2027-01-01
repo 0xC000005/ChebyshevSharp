@@ -17,26 +17,21 @@ quadrature** -- a Chebyshev-node quadrature rule that integrates polynomials of
 degree $n-1$ exactly using $n$ nodes [1, Ch. 19].
 
 ```csharp
-// Integrate over all dimensions (returns a scalar)
-double integral = (double)cheb.Integrate();
+// Integrate over every dimension
+double integral = cheb.Integrate();
 
-// Integrate over specific dimensions (returns a lower-dimensional interpolant)
-var marginal = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 2 });
+// Integrate over a box: one pair of bounds per dimension
+double box = cheb.Integrate(new[] { (90.0, 110.0), (0.15, 0.35), (0.5, 1.0) });
 
-// Integrate with sub-interval bounds
-var partial = (ChebyshevApproximation)cheb.Integrate(
-    dims: new[] { 0, 1 },
-    bounds: new[] { (90.0, 110.0), (0.15, 0.35) }
-);
+// Integrate out dimension 2. The result is a model of dimensions 0 and 1
+ChebyshevApproximation marginal = cheb.IntegrateOut(2);
+
+// Integrate out dimensions 0 and 1, each over part of its domain
+ChebyshevApproximation partial = cheb.IntegrateOut((0, 90.0, 110.0), (1, 0.15, 0.35));
 ```
 
-When integrating over a subset of dimensions, the result is a lower-dimensional
-interpolant of the same family for dense, spline, slider, and TT inputs. When
-integrating over all dimensions, the result is a `double`.
-
-The return type is `object` -- cast to `double`, `ChebyshevApproximation`,
-`ChebyshevSpline`, `ChebyshevSlider`, or `ChebyshevTT` depending on the input
-class and whether all dimensions are integrated.
+`Integrate` returns a number. `IntegrateOut` returns a model of the same class over the
+remaining dimensions, so at least one dimension must stay. All four classes have both methods.
 
 **How it works:** Integration is performed as a tensor contraction — the tensor of function values is contracted along the integrated dimensions with the Fejer-1 quadrature weight vector. The weights are computed from the Chebyshev coefficients via DCT-III. For sub-interval integration, modified weights are computed that account for the restricted bounds.
 
@@ -110,7 +105,7 @@ This finds candidate roots simultaneously and needs no initial guess. It is a
 polynomial root problem, so difficult high-degree or ill-conditioned examples
 should still be validated against residuals or independent checks.
 
-Results do not depend on the size of the function values. `Slice()` and `Integrate()` store
+Results do not depend on the size of the function values. `Slice()` and `IntegrateOut()` store
 exact zeros when everything cancels up to rounding, so the result has no roots. This cannot
 be detected for the difference of two nearly equal models, or for a function that cancels
 by itself, where only noise is left. Check the size before you look for roots.
@@ -158,7 +153,7 @@ For `ChebyshevSpline`, optimization searches each piece independently and return
 
 | Operation | `ChebyshevApproximation` | `ChebyshevSpline` | `ChebyshevSlider` | `ChebyshevTT` |
 |-----------|:---:|:---:|:---:|:---:|
-| Integrate | Yes | Yes | Yes | Yes |
+| Integrate / IntegrateOut | Yes | Yes | Yes | Yes |
 | Roots | Yes | Yes | Yes | Yes |
 | Minimize / Maximize | Yes | Yes | Yes | Yes |
 
@@ -170,12 +165,11 @@ not the original dense grid.
 
 ## Class-Specific Integration Notes
 
-`ChebyshevSlider.Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)` integrates over one or more dimensions using the closed-form sliding-decomposition. Returns a scalar (boxed in `object`) when every dim is integrated; otherwise returns a new `ChebyshevSlider` over surviving dims.
+`ChebyshevSlider` integrates each slide separately.
 
 ```csharp
 var slider = new ChebyshevSlider(
-    (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
-    numDimensions: 2,
+    x => Math.Sin(x[0]) + Math.Cos(x[1]),
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 10, 10 },
     partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -183,39 +177,36 @@ var slider = new ChebyshevSlider(
 slider.Build();
 
 // Full integration: ∫∫ (sin(x) + cos(y)) dx dy = 4 sin(1)
-double result = (double)slider.Integrate();
+double result = slider.Integrate();
 
 // Partial integration: ∫_{-1}^{1} (sin(x) + cos(y)) dy → slider over dim 0 only
-var partial = (ChebyshevSlider)slider.Integrate(dims: new[] { 1 });
+ChebyshevSlider partial = slider.IntegrateOut(1);
 ```
 
 The integration is exact for the represented polynomial part of each slide and
 integrates the sliding approximation, not any cross-group coupling missed by the
 decomposition. Per-slide classification: a slide whose group is fully covered by
-`dims` collapses into the new pivot value; a slide whose group is partially
-covered is reduced via `ChebyshevApproximation.Integrate`; a slide whose group
-is disjoint from `dims` passes through with a partition-of-unity shift.
+the integrated dimensions collapses into the new pivot value; a slide whose group is partially
+covered is reduced via `ChebyshevApproximation.IntegrateOut`; a slide whose group
+contains none of them passes through with a partition-of-unity shift.
 
-`ChebyshevTT.Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)` integrates over one or more dimensions using Fejér-1 quadrature contracted into each integrated core's node axis. Returns a scalar (boxed in `object`) when every dim is integrated; otherwise returns a new `ChebyshevTT` over surviving dims. Works for both build methods (`cross` and `svd`).
+`ChebyshevTT` contracts Fejér-1 quadrature weights into the node axis of each integrated core. This works for both build methods (`cross` and `svd`).
 
 ```csharp
 var tt = new ChebyshevTT(
     x => Math.Sin(x[0]) * Math.Cos(x[1]),
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 12, 12 });
 tt.Build();
 
 // Full integration
-double total = (double)tt.Integrate();
+double total = tt.Integrate();
 
 // Partial: integrate over dim 0, returns a 1D TT in y
-var marginal = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
+ChebyshevTT marginal = tt.IntegrateOut(0);
 
 // Sub-domain bounds
-double partial = (double)tt.Integrate(
-    dims: new[] { 0, 1 },
-    bounds: new[] { (-0.5, 0.5), (0.0, 1.0) });
+double partial = tt.Integrate(new[] { (-0.5, 0.5), (0.0, 1.0) });
 ```
 
 `Roots`, `Minimize`, and `Maximize` are available on `ChebyshevSlider` and `ChebyshevTT` by slicing to a 1-D proxy and applying the same colleague-matrix calculus path used by `ChebyshevApproximation`.
@@ -225,9 +216,8 @@ double partial = (double)tt.Integrate(
 - Multi-dimensional `Roots`, `Minimize`, and `Maximize` require `dim` plus
   `fixedDims` for every other dimension.
 - `fixedDims` and integration `bounds` must be finite and inside the domain.
-- Supply one bound per distinct dimension in first-occurrence order. With
-  `dims = [1, 0]`, the first bound applies to dimension 1 and the second to dimension 0.
-  Earlier releases paired bounds with sorted dimensions instead.
+- `Integrate(bounds)` needs one pair for every dimension, in dimension order.
+- `IntegrateOut` needs at least one dimension to stay. With bounds, each dimension can be given only once.
 - A lower-dimensional result has `Function = null`; it can be evaluated,
   saved, or further transformed, but it cannot be rebuilt from the original
   function.

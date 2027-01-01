@@ -799,13 +799,13 @@ public class ChebyshevTT
     /// <summary>
     /// Frobenius inner product of the Chebyshev coefficient tensors of two TTs.
     /// Both TTs must share the same <see cref="NumDimensions"/>, <see cref="Domain"/>,
-    /// and <see cref="NNodes"/>.
+    /// <see cref="NNodes"/>, and <see cref="DimOrder"/>.
     /// </summary>
     /// <param name="other">The other TT.</param>
     /// <returns>Σ_{i_1,…,i_d} C_self[i] * C_other[i].</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="other"/> is null.</exception>
     /// <exception cref="InvalidOperationException">If either TT has not been built.</exception>
-    /// <exception cref="ArgumentException">If domain or nNodes do not match.</exception>
+    /// <exception cref="ArgumentException">If the dimensions, domain, node counts, or dimension orders do not match.</exception>
     public double InnerProduct(ChebyshevTT other)
     {
         if (other is null)

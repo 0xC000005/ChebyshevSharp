@@ -52,22 +52,21 @@ No native libraries are required.
 using ChebyshevSharp;
 
 // 1. Define a function
-double MyFunc(double[] x, object? data)
+double MyFunc(double[] x)
     => Math.Sin(x[0]) * Math.Cos(x[1]);
 
 // 2. Build the interpolant
 var cheb = new ChebyshevApproximation(
     function: MyFunc,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11 }
 );
 cheb.Build();
 
 // 3. Evaluate — function value and derivatives
-double value = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
-double dfdx  = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
-double d2fdy = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 2 });
+double value = cheb.Eval(new[] { 0.5, 0.3 });
+double dfdx  = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
+double d2fdy = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 0, 2 });
 
 // Query points must be inside the declared domain; out-of-domain points throw.
 
@@ -106,7 +105,6 @@ Replace a slow Black-Scholes pricer with a fast Chebyshev interpolant that retur
 ```csharp
 var cheb = new ChebyshevApproximation(
     function: BsPrice,
-    numDimensions: 3,
     domain: new[] {
         new[] { 80.0, 120.0 },   // spot
         new[] { 0.1, 0.5 },      // volatility
@@ -117,7 +115,7 @@ var cheb = new ChebyshevApproximation(
 cheb.Build();  // 1,800 function evaluations (one-time cost)
 
 // Price, delta, and gamma in one call
-double[] results = cheb.VectorizedEvalMulti(
+double[] results = cheb.EvalMulti(
     new[] { 100.0, 0.2, 1.0 },
     new[] {
         new[] { 0, 0, 0 },  // price

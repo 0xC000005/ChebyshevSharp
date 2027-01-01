@@ -17,7 +17,7 @@ cheb.Save("interpolant.json");
 
 // Load from file (no function reference needed)
 var restored = ChebyshevApproximation.Load("interpolant.json");
-double value = restored.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
+double value = restored.Eval(new[] { 0.5, 0.3 });
 ```
 
 JSON is the default format. It saves the domain, node counts, function values
@@ -90,7 +90,6 @@ If you already have function values at Chebyshev nodes, use `FromValues` to cons
 ```csharp
 // Get the node positions first
 var nodeInfo = ChebyshevApproximation.Nodes(
-    numDimensions: 2,
     domain: new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
     nNodes: new[] { 10, 10 }
 );
@@ -106,7 +105,6 @@ for (int i = 0; i < nodeInfo.FullGrid.Length; i++)
 // Build the interpolant from pre-computed values
 var cheb = ChebyshevApproximation.FromValues(
     tensorValues: values,
-    numDimensions: 2,
     domain: new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
     nNodes: new[] { 10, 10 }
 );
@@ -127,7 +125,6 @@ The static `Nodes` method generates Chebyshev node positions without evaluating 
 
 ```csharp
 var nodeInfo = ChebyshevApproximation.Nodes(
-    numDimensions: 3,
     domain: new[] {
         new[] { 80.0, 120.0 },
         new[] { 0.1, 0.5 },

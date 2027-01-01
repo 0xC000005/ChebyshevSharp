@@ -63,7 +63,7 @@ This is exponential in $n$ -- **spectral convergence is restored**.
 using ChebyshevSharp;
 
 // European call payoff max(S - K, 0) * exp(-rT) with kink at K = 100
-double Payoff(double[] x, object? data)
+double Payoff(double[] x)
 {
     return Math.Max(x[0] - 100.0, 0.0) * Math.Exp(-0.05 * x[1]);
 }
@@ -71,18 +71,17 @@ double Payoff(double[] x, object? data)
 // Place a knot at S = 100 (the strike), no knots in the T dimension
 var spline = new ChebyshevSpline(
     function: Payoff,
-    numDimensions: 2,
     domain: new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
     nNodes: new[] { 15, 15 },
     knots: new[] { new[] { 100.0 }, Array.Empty<double>() }
 );
-spline.Build(verbose: false);
+spline.Build();
 
 // Evaluate in-the-money
-double priceItm = spline.Eval(new[] { 110.0, 0.5 }, new[] { 0, 0 });
+double priceItm = spline.Eval(new[] { 110.0, 0.5 });
 
 // Evaluate out-of-the-money
-double priceOtm = spline.Eval(new[] { 90.0, 0.5 }, new[] { 0, 0 });
+double priceOtm = spline.Eval(new[] { 90.0, 0.5 });
 
 // Delta (dV/dS) on the in-the-money side
 double delta = spline.Eval(new[] { 110.0, 0.5 }, new[] { 1, 0 });
@@ -131,7 +130,6 @@ Place knots at the locations where the function is **non-smooth**:
 // This creates 3 pieces in dimension 0
 var spline = new ChebyshevSpline(
     function: MyFunction,
-    numDimensions: 1,
     domain: new[] { new[] { -3.0, 3.0 } },
     nNodes: new[] { 15 },
     knots: new[] { new[] { -1.0, 1.0 } }
@@ -147,7 +145,6 @@ Each dimension has its own independent list of knots. The total number of pieces
 // Pieces: (2+1) x (1+1) = 3 x 2 = 6
 var spline = new ChebyshevSpline(
     function: MyFunction,
-    numDimensions: 2,
     domain: new[] { new[] { 0.0, 10.0 }, new[] { 0.0, 5.0 } },
     nNodes: new[] { 15, 15 },
     knots: new[] { new[] { 3.0, 7.0 }, new[] { 2.5 } }
@@ -162,7 +159,6 @@ Use an empty array for dimensions where the function is smooth:
 // Knot at S = 100 in price dimension, none in time or vol
 var spline = new ChebyshevSpline(
     function: BsPrice,
-    numDimensions: 3,
     domain: new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 }, new[] { 0.15, 0.35 } },
     nNodes: new[] { 15, 15, 15 },
     knots: new[] { new[] { 100.0 }, Array.Empty<double>(), Array.Empty<double>() }
@@ -209,7 +205,7 @@ A derivative **along the axis that has the knot** is not defined at the knot, be
 spline.Eval(new[] { 100.0, 0.5 }, new[] { 1, 0 });
 
 // Function values and derivatives along other axes are fine at knots:
-spline.Eval(new[] { 100.0, 0.5 }, new[] { 0, 0 });  // OK
+spline.Eval(new[] { 100.0, 0.5 });  // OK
 spline.Eval(new[] { 100.0, 0.5 }, new[] { 0, 1 });  // OK
 ```
 
@@ -224,7 +220,7 @@ describe the right-hand side only.
 `ErrorEstimate()` returns the **maximum** error estimate across all pieces:
 
 ```csharp
-spline.Build(verbose: false);
+spline.Build();
 double error = spline.ErrorEstimate();
 Console.WriteLine($"Error estimate: {error:E2}");
 ```
@@ -249,16 +245,13 @@ Integration sums the contributions from each piece, with automatic clipping when
 
 ```csharp
 // Integrate over all dimensions (returns a scalar)
-double integral = (double)spline.Integrate();
+double integral = spline.Integrate();
 
 // Integrate over specific dimensions (returns a lower-dimensional spline)
-var marginal = (ChebyshevSpline)spline.Integrate(dims: new[] { 1 });
+ChebyshevSpline marginal = spline.IntegrateOut(1);
 
 // Integrate with sub-interval bounds
-double partial = (double)spline.Integrate(
-    dims: new[] { 0, 1 },
-    bounds: new[] { (90.0, 110.0), (0.3, 0.8) }
-);
+double partial = spline.Integrate(new[] { (90.0, 110.0), (0.3, 0.8) });
 ```
 
 When bounds span multiple pieces, the integration correctly clips to the overlap region of each piece and sums the results. Pieces with no overlap are skipped entirely.
@@ -315,7 +308,7 @@ for (int i = 0; i < 1000; i++)
     };
 }
 
-double[] values = spline.EvalBatch(points, new[] { 0, 0 });
+double[] values = spline.EvalBatch(points);
 ```
 
 Points that fall in the same piece are batched together, minimizing per-point overhead from piece routing.
@@ -371,7 +364,7 @@ spline.Save("payoff_spline.json");
 
 // Load (no rebuild needed)
 var loaded = ChebyshevSpline.Load("payoff_spline.json");
-double val = loaded.Eval(new[] { 110.0, 0.5 }, new[] { 0, 0 });
+double val = loaded.Eval(new[] { 110.0, 0.5 });
 ```
 
 The file holds the knots and the values of every piece. Nodes, weights and differentiation matrices are recalculated on load. The original function is **not** saved -- only the numerical data needed for evaluation. A loaded spline has `Function = null` and cannot call `Build()` again; create a new `ChebyshevSpline` when you need to rebuild from a callable.
@@ -386,7 +379,6 @@ Generate all Chebyshev node positions for every piece without evaluating any fun
 
 ```csharp
 var nodeInfo = ChebyshevSpline.Nodes(
-    numDimensions: 2,
     domain: new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
     nNodes: new[] { 15, 15 },
     knots: new[] { new[] { 100.0 }, Array.Empty<double>() }
@@ -402,7 +394,7 @@ var nodeInfo = ChebyshevSpline.Nodes(
 Construct a spline from pre-computed values on each piece:
 
 ```csharp
-var nodeInfo = ChebyshevSpline.Nodes(2, domain, nNodes, knots);
+var nodeInfo = ChebyshevSpline.Nodes(domain, nNodes, knots);
 
 // Evaluate your function at each piece's nodes (can be parallelized)
 double[][] pieceValues = new double[nodeInfo.NumPieces][];
@@ -411,12 +403,11 @@ for (int p = 0; p < nodeInfo.NumPieces; p++)
     var grid = nodeInfo.Pieces[p].FullGrid;
     pieceValues[p] = new double[grid.Length];
     for (int i = 0; i < grid.Length; i++)
-        pieceValues[p][i] = MyFunction(grid[i], null);
+        pieceValues[p][i] = MyFunction(grid[i]);
 }
 
 var spline = ChebyshevSpline.FromValues(
     pieceValues: pieceValues,
-    numDimensions: 2,
     domain: domain,
     nNodes: nNodes,
     knots: knots

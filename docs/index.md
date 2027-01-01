@@ -112,19 +112,18 @@ in applied numerical workflows.
 ```csharp
 using ChebyshevSharp;
 
-double Function(double[] x, object? data) =>
+double Function(double[] x) =>
     Math.Sin(x[0]) + Math.Cos(x[1]);
 
 var cheb = new ChebyshevApproximation(
     function: Function,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11 });
 
 cheb.Build();
 
-double value = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
-double dx0 = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
+double value = cheb.Eval(new[] { 0.5, 0.3 });
+double dx0 = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
 ```
 
 ## Project Links

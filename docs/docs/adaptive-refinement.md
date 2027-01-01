@@ -21,8 +21,8 @@ kink, not on the nearest scan point. It is a heuristic, not a proof that every
 non-smooth point has been found.
 
 ```csharp
-double F(double[] p, object? _) => Math.Abs(p[0]);
-var sp = ChebyshevSpline.AutoKnots(F, 1,
+double F(double[] p) => Math.Abs(p[0]);
+var sp = ChebyshevSpline.AutoKnots(F,
     new[] { new[] { -1.0, 1.0 } },
     new[] { 16 });
 // Discovers a knot near x=0; the resulting Spline has 2 pieces.
@@ -58,10 +58,9 @@ Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no 
 The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution.
 
 ```csharp
-double F(double[] p, object? _) => Math.Sin(p[0]) + p[1] * p[2];
+double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
 var ap = new ChebyshevApproximation(
     function: F,
-    numDimensions: 3,
     domain: new[]
     {
         new[] { -1.0, 1.0 },
@@ -110,12 +109,12 @@ TT rank depends on dimension order: inputs that interact should sit next to each
 
 ```csharp
 double F(double[] p) => Math.Sin(p[0] * p[2]) + Math.Cos(p[1]);
-var tt = ChebyshevTT.WithAutoOrder(F, 3,
+var tt = ChebyshevTT.WithAutoOrder(F,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 16, 16, 16 },
     nTrials: 5);
 Console.WriteLine($"DimOrder: [{string.Join(", ", tt.DimOrder)}]");
-// Eval/Slice/Extrude/etc. transparently remap user coordinates by tt.DimOrder.
+// Points, dimension indices, Domain and NNodes keep your order. Only DimOrder shows how the cores are stored.
 double v = tt.Eval(new[] { 0.3, -0.4, 0.5 });
 
 // Manual realignment to a different permutation:

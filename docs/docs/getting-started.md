@@ -14,28 +14,27 @@ ChebyshevSharp is fully managed. It needs no native libraries on Windows, Linux 
 
 ### 1. Define a function
 
-ChebyshevSharp interpolates functions of the form `f(x, data) -> double`, where `x` is a point in multi-dimensional space:
+ChebyshevSharp interpolates functions that take a point, as a `double[]`, and return a `double`:
 
 ```csharp
 using ChebyshevSharp;
 
 // A 2D function: f(x, y) = sin(x) * cos(y)
-double MyFunction(double[] x, object? data)
+double MyFunction(double[] x)
 {
     return Math.Sin(x[0]) * Math.Cos(x[1]);
 }
 ```
 
-The second parameter `data` is an optional pass-through for user context (set to `null` if unused).
+If your function needs other data, such as market parameters, capture it in a lambda.
 
 ### 2. Build the interpolant
 
-Specify the number of dimensions, domain bounds, and polynomial orders:
+Specify the domain bounds and the node count of each dimension:
 
 ```csharp
 var cheb = new ChebyshevApproximation(
     function: MyFunction,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11 }
 );
@@ -50,16 +49,16 @@ cheb.Build();
 
 ```csharp
 // Function value
-double value = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
+double value = cheb.Eval(new[] { 0.5, 0.3 });
 
 // Partial derivative df/dx0
-double dfdx0 = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
+double dfdx0 = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
 
 // Second derivative d²f/dx1²
-double d2fdx1 = cheb.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 2 });
+double d2fdx1 = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 0, 2 });
 ```
 
-The second argument specifies the derivative order along each dimension. `{0, 0}` means the function value, `{1, 0}` means first derivative with respect to dimension 0, `{0, 2}` means second derivative with respect to dimension 1.
+Without a second argument, `Eval` returns the function value. The second argument gives the derivative order along each dimension: `{1, 0}` means first derivative with respect to dimension 0, `{0, 2}` means second derivative with respect to dimension 1.
 
 Evaluation points must be inside the declared domain. For the example above, both coordinates must be between `-1.0` and `1.0`; out-of-domain points throw `ArgumentOutOfRangeException` rather than extrapolating silently.
 
@@ -81,7 +80,7 @@ cheb.Save("my_interpolant.json");
 
 // Later, in another process:
 var restored = ChebyshevApproximation.Load("my_interpolant.json");
-double val = restored.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
+double val = restored.Eval(new[] { 0.5, 0.3 });
 ```
 
 See [Serialization & Construction](serialization.md) for details on `Save`, `Load`, `FromValues`, and `Nodes`.

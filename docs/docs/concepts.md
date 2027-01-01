@@ -135,7 +135,7 @@ Higher-order derivatives use powers of the differentiation matrix: $D^{(k)} = (D
 
 ```csharp
 // Price and Greeks in one call: the differentiation matrices are pre-computed
-double[] results = cheb.VectorizedEvalMulti(
+double[] results = cheb.EvalMulti(
     new[] { 100.0, 0.2, 1.0 },
     new[] {
         new[] { 0, 0, 0 },  // price
