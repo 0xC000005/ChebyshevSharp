@@ -78,7 +78,7 @@ double error = cheb.ErrorEstimate();
 Console.WriteLine($"Estimated max error: {error:E2}");
 ```
 
-`ErrorEstimate()` extracts Chebyshev coefficients via DCT-II and uses the magnitude of the last coefficient as a proxy for interpolation error. For well-resolved functions, the actual error is typically smaller than this estimate. If the error is too large, increase the node counts.
+`ErrorEstimate()` extracts Chebyshev coefficients via DCT-II and uses the larger magnitude of the last two coefficients as a proxy for interpolation error. For well-resolved functions, the actual error is typically smaller than this estimate. If the error is too large, increase the node counts.
 
 ### 5. Save for later
 

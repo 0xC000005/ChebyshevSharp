@@ -501,7 +501,8 @@ public class TestDctIIviaFFT
         cheb.Build(verbose: false);
 
         double err = cheb.ErrorEstimate();
-        Assert.True(err < 1e-10, $"Error estimate {err:E2} too large for 40x10 on sin*cos");
+        // cos(x) with 10 nodes misses a term of size 5e-10; the last one kept is 2e-7.
+        Assert.InRange(err, 5e-10, 1e-6);
     }
 
     [Fact]

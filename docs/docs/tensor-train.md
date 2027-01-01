@@ -382,7 +382,7 @@ The error estimate is computed as the sum of $\max |G_k[:, n_k{-}1, :]|$ across 
 Like the other classes, the result is cached after the first call.
 
 > **Diagnostic scope.**
-> `ErrorEstimate()` checks trailing coefficient-core magnitude. It does not
+> `ErrorEstimate()` checks trailing coefficient magnitude. It does not
 > include TT-Cross sampling error, rank truncation error, or derivative
 > error. Use it with held-out validation points.
 
@@ -556,7 +556,7 @@ The convergence tolerance for TT-Cross (default $10^{-6}$). A successful build m
 
 ### seed
 
-The random seed for TT-Cross initialization (default: system random). Setting a fixed seed makes the adaptive sampling path reproducible. Different seeds may produce different ranks and held-out errors; retry seeds when ranks are near `maxRank` or validation error is unstable.
+The random seed for TT-Cross initialization. The default, 0, makes builds repeatable. Pass `null` for a random start. Different seeds may produce different ranks and held-out errors; retry seeds when ranks are near `maxRank` or validation error is unstable.
 
 ## Troubleshooting
 

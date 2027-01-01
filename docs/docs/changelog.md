@@ -35,6 +35,13 @@ how-to guides, and API reference.
   concurrent evaluation of large grids no longer stalls on garbage collection.
   Values on some very large grids are slower. Results can differ by rounding.
 - `ChebyshevApproximation.Eval` and `VectorizedEval` now share one implementation.
+- `ErrorEstimate()` and `ErrorEstimatePerDim()` use the larger of the last two
+  coefficients. The estimate was close to zero for even and odd functions on some
+  grids, whatever the true error. It is now higher for many smooth functions.
+  Automatic node counts do not change. An automatic model keeps the estimate that was
+  checked against its threshold until it is saved as `.pcb` or combined with another.
+- `ChebyshevTT.Build` and `WithAutoOrder` use seed 0 by default, so results repeat.
+  Pass `seed: null` for a random start.
 - **Compatibility change.** Arithmetic and TT inner products now use the same
   domain comparison. Endpoint differences must be at most both 8ε times
   the largest absolute endpoint and √ε times the smaller interval width,
@@ -64,6 +71,16 @@ how-to guides, and API reference.
 - `ChebyshevTT.SobolIndices()` stays accurate when a function has a large constant
   offset. Indices could be wrong, or far above 1, once the offset was about
   10<sup>8</sup> times larger than the variation.
+- `ChebyshevTT.Reorder()` keeps the accuracy of the fit when the rank cap is active.
+  The error could grow several hundred times.
+- `ChebyshevTT.ErrorEstimate()` scales with the function. It could be far too large when
+  function values were small.
+- `ChebyshevSpline.Integrate()` over some of the axes works when automatic pieces
+  have different node counts. It used to throw.
+- `Roots()` is accurate to rounding at high degree, and keeps close roots apart on
+  narrow domains.
+- `ChebyshevSpline.BuildWarning` reports automatic pieces that missed the error
+  threshold.
 - TT-Cross fits no longer depend on the size of the function values. Values near
   1e-16 could give a poor fit, and values near 1e160 could fail to build.
 - `ChebyshevTT.EvalMulti` differentiates the interpolant exactly instead of using

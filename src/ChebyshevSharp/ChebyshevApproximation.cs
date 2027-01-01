@@ -567,12 +567,19 @@ public class ChebyshevApproximation
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Compute per-dimension max last-coefficient magnitudes.
+    /// Compute per-dimension max magnitudes of the last two Chebyshev coefficients.
+    /// One of the two is zero for an even or odd function. The constant term is not counted.
     /// Returns one entry per dimension; ErrorEstimate() returns the sum.
-    /// Used by the auto-N doubling loop to pick the worst-contributing dim.
     /// </summary>
-    /// <returns>Per-dimension last-coefficient magnitudes, one entry per dim.</returns>
-    public double[] ErrorEstimatePerDim()
+    /// <returns>Per-dimension magnitudes of the coefficient tail, one entry per dim.</returns>
+    public double[] ErrorEstimatePerDim() => ErrorEstimatePerDim(lastOnly: false);
+
+    /// <summary>First of the last two coefficients, leaving out the constant term.</summary>
+    internal static int TailStart(int n) => Math.Max(n - 2, Math.Min(1, n - 1));
+
+    // Automatic sizing passes lastOnly because it also checks residuals between the nodes,
+    // and the second coefficient would only enlarge grids.
+    internal double[] ErrorEstimatePerDim(bool lastOnly)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");
@@ -581,6 +588,7 @@ public class ChebyshevApproximation
         for (int d = 0; d < NumDimensions; d++)
         {
             double maxErrThisDim = 0.0;
+            int start = lastOnly ? _nNodes[d] - 1 : TailStart(_nNodes[d]);
             int[] otherShape = _nNodes.Where((_, i) => i != d).ToArray();
             int otherTotal = TensorShape.Length(otherShape, nameof(ErrorEstimatePerDim));
 
@@ -588,9 +596,8 @@ public class ChebyshevApproximation
             {
                 double[] values1d = Extract1DSlice(_tensorValues, _nNodes, d, otherFlat, otherShape);
                 double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(values1d);
-                double lastCoeff = Math.Abs(coeffs[^1]);
-                if (lastCoeff > maxErrThisDim)
-                    maxErrThisDim = lastCoeff;
+                for (int k = start; k < coeffs.Length; k++)
+                    maxErrThisDim = Math.Max(maxErrThisDim, Math.Abs(coeffs[k]));
             }
             perDim[d] = maxErrThisDim;
         }
@@ -599,7 +606,7 @@ public class ChebyshevApproximation
 
     /// <summary>
     /// Estimate the supremum-norm interpolation error using Chebyshev coefficient decay.
-    /// Sums per-dimension max last-coefficient magnitudes.
+    /// Sums the per-dimension max magnitudes of the last two coefficients.
     /// After adaptive construction the cached estimate also includes the largest
     /// validation residual on the accepted or capped grid.
     /// </summary>

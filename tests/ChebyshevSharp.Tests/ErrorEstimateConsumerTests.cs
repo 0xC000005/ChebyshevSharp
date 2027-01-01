@@ -6,7 +6,7 @@ namespace ChebyshevSharp.Tests;
 public class TestErrorEstimateConsumers
 {
     [Fact]
-    public void ErrorEstimatePerDim_MatchesDirectLastCoefficientMaxima()
+    public void ErrorEstimatePerDim_MatchesDirectCoefficientMaxima()
     {
         int[] shape = { 4, 5, 3 };
         double[][] domain =
@@ -115,8 +115,8 @@ public class TestErrorEstimateConsumers
             for (int otherFlat = 0; otherFlat < otherTotal; otherFlat++)
             {
                 int[] otherIdx = UnravelIndex(otherFlat, otherShape);
-                double coeff = DirectLastCoefficientForSlice(values, shape, dim, otherIdx);
-                max = Math.Max(max, Math.Abs(coeff));
+                for (int degree = Math.Max(1, shape[dim] - 2); degree < shape[dim]; degree++)
+                    max = Math.Max(max, Math.Abs(DirectCoefficientForSlice(values, shape, dim, otherIdx, degree)));
             }
 
             result[dim] = max;
@@ -125,10 +125,10 @@ public class TestErrorEstimateConsumers
         return result;
     }
 
-    private static double DirectLastCoefficientForSlice(double[] values, int[] shape, int dim, int[] otherIdx)
+    private static double DirectCoefficientForSlice(
+        double[] values, int[] shape, int dim, int[] otherIdx, int degree)
     {
         int n = shape[dim];
-        int degree = n - 1;
         double sum = 0.0;
 
         for (int k = 0; k < n; k++)

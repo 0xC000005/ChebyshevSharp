@@ -131,21 +131,10 @@ public class TensorTrainCrossValidationTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void SVD_Error_Estimate_Matches_Python()
+    public void SVD_Error_Estimate_Matches_Coefficients()
     {
-        double pyErr = 3.0119187904188487e-16;
-        double csErr = _ttSvd3DSin.ErrorEstimate();
-        _out.WriteLine($"Python error est: {pyErr:E15}");
-        _out.WriteLine($"C#     error est: {csErr:E15}");
-        // Error estimate depends on DCT-II coefficients, small SVD differences propagate
-        // Both should be extremely small for sin sum with rank-2 SVD
-        Assert.True(csErr < 1e-12, $"Error estimate {csErr:E2} unexpectedly large");
-        // Check same order of magnitude
-        if (pyErr > 0 && csErr > 0)
-        {
-            double ratio = csErr / pyErr;
-            _out.WriteLine($"Ratio: {ratio:F2}");
-        }
+        // Three axes, each with 2 J_9(1) as the larger of its last two coefficients.
+        Assert.Equal(1, _ttSvd3DSin.ErrorEstimate() / 3.1497e-8, 1e-2);
     }
 
     // ------------------------------------------------------------------

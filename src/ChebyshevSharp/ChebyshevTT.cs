@@ -232,11 +232,11 @@ public class ChebyshevTT
     /// Build TT approximation and convert to Chebyshev coefficient cores.
     /// </summary>
     /// <param name="verbose">If true, print build progress.</param>
-    /// <param name="seed">Random seed for TT-Cross/ALS initialization. Ignored for method="svd".</param>
+    /// <param name="seed">Random seed for TT-Cross/ALS initialization. The default, 0, makes builds repeatable. Null starts at random. Ignored for method="svd".</param>
     /// <param name="method">"cross" (default), "svd", or "als".</param>
     /// <exception cref="ArgumentException">If method is not "cross", "svd", or "als", or if the function returns NaN or Infinity at a sampled grid point.</exception>
     /// <exception cref="InvalidOperationException">If this TT was loaded or created from values without the original function.</exception>
-    public void Build(bool verbose = true, int? seed = null, string method = "cross")
+    public void Build(bool verbose = true, int? seed = 0, string method = "cross")
     {
         if (method != "cross" && method != "svd" && method != "als")
             throw new ArgumentException($"method must be 'cross', 'svd', or 'als', got '{method}'");
@@ -639,8 +639,10 @@ public class ChebyshevTT
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Estimate interpolation error from Chebyshev coefficient cores.
-    /// Sum of max|core[:, -1, :]| per dimension.
+    /// Estimate interpolation error from Chebyshev coefficient cores. For each dimension,
+    /// takes the root sum of squares of every coefficient of the full tensor at the last
+    /// index of that dimension, or at the one before it if larger, and sums the results.
+    /// The constant term is not counted.
     /// </summary>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     public double ErrorEstimate()
@@ -650,19 +652,26 @@ public class ChebyshevTT
         if (_cachedErrorEstimate.HasValue)
             return _cachedErrorEstimate.Value;
 
+        // With every other core orthogonal, one core's slices hold the norms of the full tensor's slices.
+        var cores = (Internal.TensorTrainKernel.TtCore[])_coeffCores!.Clone();
+        Internal.TensorTrainKernel.OrthRightSweep(cores, 0);
         double totalError = 0.0;
         for (int d = 0; d < _numDimensions; d++)
         {
-            var core = _coeffCores![d];
-            int lastNode = core.NNodes - 1;
-            double maxLast = 0;
-            for (int i = 0; i < core.RLeft; i++)
-                for (int k = 0; k < core.RRight; k++)
-                {
-                    double v = Math.Abs(core[i, lastNode, k]);
-                    if (v > maxLast) maxLast = v;
-                }
-            totalError += maxLast;
+            if (d > 0)
+                (cores[d - 1], cores[d]) = Internal.TensorTrainKernel.OrthLeftCore(cores[d - 1], cores[d]);
+
+            var core = cores[d];
+            double largest = 0;
+            for (int node = ChebyshevApproximation.TailStart(core.NNodes); node < core.NNodes; node++)
+            {
+                double norm = 0;
+                for (int i = 0; i < core.RLeft; i++)
+                    for (int k = 0; k < core.RRight; k++)
+                        norm = double.Hypot(norm, core[i, node, k]);
+                largest = Math.Max(largest, norm);
+            }
+            totalError += largest;
         }
 
         _cachedErrorEstimate = totalError;
@@ -2040,10 +2049,15 @@ public class ChebyshevTT
         var domain = _domain.Select(d => (double[])d.Clone()).ToArray();
         var nNodes = (int[])_nNodes.Clone();
 
+        // Truncating a swap is only accurate when every other core is orthogonal.
+        Internal.TensorTrainKernel.OrthRightSweep(cores, 0);
+
         for (int k = 0; k < _numDimensions; k++)
         {
             int targetOrig = newOrder[k];
             int j = Array.IndexOf(currentOrder, targetOrig);
+            if (j > k)
+                Internal.TensorTrainKernel.OrthLeftSweep(cores, j - 1);
             while (j > k)
             {
                 cores = Internal.TensorTrainAlgebra.TtSwapAdjacent(cores, j - 1, rank, tol);
@@ -2150,7 +2164,7 @@ public class ChebyshevTT
     /// <param name="additionalData">Stored on the result for introspection; not threaded into f.</param>
     /// <param name="nTrials">Number of swap iterations / random samples. Default 5.</param>
     /// <param name="method">"greedy_swap" (default, deterministic) or "random".</param>
-    /// <param name="seed">Optional seed for "random". Ignored by "greedy_swap".</param>
+    /// <param name="seed">Seed for every trial build and for the orders tried by "random". The default, 0, makes results repeatable.</param>
     /// <param name="progress">Optional per-sweep progress reporter (forwarded to each trial's Build).</param>
     /// <param name="verbose">If true, print per-trial diagnostics.</param>
     /// <returns>The lowest-total-rank TT among the tried permutations, with <c>DimOrder</c> set.</returns>
@@ -2165,7 +2179,7 @@ public class ChebyshevTT
         object? additionalData = null,
         int nTrials = 5,
         string method = "greedy_swap",
-        int? seed = null,
+        int? seed = 0,
         IProgress<int>? progress = null,
         bool verbose = false)
     {
@@ -2239,7 +2253,7 @@ public class ChebyshevTT
         }
         else  // method == "random"
         {
-            var rng = new Random(seed ?? 42);
+            var rng = seed.HasValue ? new Random(seed.Value) : new Random();
             for (int t = 0; t < nTrials; t++)
             {
                 // Fisher-Yates shuffle of canonical order.
