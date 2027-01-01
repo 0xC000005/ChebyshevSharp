@@ -65,15 +65,20 @@ At the cap it checks the interior extrema and the midpoints between each
 outermost root and its boundary. It skips probes that round to a boundary
 or a grid node. If double precision cannot represent the required interior
 roots or any distinct interior probe on a capped axis, construction raises
-an error before calling the function at an endpoint. If multiple automatic axes pass, the
-builder also checks a point three quarters along every interval to catch
-products such as T₃(x)T₃(y). The function must be finite at these points.
+an error before calling the function at an endpoint.
+
+Some modes look constant on both the current and the next roots. T₂₄ equals 1
+at every root of T₃ and T₆. Products such as T₃(x)T₃(y) vanish whenever only one
+axis moves. If every axis passes, the builder therefore checks the two
+irregular points that Chebfun uses, −0.358 and 0.037 on [−1, 1]. With several
+variables it alternates them between axes. The function must be finite at all
+of these points.
 
 The coefficient check uses the sum of the per-axis tails. The validation
 check uses the largest observed residual. A value equal to the threshold
 passes. The largest failing contribution among axes that can still grow
-determines the next grid, with ties going to the lowest index. If only the
-mixed probe fails, grow the automatic axis with the fewest nodes first.
+determines the next grid, with ties going to the lowest index. If only an
+irregular probe fails, grow the automatic axis with the fewest nodes first.
 
 The cached estimate after construction includes the larger of the tail sum
 and the maximum observed validation residual. Probes count toward total
