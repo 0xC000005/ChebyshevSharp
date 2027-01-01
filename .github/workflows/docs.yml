@@ -32,7 +32,7 @@ jobs:
         run: dotnet tool install --global docfx --version 2.78.5
 
       - name: Build docs
-        run: docfx docs/docfx.json
+        run: docfx docs/docfx.json --warningsAsErrors
 
       - name: Remove build manifest
         run: rm -f docs/_site/manifest.json
