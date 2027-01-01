@@ -12,7 +12,7 @@ public class NumericalReferenceTests
         // Integral of x over [0,1] x [0,1/2] = (1/2)(1/2).
         double[][] domain = [[0, 1], [0, 1]];
         int[] nodes = [5, 5];
-        static double F(double[] x, object? _) => x[0];
+        static double F(double[] x) => x[0];
         Func<int[], (double, double)[], object> integrate;
         switch (kind)
         {
@@ -45,7 +45,7 @@ public class NumericalReferenceTests
     [Fact]
     public void DuplicateAxesKeepFirstOccurrenceAndLeaveInputsUntouched()
     {
-        var a = new ChebyshevApproximation((p, _) => p[0] + p[1],
+        var a = new ChebyshevApproximation(p => p[0] + p[1],
             2, [[0, 1], [2, 4]], [4, 4]);
         a.Build();
         int[] axes = [1, 0, 1];
@@ -61,7 +61,7 @@ public class NumericalReferenceTests
     [InlineData(1e8)]
     public void SymmetricProductHasOnlyInteractionEnergy(double offset)
     {
-        var s = new ChebyshevSpline((x, _) => offset + x[0] * x[1],
+        var s = new ChebyshevSpline(x => offset + x[0] * x[1],
             2, [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
         s.Build();
         var result = s.SobolIndices();
@@ -108,7 +108,7 @@ public class NumericalReferenceTests
     public void UnequalPieceLengthsWeightTheGateProbability()
     {
         // X * I(Y > 1/2) has E[f|X] = X/4 and E[f|Y] = 0.
-        var s = new ChebyshevSpline((x, _) => x[1] > 0.5 ? x[0] : 0,
+        var s = new ChebyshevSpline(x => x[1] > 0.5 ? x[0] : 0,
             2, [[-1, 1], [-1, 1]], [5, 6], [[], [0.5]]);
         s.Build();
         var result = s.SobolIndices();
@@ -126,7 +126,7 @@ public class NumericalReferenceTests
     {
         // X=3+2cos(U), Y=1+3cos(V) for independent uniform angles on [0,pi].
         // Var(X+2Y) = 4/2 + 36/2.
-        static double F(double[] x, object? _) => x[0] + 2 * x[1];
+        static double F(double[] x) => x[0] + 2 * x[1];
         double[][] domain = [[1, 5], [-2, 4]];
         int[] nodes = [6, 6];
         SobolResult result;
@@ -144,7 +144,7 @@ public class NumericalReferenceTests
         }
         else
         {
-            var tt = new ChebyshevTT(x => F(x, null), 2, domain, nodes);
+            var tt = new ChebyshevTT(x => F(x), 2, domain, nodes);
             tt.Build(method: "svd");
             result = tt.SobolIndices();
         }

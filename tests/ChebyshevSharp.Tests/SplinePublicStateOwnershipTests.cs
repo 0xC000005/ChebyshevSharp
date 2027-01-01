@@ -7,7 +7,7 @@ public class SplinePublicStateOwnershipTests
     private static ChebyshevSpline BuildSpline()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] * p[0],
+            p => p[0] * p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
@@ -53,7 +53,7 @@ public class SplinePublicStateOwnershipTests
     {
         bool failDuringRebuild = false;
         var spline = new ChebyshevSpline(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0];
@@ -128,7 +128,7 @@ public class SplinePublicStateOwnershipTests
     public void TotalBuildEvals_handles_unresolved_auto_n_placeholders()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
@@ -180,7 +180,7 @@ public class SplinePublicStateOwnershipTests
     public void SetOriginalFunctionValues_uses_flat_node_storage()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
@@ -197,7 +197,7 @@ public class SplinePublicStateOwnershipTests
     public void SetOriginalFunctionValues_uses_nested_node_storage()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 4 } },
@@ -214,7 +214,7 @@ public class SplinePublicStateOwnershipTests
     public void Roots_handles_spline_without_knots()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },

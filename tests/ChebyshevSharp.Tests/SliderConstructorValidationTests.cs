@@ -4,7 +4,7 @@ namespace ChebyshevSharp.Tests;
 
 public class SliderConstructorValidationTests
 {
-    private static double F(double[] p, object? _) => p.Sum();
+    private static double F(double[] p) => p.Sum();
 
     private static readonly double[][] Domain =
     [

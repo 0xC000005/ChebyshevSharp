@@ -411,7 +411,7 @@ public class TestCompatibility
     [Fact]
     public void DifferentNNodesRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         a.Build();
@@ -423,7 +423,7 @@ public class TestCompatibility
     [Fact]
     public void DifferentDomainRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -2.0, 2.0 } }, new[] { 11 });
         a.Build();
@@ -435,8 +435,8 @@ public class TestCompatibility
     [Fact]
     public void DifferentDimensionsRaises()
     {
-        double F1(double[] x, object? _) => Math.Sin(x[0]);
-        double F2(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]);
+        double F1(double[] x) => Math.Sin(x[0]);
+        double F2(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
         var a = new ChebyshevApproximation(F1, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F2, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
@@ -449,7 +449,7 @@ public class TestCompatibility
     [Fact]
     public void DifferentMaxDerivativeOrderRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 2);
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 3);
         a.Build();
@@ -461,7 +461,7 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltLeftRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         b.Build();
@@ -472,7 +472,7 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltRightRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         a.Build();
@@ -483,7 +483,7 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltScalarOperatorsRaiseInvalidOperation()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
 
         Assert.Throws<InvalidOperationException>(() => { var _ = a * 2.0; });
@@ -495,7 +495,7 @@ public class TestCompatibility
     [Fact]
     public void ArithmeticResultGridArraysAreNotAliasedWithSource()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Cos(x[1]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
         var source = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } }, new[] { 7, 5 });
         source.Build();
@@ -524,9 +524,9 @@ public class TestPortfolioUseCase
     private static readonly Lazy<(ChebyshevApproximation call, ChebyshevApproximation put, ChebyshevApproximation straddle)>
         _instruments = new(() =>
         {
-            double CallLike(double[] x, object? _) => Math.Max(x[0] - 0.5, 0.0) * Math.Exp(-0.05 * x[1]);
-            double PutLike(double[] x, object? _) => Math.Max(0.5 - x[0], 0.0) * Math.Exp(-0.05 * x[1]);
-            double Straddle(double[] x, object? _) => Math.Abs(x[0] - 0.5) * Math.Exp(-0.05 * x[1]);
+            double CallLike(double[] x) => Math.Max(x[0] - 0.5, 0.0) * Math.Exp(-0.05 * x[1]);
+            double PutLike(double[] x) => Math.Max(0.5 - x[0], 0.0) * Math.Exp(-0.05 * x[1]);
+            double Straddle(double[] x) => Math.Abs(x[0] - 0.5) * Math.Exp(-0.05 * x[1]);
 
             var domain = new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } };
             int[] ns = { 20, 12 };
@@ -709,7 +709,7 @@ public class TestSplineArithmetic
     public void Spline_UnbuiltScalarOperatorsRaiseInvalidOperation()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
@@ -763,7 +763,7 @@ public class TestSplineArithmetic
     {
         // Splines with different knots cannot be combined.
         var s2 = new ChebyshevSpline(
-            (x, _) => x[0] * x[0], 1,
+            x => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
         s2.Build();
@@ -860,11 +860,11 @@ public class TestSplineCompatibility
     public void UnbuiltSplineRaises()
     {
         var a = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         var b = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         b.Build();
@@ -887,13 +887,13 @@ public class TestSplineArithmeticCSharpEdgeCases
     {
         // Two splines on the same domain but with different knot positions.
         var s1 = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         s1.Build();
 
         var s2 = new ChebyshevSpline(
-            (x, _) => x[0] * x[0], 1,
+            x => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
         s2.Build();
@@ -1147,7 +1147,7 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_DifferentPartitionRaises()
     {
-        double H(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double H(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var s2 = new ChebyshevSlider(H, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -1161,7 +1161,7 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_DifferentPivotRaises()
     {
-        double H(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double H(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var s2 = new ChebyshevSlider(H, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -1212,7 +1212,7 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_UnbuiltRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var a = new ChebyshevSlider(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -1278,7 +1278,7 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_unbuilt_scalar_operators_raise_invalid_operation()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var slider = new ChebyshevSlider(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -1307,7 +1307,7 @@ public class TestSliderArithmeticCSharpEdgeCases
     public void Test_slider_different_dim_count_raises()
     {
         // Sliders with different dimension counts cannot be combined.
-        double F2(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]);
+        double F2(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
         var sl2d = new ChebyshevSlider(F2, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
@@ -1321,7 +1321,7 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_different_nNodes_raises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var s2 = new ChebyshevSlider(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 }, // different from [8,8,8]
@@ -1335,7 +1335,7 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_different_domain_raises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var s2 = new ChebyshevSlider(F, 3,
             new[] { new[] { -2.0, 2.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, // different domain
             new[] { 8, 8, 8 },

@@ -25,8 +25,8 @@ public class TestParallelBuildHelpers
     [Fact]
     public void Test_evaluate_in_parallel_matches_sequential()
     {
-        // f(point, _) = point[0]^2 + point[1]^2 — pure, thread-safe.
-        static double F(double[] p, object? _) => p[0] * p[0] + p[1] * p[1];
+        // f(point) = point[0]^2 + point[1]^2 — pure, thread-safe.
+        static double F(double[] p) => p[0] * p[0] + p[1] * p[1];
 
         var points = new double[][]
         {
@@ -35,8 +35,8 @@ public class TestParallelBuildHelpers
             new[] { 0.5, 0.5 }, new[] { 1.5, 2.5 },
         };
 
-        double[] sequential = ParallelBuild.EvaluateInParallel(F, points, null, null, null);
-        double[] parallel = ParallelBuild.EvaluateInParallel(F, points, null, 4, null);
+        double[] sequential = ParallelBuild.EvaluateInParallel(F, points, null, null);
+        double[] parallel = ParallelBuild.EvaluateInParallel(F, points, 4, null);
 
         Assert.Equal(points.Length, parallel.Length);
         for (int i = 0; i < points.Length; i++)
@@ -50,7 +50,7 @@ public class TestParallelBuildHelpers
 
 public class TestApproxBuildPerf
 {
-    private static double F(double[] p, object? _) => Math.Sin(p[0]) * Math.Cos(p[1]);
+    private static double F(double[] p) => Math.Sin(p[0]) * Math.Cos(p[1]);
 
     [Fact]
     public void Test_parallel_build_matches_sequential()
@@ -87,7 +87,7 @@ public class TestApproxBuildPerf
     [Fact]
     public void Test_progress_null_no_op()
     {
-        static double F1D(double[] p, object? _) => Math.Sin(p[0]);
+        static double F1D(double[] p) => Math.Sin(p[0]);
         var approx = new ChebyshevApproximation(F1D, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 }, progress: null);
         approx.Build();
@@ -99,7 +99,7 @@ public class TestApproxBuildPerf
     {
         var counter = new ProgressCounter();
         var domain = new[] { new[] { -1.0, 1.0 } };
-        static double F1D(double[] p, object? _) => Math.Sin(p[0]);
+        static double F1D(double[] p) => Math.Sin(p[0]);
         var approx = new ChebyshevApproximation(F1D, 1, domain, new[] { 5 },
             nWorkers: null, progress: counter);
         approx.Build();
@@ -116,7 +116,7 @@ public class TestApproxBuildPerf
         // values to sequential.
         int sharedCounter = 0;
         object lockObj = new();
-        double F2(double[] p, object? _)
+        double F2(double[] p)
         {
             lock (lockObj) { sharedCounter++; }
             return p[0] * p[0];
@@ -158,7 +158,7 @@ public class TestApproxBuildPerf
 
 public class TestSplineBuildPerf
 {
-    private static double F(double[] p, object? _) => Math.Sin(p[0]) * Math.Cos(p[1]);
+    private static double F(double[] p) => Math.Sin(p[0]) * Math.Cos(p[1]);
 
     [Fact]
     public void Test_spline_parallel_matches_sequential()
@@ -202,7 +202,7 @@ public class TestSplineBuildPerf
 
 public class TestSliderBuildPerf
 {
-    private static double F(double[] p, object? _) => p[0] + p[1] + p[2];
+    private static double F(double[] p) => p[0] + p[1] + p[2];
 
     [Fact]
     public void Test_slider_parallel_matches_sequential()
@@ -232,7 +232,7 @@ public class TestSliderBuildPerf
         var partition = new[] { new[] { 0 }, new[] { 1 } };
         var pivot = new[] { 0.0, 0.0 };
         // Use a 2D function (F is 3D; safe local lambda avoids IndexOutOfRange).
-        static double F2(double[] p, object? _) => p[0] + p[1];
+        static double F2(double[] p) => p[0] + p[1];
 
         var slider = new ChebyshevSlider(F2, 2, domain, nNodes, partition, pivot, progress: counter);
         slider.Build();
@@ -278,7 +278,7 @@ internal sealed class CountingProgress : IProgress<int>
 
 public class TestNWorkersValidation
 {
-    private static double F(double[] p, object? _) => p[0];
+    private static double F(double[] p) => p[0];
 
     [Fact]
     public void Test_approx_nworkers_zero_throws()

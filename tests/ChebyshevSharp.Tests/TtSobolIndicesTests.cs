@@ -136,7 +136,7 @@ public class TtSobolIndicesTests
         var ttNative = tt.SobolIndices();
 
         // Build the dense oracle via ChebyshevApproximation on the same f.
-        Func<double[], object?, double> fApprox = (p, _) => Math.Exp(0.5 * p[0] * p[1]) + 0.3 * p[2];
+        Func<double[], double> fApprox = p => Math.Exp(0.5 * p[0] * p[1]) + 0.3 * p[2];
         var approx = new ChebyshevApproximation(fApprox, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 });

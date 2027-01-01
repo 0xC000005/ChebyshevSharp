@@ -14,7 +14,7 @@ public class SpecialPointsTests
 
 public class WithSpecialPointsTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_factory_returns_spline_with_kink_as_knot()
@@ -70,7 +70,7 @@ public class WithSpecialPointsTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.WithSpecialPoints(
-                (x, _) => Math.Abs(x[0]) + Math.Abs(x[1]),
+                x => Math.Abs(x[0]) + Math.Abs(x[1]),
                 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.0 } },  // missing dim 1
                 nNodesNested: new[] { new[] { 11, 11 }, new[] { 13 } }));
@@ -94,7 +94,7 @@ public class NestedNNodesTests
     private static ChebyshevSpline BuildNested1D(int leftNodes, int rightNodes)
     {
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]),
+            x => Math.Abs(x[0]),
             1, new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { leftNodes, rightNodes } },
             knots: new[] { new[] { 0.0 } });
@@ -105,7 +105,7 @@ public class NestedNNodesTests
     private static ChebyshevSpline BuildNested2D()
     {
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]) + x[1] * x[1],
+            x => Math.Abs(x[0]) + x[1] * x[1],
             2, new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodesNested: new[] { new[] { 7, 9 }, new[] { 5 } },
             knots: new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -118,7 +118,7 @@ public class NestedNNodesTests
     {
         // 1D abs(x) with knot at 0; left piece uses 11 nodes, right piece 13.
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]),
+            x => Math.Abs(x[0]),
             1, new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 11, 13 } },
             knots: new[] { new[] { 0.0 } });
@@ -133,7 +133,7 @@ public class NestedNNodesTests
     {
         // 2D: dim 0 has knot at 0.2 (2 pieces with 7,9 nodes), dim 1 has no knot (1 piece, 11 nodes)
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]) + x[1] * x[1] * x[1] * x[1],
+            x => Math.Abs(x[0]) + x[1] * x[1] * x[1] * x[1],
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 7, 9 }, new[] { 11 } },
             knots: new[] { new[] { 0.2 }, Array.Empty<double>() });
@@ -228,7 +228,7 @@ public class NestedNNodesTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                (x, _) => Math.Abs(x[0]) + Math.Abs(x[1]),
+                x => Math.Abs(x[0]) + Math.Abs(x[1]),
                 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodesNested: new[] { new[] { 11, 11 } },  // only 1 entry, should be 2
                 knots: new[] { new[] { 0.0 }, Array.Empty<double>() }));
@@ -240,7 +240,7 @@ public class NestedNNodesTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                (x, _) => Math.Abs(x[0]),
+                x => Math.Abs(x[0]),
                 1, new[] { new[] { -1.0, 1.0 } },
                 nNodesNested: new[] { new[] { 11 } },  // 1 entry, should be 2 (since knots has 1 knot)
                 knots: new[] { new[] { 0.0 } }));
@@ -250,7 +250,7 @@ public class NestedNNodesTests
 
 public class CrossFeatureTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_save_load_roundtrip()
@@ -285,7 +285,7 @@ public class CrossFeatureTests
             nNodesNested: new[] { new[] { 11, 11 } });
         a.Build();
         var b = ChebyshevSpline.WithSpecialPoints(
-            (x, _) => x[0] * x[0], 1, new[] { new[] { -1.0, 1.0 } },
+            x => x[0] * x[0], 1, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
         b.Build();
@@ -314,7 +314,7 @@ public class CrossFeatureTests
 
 public class SplineSerializationMetadataTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_save_load_preserves_error_threshold()

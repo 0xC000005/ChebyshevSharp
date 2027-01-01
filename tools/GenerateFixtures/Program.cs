@@ -54,7 +54,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
 // -----------------------------------------------------------------------
 {
     var bs5d = new ChebyshevApproximation(
-        (p, _) => Math.Max(p[0] - 100, 0) + 0.01 * p[1] - 0.5 * p[2] * p[2] + p[3] + p[4],
+        p => Math.Max(p[0] - 100, 0) + 0.01 * p[1] - 0.5 * p[2] * p[2] + p[3] + p[4],
         5,
         new[] {
             new[] {  80.0, 120.0 },   // S
@@ -77,7 +77,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
 // -----------------------------------------------------------------------
 {
     var kink = new ChebyshevSpline(
-        (p, _) => Math.Abs(p[0]), 1,
+        p => Math.Abs(p[0]), 1,
         new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
         knots: new[] { new[] { 0.0 } });
     kink.Build();

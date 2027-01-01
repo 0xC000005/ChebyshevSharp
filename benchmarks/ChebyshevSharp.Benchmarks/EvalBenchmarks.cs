@@ -30,21 +30,21 @@ public class EvalBenchmarks
     {
         // 1D: sin, n=20
         _sin1D = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]), 1,
             new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
         _sin1D.Build();
 
         // 3D: Black-Scholes, n=[15,12,10]
         double K = 100.0, r = 0.05, q = 0.02;
         _bs3D = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(x[0], K, x[1], r, x[2], q), 3,
+            x => BlackScholes.BsCallPrice(x[0], K, x[1], r, x[2], q), 3,
             new[] { new[] { 50.0, 150.0 }, new[] { 0.1, 2.0 }, new[] { 0.1, 0.5 } },
             new[] { 15, 12, 10 });
         _bs3D.Build();
 
         // 5D: Black-Scholes, n=[11,11,11,11,11]
         _bs5D = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(x[0], x[1], x[2], x[4], x[3], q), 5,
+            x => BlackScholes.BsCallPrice(x[0], x[1], x[2], x[4], x[3], q), 5,
             new[] {
                 new[] { 80.0, 120.0 }, new[] { 90.0, 110.0 }, new[] { 0.25, 1.0 },
                 new[] { 0.15, 0.35 }, new[] { 0.01, 0.08 }

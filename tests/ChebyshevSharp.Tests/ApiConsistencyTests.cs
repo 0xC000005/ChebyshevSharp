@@ -5,7 +5,7 @@ public sealed class ApiConsistencyTests : IDisposable
     private readonly string _path = Path.GetTempFileName();
     public void Dispose() => File.Delete(_path);
 
-    private static double F(double[] x, object? _) => Math.Exp(x[0]) + x[1] * x[1];
+    private static double F(double[] x) => Math.Exp(x[0]) + x[1] * x[1];
     private static readonly double[][] Square = [[-1, 1], [0, 2]];
 
     private sealed class Reports(Action<int> report) : IProgress<int>
@@ -19,7 +19,7 @@ public sealed class ApiConsistencyTests : IDisposable
     public void CallersSeeTheirOwnException(int? nWorkers)
     {
         var function = new ChebyshevApproximation(
-            (_, _) => throw new KeyNotFoundException("mine"), 2, Square, [4, 5], nWorkers: nWorkers);
+            _ => throw new KeyNotFoundException("mine"), 2, Square, [4, 5], nWorkers: nWorkers);
         Assert.Equal("mine", Assert.Throws<KeyNotFoundException>(() => function.Build()).Message);
 
         var progress = new ChebyshevApproximation(F, 2, Square, [4, 5], nWorkers: nWorkers,
@@ -61,7 +61,7 @@ public sealed class ApiConsistencyTests : IDisposable
                 slider.Save(_path);
                 break;
             case "tt":
-                var tt = new ChebyshevTT(x => F(x, null), 2, Square, [4, 5]);
+                var tt = new ChebyshevTT(x => F(x), 2, Square, [4, 5]);
                 tt.Build();
                 tt.Save(_path);
                 break;
@@ -95,7 +95,7 @@ public sealed class ApiConsistencyTests : IDisposable
         double[] points = deferred.GetEvaluationPoints();
         Assert.Equal(built.GetEvaluationPoints(), points);
 
-        deferred.SetOriginalFunctionValues(points.Chunk(2).Select(x => F(x, null)).ToArray());
+        deferred.SetOriginalFunctionValues(points.Chunk(2).Select(x => F(x)).ToArray());
         Assert.Equal(built.Eval([0.1, 0.7], [1, 0]), deferred.Eval([0.1, 0.7], [1, 0]));
         Assert.Equal(built.Eval([0.9, 1.4], [0, 0]), deferred.Eval([0.9, 1.4], [0, 0]));
     }
@@ -135,7 +135,7 @@ public sealed class ApiConsistencyTests : IDisposable
     public void ProgressCountsEveryEvaluationOnce(string kind, int? nWorkers)
     {
         int calls = 0;
-        double G(double[] x, object? _)
+        double G(double[] x)
         {
             Interlocked.Increment(ref calls);
             return Math.Exp(x[0] * x[1]) + Math.Abs(x[0] - 0.3);
@@ -211,7 +211,7 @@ public sealed class ApiConsistencyTests : IDisposable
         var spline = ChebyshevSpline.AutoKnots(F, 2, Square, nNodes: [4, 5], maxDerivativeOrder: 3);
         Assert.Equal([4, 5], spline.NNodes);
         Assert.Equal(3, spline.MaxDerivativeOrder);
-        Assert.Equal([4, 5], ChebyshevTT.WithAutoOrder(x => F(x, null), 2, Square, nNodes: [4, 5]).NNodes);
+        Assert.Equal([4, 5], ChebyshevTT.WithAutoOrder(x => F(x), 2, Square, nNodes: [4, 5]).NNodes);
     }
 
     [Fact]

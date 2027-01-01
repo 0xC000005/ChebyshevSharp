@@ -8,7 +8,7 @@ public class EvaluationValidationTests
     private static ChebyshevApproximation BuildApproximation()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
@@ -19,7 +19,7 @@ public class EvaluationValidationTests
     private static ChebyshevSpline BuildSpline()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] * p[0] + p[1],
+            p => p[0] * p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -31,7 +31,7 @@ public class EvaluationValidationTests
     private static ChebyshevSlider BuildSlider()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -185,7 +185,7 @@ public class EvaluationValidationTests
     public void Slider_eval_multi_rejects_unbuilt_before_domain_validation()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -331,7 +331,7 @@ public class EvaluationDerivativeOrderValidationTests
     public void Approximation_rejects_orders_above_max_derivative_order()
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => x[0] * x[0],
+            x => x[0] * x[0],
             1,
             [new[] { -1.0, 1.0 }],
             [7],
@@ -354,7 +354,7 @@ public class EvaluationDerivativeOrderValidationTests
     public void Spline_rejects_orders_above_max_derivative_order()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => x[0] * x[0],
+            x => x[0] * x[0],
             1,
             [new[] { -1.0, 1.0 }],
             [7],
@@ -376,7 +376,7 @@ public class EvaluationDerivativeOrderValidationTests
     public void Slider_rejects_orders_above_max_derivative_order()
     {
         var slider = new ChebyshevSlider(
-            (x, _) => x[0] * x[0] + x[1],
+            x => x[0] * x[0] + x[1],
             2,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }],
             [7, 7],

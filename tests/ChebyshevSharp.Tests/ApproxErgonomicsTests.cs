@@ -9,7 +9,7 @@ public class ApproxErgonomicsTests
     private static ChebyshevApproximation BuildSimple()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
@@ -95,7 +95,7 @@ public class ApproxErgonomicsTests
     public void Unbuilt_automatic_model_says_that_its_node_counts_are_not_chosen()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1], 2, [[-1, 1], [0, 2]], errorThreshold: 1e-6);
+            p => p[0] + p[1], 2, [[-1, 1], [0, 2]], errorThreshold: 1e-6);
         Assert.Contains("Nodes:       auto", approx.ToString());
         foreach (double[] values in new double[][] { [1.0], [1.0, 2.0] })
         {
@@ -115,43 +115,13 @@ public class ApproxErgonomicsTests
     public void GetMaxDerivativeOrder_returns_ctor_value()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
         approx.Build();
         Assert.Equal(3, approx.GetMaxDerivativeOrder());
-    }
-
-    [Fact]
-    public void AdditionalData_threaded_through_Build()
-    {
-        int callCount = 0;
-        string? receivedTag = null;
-        var approx = new ChebyshevApproximation(
-            (p, data) =>
-            {
-                callCount++;
-                receivedTag = (string?)data;
-                return p[0];
-            },
-            numDimensions: 1,
-            domain: new[] { new[] { -1.0, 1.0 } },
-            nNodes: new[] { 5 },
-            additionalData: "context-tag");
-        approx.Build();
-
-        Assert.Equal(5, callCount);
-        Assert.Equal("context-tag", receivedTag);
-        Assert.Equal("context-tag", approx.GetAdditionalData());
-    }
-
-    [Fact]
-    public void AdditionalData_default_is_null()
-    {
-        var approx = BuildSimple();
-        Assert.Null(approx.GetAdditionalData());
     }
 
     [Fact]
@@ -188,7 +158,7 @@ public class ApproxErgonomicsTests
     public void GetErrorThreshold_returns_ctor_value_when_set()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => Math.Sin(p[0]),
+            p => Math.Sin(p[0]),
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },

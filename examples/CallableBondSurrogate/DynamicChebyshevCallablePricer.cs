@@ -58,7 +58,7 @@ public sealed class DynamicChebyshevCallablePricer
             double nextKink = kink;
 
             var approximation = new ChebyshevApproximation(
-                (point, _) => Continuation(request, current, next, point[0], nextContinuation, nextKink),
+                point => Continuation(request, current, next, point[0], nextContinuation, nextKink),
                 numDimensions: 1,
                 domain: [[-halfWidth, halfWidth]],
                 nNodes: [_stateNodes]);

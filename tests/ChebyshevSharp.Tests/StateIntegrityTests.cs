@@ -12,7 +12,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         _directory.CreateSubdirectory("app");
         _directory.CreateSubdirectory("models");
-        var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+        var fit = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
         fit.Build();
         fit.Save(Path.Combine(_directory.FullName, "app", "..", "models", "fit"), format);
         string saved = Path.Combine(_directory.FullName, "models", "fit");
@@ -38,7 +38,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         var path = Path.Combine(_directory.FullName, "fit.json");
         double[][] domain = [[-1, 1], [-1, 1]];
-        static double Sum(double[] p, object? _) => p.Sum();
+        static double Sum(double[] p) => p.Sum();
 
         void Check(Action save, Action<string> describe, Func<string?> reload)
         {
@@ -79,7 +79,7 @@ public sealed class StateIntegrityTests : IDisposable
     public void CoincidentRootsCannotLeaveASaveableModel()
     {
         const double lo = 1.7e9;
-        var fit = new ChebyshevApproximation((_, _) => 1, 1, [[lo, Math.BitIncrement(lo)]], [4]);
+        var fit = new ChebyshevApproximation(_ => 1, 1, [[lo, Math.BitIncrement(lo)]], [4]);
         Assert.Throws<ArgumentException>(() => fit.Build());
         Assert.False(fit.IsConstructionFinished());
         Assert.Throws<InvalidOperationException>(() => fit.Save(Path.Combine(_directory.FullName, "bad.pcb"), "binary"));

@@ -27,7 +27,7 @@ public class ChebyshevSpline
     /// Function used by <see cref="Build"/>. Null for objects restored from saved
     /// numerical state or created by value-based/transformation APIs.
     /// </summary>
-    public Func<double[], object?, double>? Function { get; internal set; }
+    public Func<double[], double>? Function { get; internal set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -110,7 +110,6 @@ public class ChebyshevSpline
     private double? _cachedErrorEstimate;
     private string? _descriptor;
     private string _constructorType = "function";
-    private object? _additionalData;
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
@@ -120,24 +119,22 @@ public class ChebyshevSpline
     /// <summary>
     /// Create a new ChebyshevSpline.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point, data) -&gt; double.</param>
+    /// <param name="function">Function to approximate: f(point) -&gt; double.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension per piece.</param>
     /// <param name="knots">Interior knots for each dimension. Empty array for no knots.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build, over all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSpline(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int[] nNodes,
         double[][] knots,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -151,7 +148,6 @@ public class ChebyshevSpline
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
@@ -183,12 +179,11 @@ public class ChebyshevSpline
     /// <param name="errorThreshold">Finite positive target supremum-norm error per piece. Required if any nNodes entry is null.</param>
     /// <param name="maxN">Cap on nodes per dimension during the doubling loop (default 64, must be at least 3).</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build, over all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSpline(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int?[]? nNodes = null,
@@ -196,7 +191,6 @@ public class ChebyshevSpline
         double? errorThreshold = null,
         int maxN = 64,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -235,7 +229,6 @@ public class ChebyshevSpline
         ErrorThreshold = errorThreshold;
         MaxN = maxN;
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         OriginalNNodes = (int?[])resolvedOriginal.Clone();
@@ -266,18 +259,16 @@ public class ChebyshevSpline
     /// <param name="nNodesNested">Nested array: nNodesNested[d][i] is the node count for piece i along dim d. Length per dim must equal knots[d].Length + 1.</param>
     /// <param name="knots">Interior knots per dimension. Required (no default) when using nested form.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build, over all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSpline(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int[][] nNodesNested,
         double[][] knots,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -290,7 +281,6 @@ public class ChebyshevSpline
         NumDimensions = numDimensions;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         MaxN = 64;
@@ -519,7 +509,6 @@ public class ChebyshevSpline
                 piece = new ChebyshevApproximation(
                     Function!, NumDimensions, subDomain, pieceN,
                     maxDerivativeOrder: MaxDerivativeOrder,
-                    additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: progress);
             }
             else if (OriginalNNodes.Length > 0 && (OriginalNNodes.Any(n => n == null) || ErrorThreshold != null))
@@ -533,7 +522,6 @@ public class ChebyshevSpline
                     errorThreshold: ErrorThreshold,
                     maxN: MaxN,
                     maxDerivativeOrder: MaxDerivativeOrder,
-                    additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: progress);
             }
             else
@@ -542,7 +530,6 @@ public class ChebyshevSpline
                 piece = new ChebyshevApproximation(
                     Function!, NumDimensions, subDomain, _nNodes,
                     maxDerivativeOrder: MaxDerivativeOrder,
-                    additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: progress);
             }
             piece.Build();
@@ -816,7 +803,7 @@ public class ChebyshevSpline
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <returns>An unbuilt <see cref="ChebyshevSpline"/> ready for <c>Build()</c>.</returns>
     public static ChebyshevSpline WithSpecialPoints(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         double[][] specialPoints,
@@ -2061,13 +2048,6 @@ public class ChebyshevSpline
     public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
-    /// Returns the user-supplied <c>additionalData</c> object passed to the constructor,
-    /// or null if none was provided. Same value is threaded through every <c>f(point, data)</c>
-    /// call during <see cref="Build"/>.
-    /// </summary>
-    public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>
     /// Total number of evaluation points across all spline pieces.
     /// </summary>
     /// <returns>The sum of GetNumEvaluationPoints() from each piece.</returns>
@@ -2325,7 +2305,6 @@ public class ChebyshevSpline
         copy.Built = Built;
         copy.BuildTime = BuildTime;
         copy._descriptor = _descriptor;
-        copy._additionalData = _additionalData;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;
         if (Pieces != null)
@@ -2352,12 +2331,11 @@ public class ChebyshevSpline
     /// scanning again around it, so the knot lands on the kink rather than on the nearest
     /// scan point.
     /// </summary>
-    /// <param name="function">f(point, additionalData) → double; must return finite at every scan point.</param>
+    /// <param name="function">f(point) → double; must return finite at every scan point.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Per-piece node counts; same shape as the regular ctor.</param>
     /// <param name="maxDerivativeOrder">Max derivative order. Default 2.</param>
-    /// <param name="additionalData">Optional user data threaded through f calls.</param>
     /// <param name="descriptor">Optional free-form descriptor.</param>
     /// <param name="thresholdFactor">Finite positive spike threshold factor; threshold = thresholdFactor × mean(|d²f|). Default 5.0.</param>
     /// <param name="maxKnotsPerDim">Cap on knots per dimension. Default 5. Zero means no auto-knots.</param>
@@ -2376,12 +2354,11 @@ public class ChebyshevSpline
     /// </para>
     /// </remarks>
     public static ChebyshevSpline AutoKnots(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         string? descriptor = null,
         double thresholdFactor = 5.0,
         int maxKnotsPerDim = 5,
@@ -2413,7 +2390,7 @@ public class ChebyshevSpline
                 continue;
             }
             allKnots[d] = ScanForKnotsAlongDim(
-                function, d, numDimensions, domain, additionalData,
+                function, d, numDimensions, domain,
                 thresholdFactor, maxKnotsPerDim, nScanPoints,
                 effectiveWorkers, total);
         }
@@ -2421,7 +2398,6 @@ public class ChebyshevSpline
         // Construct the resulting spline.
         var sp = new ChebyshevSpline(function, numDimensions, domain, nNodes, allKnots,
             maxDerivativeOrder: maxDerivativeOrder,
-            additionalData: additionalData,
             nWorkers: nWorkers,
             progress: total);
         sp.SetDescriptor(descriptor ?? string.Empty);
@@ -2431,11 +2407,10 @@ public class ChebyshevSpline
 
     /// <summary>Scan one dimension for kinks. Returns their positions, sorted and capped.</summary>
     private static double[] ScanForKnotsAlongDim(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int dim,
         int numDimensions,
         double[][] domain,
-        object? additionalData,
         double thresholdFactor,
         int maxKnotsPerDim,
         int nScanPoints,
@@ -2463,7 +2438,7 @@ public class ChebyshevSpline
                     return point;
                 }).ToArray();
                 double[] ys = Internal.ParallelBuild.EvaluateInParallel(
-                    function, points, additionalData, effectiveWorkers, progress);
+                    function, points, effectiveWorkers, progress);
                 if (!ys.All(double.IsFinite))
                     throw new ArgumentException(
                         $"AutoKnots requires a finite-valued function over the entire domain (non-finite on dim {dim})");

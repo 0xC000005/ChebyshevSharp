@@ -28,7 +28,7 @@ public class PrecisionBoundaryTests
     {
         const double lo = 1.7e9;
         double hi = lo + 64 * (Math.BitIncrement(lo) - lo);
-        double Cubic(double[] p, object? _)
+        double Cubic(double[] p)
         {
             Assert.True(lo < p[0] && p[0] < hi);
             return Math.Pow(2 * ((p[0] - lo) / (hi - lo)) - 1, 3);
@@ -44,7 +44,7 @@ public class PrecisionBoundaryTests
     {
         const double lo = 1.7e9;
         double hi = lo + 16 * (Math.BitIncrement(lo) - lo);
-        double Constant(double[] p, object? _)
+        double Constant(double[] p)
         {
             Assert.True(lo < p[0] && p[0] < hi);
             return 1;
@@ -57,7 +57,7 @@ public class PrecisionBoundaryTests
     [Fact]
     public void SplineJsonRetainsPieceValidationError()
     {
-        var s = new ChebyshevSpline((p, _) => 1 / (1 + 400 * p[0] * p[0]), 1, [[-1, 1]],
+        var s = new ChebyshevSpline(p => 1 / (1 + 400 * p[0] * p[0]), 1, [[-1, 1]],
             new int?[] { null }, [[]], errorThreshold: 1e-8, maxN: 16);
         s.Build();
         double observed = Math.Abs(1 - s.Eval([0.0], [0]));
@@ -80,7 +80,7 @@ public class PrecisionBoundaryTests
     [InlineData(1e-12)]
     public void NarrowIntervalResolvesDistinctCoordinates(double w)
     {
-        var a = new ChebyshevApproximation((p, _) => p[0] / w, 1, [[0, w]], [8]);
+        var a = new ChebyshevApproximation(p => p[0] / w, 1, [[0, w]], [8]);
         a.Build();
         foreach (double u in new[] { 0.0, 0.5, 1.0 })
         {
@@ -101,7 +101,7 @@ public class PrecisionBoundaryTests
     public void NarrowSplineDistinguishesKnotsAndPartialIntervals()
     {
         const double w = 1e-14;
-        var s = new ChebyshevSpline((p, _) => p[0] / w, 1, [[0, w]], [8], [[w / 2]]);
+        var s = new ChebyshevSpline(p => p[0] / w, 1, [[0, w]], [8], [[w / 2]]);
         s.Build();
         Assert.Equal(1, w * s.Eval([w / 4], [1]), tolerance: 1e-12);
         Assert.Equal(0.25, (double)s.Integrate(bounds: [(w / 4, 3 * w / 4)]) / w, tolerance: 1e-12);
@@ -137,7 +137,7 @@ public class PrecisionBoundaryTests
     public void NearNodeLinearReference(double scale, int n)
     {
         double[] domain = n == 4 ? IntervalWithZeroRoot() : [-1, 1];
-        var a = new ChebyshevApproximation((p, _) => scale * (1 + p[0] / 4), 1, [domain], [n]);
+        var a = new ChebyshevApproximation(p => scale * (1 + p[0] / 4), 1, [domain], [n]);
         a.Build();
         double root = a.NodeArrays[0][n == 4 ? 3 : 4];
         if (n == 4) Assert.Equal(0, root);
@@ -155,7 +155,7 @@ public class PrecisionBoundaryTests
     [Fact]
     public void DenseSliceNextToZeroNode()
     {
-        var a = new ChebyshevApproximation((p, _) => 1 + p[0] + p[1], 2,
+        var a = new ChebyshevApproximation(p => 1 + p[0] + p[1], 2,
             [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
         a.Build();
         Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);

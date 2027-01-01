@@ -9,13 +9,13 @@ namespace ChebyshevSharp.Tests;
 internal static class SliderTestFunctions
 {
     /// <summary>x0^3 * x1^2 + x2 -- coupling only within (x0, x1).</summary>
-    public static double Coupled2dPlus1d(double[] x, object? _)
+    public static double Coupled2dPlus1d(double[] x)
     {
         return x[0] * x[0] * x[0] * x[1] * x[1] + x[2];
     }
 
     /// <summary>Sum of squares: x0^2 + x1^2 + x2^2 + x3^2 + x4^2.</summary>
-    public static double Polynomial5d(double[] x, object? _)
+    public static double Polynomial5d(double[] x)
     {
         double sum = 0;
         for (int i = 0; i < x.Length; i++)
@@ -74,7 +74,7 @@ internal static class SliderFixtures
     {
         double K = 100.0, r = 0.05, q = 0.02;
         var slider = new ChebyshevSlider(
-            (x, _) => BlackScholes.BsCallPrice(S: x[0], K: K, T: x[1], r: r, sigma: x[2], q: q),
+            x => BlackScholes.BsCallPrice(S: x[0], K: K, T: x[1], r: r, sigma: x[2], q: q),
             3,
             [[50.0, 150.0], [0.1, 2.0], [0.1, 0.5]],
             [15, 12, 10],
@@ -812,7 +812,7 @@ public class TestSliderCoverageGaps
     public void TestHighDimStrTruncation()
     {
         // ToString() for 8D should truncate nodes, domain, pivot, partition.
-        static double f(double[] x, object? _)
+        static double f(double[] x)
         {
             double sum = 0;
             for (int i = 0; i < x.Length; i++) sum += x[i];
@@ -907,7 +907,7 @@ public class TestSliderValidationCSharp
     [Fact]
     public void TestBuildRejectsNonFinitePivotValue()
     {
-        static double F(double[] x, object? _)
+        static double F(double[] x)
         {
             bool atPivot = x.All(v => Math.Abs(v) < 1e-14);
             return atPivot ? double.NaN : x.Sum();
@@ -930,7 +930,7 @@ public class TestSliderValidationCSharp
     [Fact]
     public void TestBuildRejectsInfinitePivotValue()
     {
-        static double F(double[] x, object? _)
+        static double F(double[] x)
         {
             bool atPivot = x.All(v => Math.Abs(v) < 1e-14);
             return atPivot ? double.PositiveInfinity : x.Sum();

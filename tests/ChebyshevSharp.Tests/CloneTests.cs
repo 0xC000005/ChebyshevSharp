@@ -12,7 +12,7 @@ public class CloneTests
     public void Approx_Clone_returns_typed_copy_with_function_null()
     {
         var src = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
@@ -37,7 +37,7 @@ public class CloneTests
     public void Spline_Clone_returns_typed_copy_with_pieces_deep_copied()
     {
         var src = new ChebyshevSpline(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -56,7 +56,7 @@ public class CloneTests
     public void Slider_Clone_returns_typed_copy()
     {
         var src = new ChebyshevSlider(
-            (p, _) => p[0] + p[1] + p[2],
+            p => p[0] + p[1] + p[2],
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
@@ -117,7 +117,7 @@ public class CloneTests
         // src and clone. Catches future regressions where Clone forgets to
         // copy a newly-added mutable array.
         var src = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });

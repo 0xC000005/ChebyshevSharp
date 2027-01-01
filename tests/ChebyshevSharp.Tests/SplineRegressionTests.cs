@@ -14,7 +14,7 @@ public class SplineRegressionTests
     public void SobolIndices_constant_spline_reports_zero_variance(double constant)
     {
         var spline = new ChebyshevSpline(
-            (_, _) => constant,
+            _ => constant,
             2,
             new[] { new[] { 0.0, 1.0 }, new[] { -2.0, 5.0 } },
             new[] { 7, 9 },
@@ -33,7 +33,7 @@ public class SplineRegressionTests
     {
         // Only x[0] matters; the signal is ~1e-9 of the offset.
         var spline = new ChebyshevSpline(
-            (x, _) => 1e6 + 1e-3 * x[0],
+            x => 1e6 + 1e-3 * x[0],
             2,
             new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 5, 5 },
@@ -54,7 +54,7 @@ public class SplineRegressionTests
     {
         // f(x, y) = x * y on [0, 2] x [0, 2], knot at x = 1.
         var spline = new ChebyshevSpline(
-            (x, _) => x[0] * x[1],
+            x => x[0] * x[1],
             2,
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6 },
@@ -72,7 +72,7 @@ public class SplineRegressionTests
     public void Integrate_bounds_partial_in_knotted_dim_and_full_in_other()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => x[0] * x[1],
+            x => x[0] * x[1],
             2,
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6 },
@@ -88,7 +88,7 @@ public class SplineRegressionTests
     public void Partial_integral_over_a_zero_width_interval_is_zero()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]) + x[1] + 2, 2, [[-1, 1], [-1, 1]], [5, 5], knots: [[0], []]);
+            x => Math.Abs(x[0]) + x[1] + 2, 2, [[-1, 1], [-1, 1]], [5, 5], knots: [[0], []]);
         spline.Build();
         var result = (ChebyshevSpline)spline.Integrate(dims: [0], bounds: [(0.5, 0.5)]);
         Assert.Equal(0.0, result.Eval([0.2]));

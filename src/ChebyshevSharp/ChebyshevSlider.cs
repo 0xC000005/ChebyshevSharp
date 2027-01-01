@@ -31,7 +31,7 @@ public class ChebyshevSlider
     /// Function used by <see cref="Build"/>. Null for objects restored from saved
     /// numerical state or created by transformation APIs.
     /// </summary>
-    public Func<double[], object?, double>? Function { get; internal set; }
+    public Func<double[], double>? Function { get; internal set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -110,7 +110,6 @@ public class ChebyshevSlider
     private string? _descriptor;
     private string _constructorType = "function";
     private bool _isConstructionFinished;
-    private object? _additionalData;
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
@@ -120,26 +119,24 @@ public class ChebyshevSlider
     /// <summary>
     /// Create a new ChebyshevSlider.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point, data) → double.</param>
+    /// <param name="function">Function to approximate: f(point) → double.</param>
     /// <param name="numDimensions">Total number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="partition">Grouping of dimension indices into slides. Each dimension must appear exactly once.</param>
     /// <param name="pivotPoint">Reference point z around which slides are built.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives the number of slide evaluations made so far in this build. The pivot evaluation is not counted.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSlider(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int[] nNodes,
         int[][] partition,
         double[] pivotPoint,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -152,7 +149,6 @@ public class ChebyshevSlider
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         _partition = partition.Select(g => (int[])g.Clone()).ToArray();
@@ -293,7 +289,7 @@ public class ChebyshevSlider
         var sw = Stopwatch.StartNew();
 
         // Evaluate pivot value
-        double pivotValue = Function((double[])_pivotPoint.Clone(), _additionalData);
+        double pivotValue = Function((double[])_pivotPoint.Clone());
         ValidateFinitePivotValue(pivotValue);
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
@@ -315,19 +311,18 @@ public class ChebyshevSlider
             var pvt = _pivotPoint;
             var func = Function;
             int ndim = NumDimensions;
-            Func<double[], object?, double> slideFunc = (subPoint, data) =>
+            Func<double[], double> slideFunc = subPoint =>
             {
                 var fullPoint = new double[ndim];
                 Array.Copy(pvt, fullPoint, ndim);
                 for (int i = 0; i < grp.Length; i++)
                     fullPoint[grp[i]] = subPoint[i];
-                return func(fullPoint, data);
+                return func(fullPoint);
             };
 
             var slide = new ChebyshevApproximation(
                 slideFunc, slideDim, slideDomain, slideNNodes,
                 maxDerivativeOrder: MaxDerivativeOrder,
-                additionalData: _additionalData,
                 nWorkers: _nWorkers, progress: progress);
             slide.Build();
             builtSlides[slideIdx] = slide;
@@ -734,24 +729,11 @@ public class ChebyshevSlider
         result.DimToSlide = BuildDimToSlide(newPartitionArr);
         result.Built = true;
         result.BuildTime = 0.0;
-        // Inherit ergonomics fields (descriptor + additionalData
-        // pass through; derivative-id registry is intentionally NOT copied).
-        SliderInheritErgonomics(result);
+        // Derivative ids are not copied, because the result has fewer dimensions.
+        result._descriptor = _descriptor;
+        result._isConstructionFinished = true;
+        result._constructorType = _constructorType;
         return result;
-    }
-
-    /// <summary>
-    /// Copy descriptor, additionalData, _maxDerivativeOrder (already done via property),
-    /// and _constructorType from this Slider to <paramref name="target"/>.
-    /// The derivative-id registry is intentionally NOT copied — partial-integrate
-    /// results have a different dimension space.
-    /// </summary>
-    private void SliderInheritErgonomics(ChebyshevSlider target)
-    {
-        target._descriptor = _descriptor;
-        target._additionalData = _additionalData;
-        target._isConstructionFinished = true;
-        target._constructorType = _constructorType;
     }
 
     /// <summary>
@@ -1421,13 +1403,6 @@ public class ChebyshevSlider
     public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
-    /// Returns the user-supplied <c>additionalData</c> object passed to the constructor,
-    /// or null if none was provided. Same value is threaded through every <c>f(point, data)</c>
-    /// call during <see cref="Build"/>.
-    /// </summary>
-    public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>
     /// Total number of evaluation points across all slides.
     /// </summary>
     /// <returns>The sum of GetNumEvaluationPoints() from each slide.</returns>
@@ -1538,7 +1513,6 @@ public class ChebyshevSlider
         copy.Built = Built;
         copy.BuildTime = BuildTime;
         copy._descriptor = _descriptor;
-        copy._additionalData = _additionalData;
         copy._isConstructionFinished = _isConstructionFinished;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;

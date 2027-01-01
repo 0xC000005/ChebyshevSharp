@@ -6,7 +6,7 @@ Console.WriteLine();
 const int dimensions = 8;
 const int nodesPerDimension = 13;
 
-static double PairwiseModel(double[] x, object? _)
+static double PairwiseModel(double[] x)
     => Math.Sin(x[0] + 0.5 * x[1])
        + 0.35 * x[2] * x[3]
        + Math.Exp(0.2 * x[4] - 0.15 * x[5])
@@ -61,7 +61,7 @@ var rng = new Random(123);
 for (int i = 0; i < 200; i++)
 {
     double[] point = RandomPoint(rng, dimensions);
-    double exact = PairwiseModel(point, null);
+    double exact = PairwiseModel(point);
     double groupedValue = grouped.Eval(point, new int[dimensions]);
     double singletonValue = singletons.Eval(point, new int[dimensions]);
 

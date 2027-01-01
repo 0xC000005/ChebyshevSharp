@@ -9,7 +9,7 @@ public class VectorizedEvalBatchPerfTests
     [Fact]
     public void Test_batch_results_match_loop_for_zero_derivative()
     {
-        static double f(double[] p, object? _) => Math.Sin(p[0]) + Math.Cos(p[1]);
+        static double f(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]);
         var approx = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
@@ -32,7 +32,7 @@ public class VectorizedEvalBatchPerfTests
     [Fact]
     public void Test_batch_results_match_loop_for_first_derivative()
     {
-        static double f(double[] p, object? _) => Math.Exp(p[0]) * Math.Cos(p[1]);
+        static double f(double[] p) => Math.Exp(p[0]) * Math.Cos(p[1]);
         var approx = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
@@ -55,7 +55,7 @@ public class VectorizedEvalBatchPerfTests
     public void Test_large_batch_correct_after_hoist()
     {
         // Large batch (1000 points) where the perf hoist amortization is most visible.
-        static double f(double[] p, object? _) => p[0] + p[1] + p[2];
+        static double f(double[] p) => p[0] + p[1] + p[2];
         var approx = new ChebyshevApproximation(f, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 });

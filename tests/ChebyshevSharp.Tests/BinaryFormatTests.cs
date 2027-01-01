@@ -187,7 +187,7 @@ public class ApproxRoundTripTests
     public void Test_round_trip_3d_sin_evaluates_within_tolerance()
     {
         var cheb = new ChebyshevApproximation(
-            (p, _) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2] * p[2],
+            p => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2] * p[2],
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 });
@@ -213,7 +213,7 @@ public class ApproxRoundTripTests
     {
         // Edge case: a dimension with n=1 (constant in that dim).
         var cheb = new ChebyshevApproximation(
-            (p, _) => p[0] * p[0],
+            p => p[0] * p[0],
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 5, 1 });
@@ -236,7 +236,7 @@ public class ApproxRoundTripTests
     public void Test_round_trip_5d_evaluates_within_tolerance()
     {
         var cheb = new ChebyshevApproximation(
-            (p, _) => p[0] + 2 * p[1] - p[2] + p[3] * p[3] + Math.Sin(p[4]),
+            p => p[0] + 2 * p[1] - p[2] + p[3] * p[3] + Math.Sin(p[4]),
             5,
             new[]
             {
@@ -268,9 +268,9 @@ public class ApproxCrossFeatureBinaryTests
     [Fact]
     public void Test_round_trip_after_algebra_plus()
     {
-        var f = new ChebyshevApproximation((p, _) => p[0] + p[1], 2,
+        var f = new ChebyshevApproximation(p => p[0] + p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
-        var g = new ChebyshevApproximation((p, _) => p[0] * p[1], 2,
+        var g = new ChebyshevApproximation(p => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         f.Build();
         g.Build();
@@ -293,7 +293,7 @@ public class ApproxCrossFeatureBinaryTests
     public void Test_round_trip_after_slice_and_extrude()
     {
         var cheb = new ChebyshevApproximation(
-            (p, _) => Math.Sin(p[0]) + p[1] * p[1] + p[2],
+            p => Math.Sin(p[0]) + p[1] * p[1] + p[2],
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6, 6 });
@@ -326,7 +326,7 @@ public class SaveLoadApiTests
     private static ChebyshevApproximation Built1D()
     {
         var cheb = new ChebyshevApproximation(
-            (p, _) => p[0] * p[0], 1,
+            p => p[0] * p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         cheb.Build();
         return cheb;
@@ -410,7 +410,7 @@ public class PeekFormatVersionTests
     [Fact]
     public void Test_peek_returns_1_for_valid_binary_file()
     {
-        var cheb = new ChebyshevApproximation((p, _) => p[0], 1,
+        var cheb = new ChebyshevApproximation(p => p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 });
         cheb.Build();
         string path = TempFile(".pcb");
@@ -426,7 +426,7 @@ public class PeekFormatVersionTests
     [Fact]
     public void Test_peek_throws_for_json_file()
     {
-        var cheb = new ChebyshevApproximation((p, _) => p[0], 1,
+        var cheb = new ChebyshevApproximation(p => p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 });
         cheb.Build();
         string path = TempFile(".json");
@@ -481,7 +481,7 @@ public class CorruptionRejectionTests
     public void Test_load_rejects_truncated_body()
     {
         // Save a valid binary, then truncate the file to drop the last few bytes.
-        var cheb = new ChebyshevApproximation((p, _) => p[0] + p[1], 2,
+        var cheb = new ChebyshevApproximation(p => p[0] + p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
         cheb.Build();
 
@@ -539,7 +539,7 @@ public class SplineBinaryTests
     {
         // Spec's worked example: |x| on [-1,1], n=[3], knots=[[0.0]].
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]), 1,
+            p => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
         spline.Build();
@@ -563,7 +563,7 @@ public class SplineBinaryTests
     public void Test_round_trip_2d_multi_knot()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]) + p[1] * p[1], 2,
+            p => Math.Abs(p[0]) + p[1] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 },
             knots: new[] { new[] { 0.0 }, new[] { -0.5, 0.5 } });
@@ -587,7 +587,7 @@ public class SplineBinaryTests
     {
         // Phase 1's nested-nNodes form via specialPoints + per-piece counts.
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]), 1,
+            p => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 5 } }, // [[3, 5]] — nested form
             knots: new[] { new[] { 0.0 } });
@@ -608,7 +608,7 @@ public class SplineBinaryTests
     public void Test_save_binary_throws_for_adaptive_nNodes()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]), 1,
+            p => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
@@ -631,7 +631,7 @@ public class SplineBinaryTests
     public void Test_save_binary_throws_for_invalid_summary_nNodes_shape()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]), 1,
+            p => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
         spline.Build();
@@ -652,7 +652,7 @@ public class SplineBinaryTests
     public void Test_save_binary_unbuilt_throws()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0], 1,
+            p => p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { Array.Empty<double>() });
         // Skip Build() — saving must throw.
@@ -670,7 +670,7 @@ public class SplineBinaryTests
     public void Test_load_routes_to_spline_for_class_tag_2()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]), 1,
+            p => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
         spline.Build();

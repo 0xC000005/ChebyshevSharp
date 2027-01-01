@@ -132,7 +132,7 @@ public class TestSplineSobolIndicesPartialBuild
     {
         // ChebyshevSpline.SobolIndices defensive guard for partial-built state.
         // We construct via the ctor without calling Build() — Pieces are null until Build.
-        static double F(double[] p, object? _) => Math.Sin(p[0]);
+        static double F(double[] p) => Math.Sin(p[0]);
         var sp = new ChebyshevSpline(F, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             new[] { Array.Empty<double>() });
@@ -148,7 +148,7 @@ public class TestAutoKnotsConstantFunction
     {
         // ScanForKnotsAlongDim's `if (meanD2 == 0) return Array.Empty<double>();` branch
         // — covers the early-return path when all 2nd differences are zero.
-        static double F(double[] p, object? _) => 5.0;
+        static double F(double[] p) => 5.0;
         var sp = ChebyshevSpline.AutoKnots(F, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         Assert.Empty(sp.Knots[0]);
@@ -159,7 +159,7 @@ public class TestAutoKnotsConstantFunction
     {
         // AutoKnots `if (maxKnotsPerDim == 0)` skip-branch — explicitly covers the
         // continue path before any ScanForKnotsAlongDim work.
-        static double F(double[] p, object? _) => Math.Abs(p[0]) + Math.Abs(p[1]);
+        static double F(double[] p) => Math.Abs(p[0]) + Math.Abs(p[1]);
         var sp = ChebyshevSpline.AutoKnots(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxKnotsPerDim: 0);

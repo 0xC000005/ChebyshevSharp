@@ -169,7 +169,7 @@ public class KernelReferenceTests
     public void CappedValidationInterlacesRootsOnTranslatedIntervals()
     {
         var samples = new List<double>();
-        var fit = new ChebyshevApproximation((p, _) =>
+        var fit = new ChebyshevApproximation(p =>
         {
             samples.Add(p[0]);
             return p[0];

@@ -22,7 +22,7 @@ public class PropertyTests
     public void Spline_EvalBatch_Equals_Looping_Eval(int seed)
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Sin(p[0]) + p[1] * p[1],
+            p => Math.Sin(p[0]) + p[1] * p[1],
             numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6],
@@ -116,7 +116,7 @@ public class PropertyTests
     private static ChebyshevApproximation BuildApproximation()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => Math.Cos(p[0]) + 0.25 * p[0] * p[1] + p[1],
+            p => Math.Cos(p[0]) + 0.25 * p[0] * p[1] + p[1],
             numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6]);

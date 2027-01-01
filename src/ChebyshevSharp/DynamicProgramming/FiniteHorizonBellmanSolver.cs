@@ -57,7 +57,7 @@ public sealed class FiniteHorizonBellmanSolver
         BellmanAction action,
         Func<double, double> nextValue)
     {
-        double Function(double[] point, object? _)
+        double Function(double[] point)
             => problem.ActionValue(context, point[0], action, nextValue);
 
         var approximation = new ChebyshevApproximation(

@@ -7,7 +7,7 @@ public class TestBuildFiniteValues
     [Fact]
     public void Build_rejects_nan_function_value()
     {
-        static double F(double[] x, object? _) => x[0] > 0.0 ? double.NaN : x[0];
+        static double F(double[] x) => x[0] > 0.0 ? double.NaN : x[0];
 
         var cheb = new ChebyshevApproximation(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
@@ -21,7 +21,7 @@ public class TestBuildFiniteValues
     [Fact]
     public void Build_rejects_infinite_function_value()
     {
-        static double F(double[] x, object? _) => x[0] > 0.9 ? double.PositiveInfinity : x[0];
+        static double F(double[] x) => x[0] > 0.9 ? double.PositiveInfinity : x[0];
 
         var cheb = new ChebyshevApproximation(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
@@ -35,7 +35,7 @@ public class TestBuildFiniteValues
     [Fact]
     public void Spline_build_rejects_non_finite_piece_value()
     {
-        static double F(double[] x, object? _) => x[0] > 0.5 ? double.NaN : x[0];
+        static double F(double[] x) => x[0] > 0.5 ? double.NaN : x[0];
 
         var spline = new ChebyshevSpline(
             F, 1, new[] { new[] { -1.0, 1.0 } },
@@ -59,7 +59,7 @@ public class TestSimple3D
     {
         var cheb = TestFixtures.ChebSin3D;
         double[] p = [0.1, 0.3, 1.7];
-        double exact = TestFixtures.SinSum3D(p, null);
+        double exact = TestFixtures.SinSum3D(p);
         double approx = cheb.Eval(p, [0, 0, 0]);
         TestFixtures.AssertRelativeError(exact, approx, maxRelPercent: 1.0);
     }
@@ -262,7 +262,7 @@ public class TestEvalMethods
     [Fact]
     public void Test_build_required()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.VectorizedEval([0.5], [0]));
@@ -289,7 +289,7 @@ public class TestBarycentricDifferentiationExactness
             1.5 - 3.0 * x + 1.5 * x * x;
 
         var cheb = new ChebyshevApproximation(
-            (point, _) => Polynomial(point[0]),
+            point => Polynomial(point[0]),
             1,
             [new[] { -2.0, 3.0 }],
             [n],
@@ -412,7 +412,7 @@ public class TestSerialization
     [Fact]
     public void Test_save_before_build_raises()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
         string path = Path.GetTempFileName();
         try
@@ -435,7 +435,7 @@ public class TestRepr
     [Fact]
     public void Test_repr_unbuilt()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 2, [new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 }], [11, 11]);
         string r = cheb.ToReprString();
         Assert.Contains("built=False", r);
@@ -455,7 +455,7 @@ public class TestRepr
     [Fact]
     public void Test_str_unbuilt()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 2, [new[] { 0.0, 1.0 }, new[] { 2.0, 3.0 }], [11, 11]);
         string s = cheb.ToString()!;
         Assert.Contains("not built", s);
@@ -491,7 +491,7 @@ public class TestErrorEstimation
         // Uses even node counts to avoid aliasing: sin(x) has only odd
         // Chebyshev coefficients, so for odd n the last coefficient can
         // land on an even index and be spuriously near zero.
-        static double sin1d(double[] x, object? _) => Math.Sin(x[0]);
+        static double sin1d(double[] x) => Math.Sin(x[0]);
 
         int[] nValues = [6, 8, 10, 12, 14];
         double[] estimates = new double[nValues.Length];
@@ -513,7 +513,7 @@ public class TestErrorEstimation
     public void Test_error_estimate_tracks_empirical_1d()
     {
         // Error estimate should be within 2 orders of magnitude of empirical error.
-        static double sin1d(double[] x, object? _) => Math.Sin(x[0]);
+        static double sin1d(double[] x) => Math.Sin(x[0]);
 
         var cheb = new ChebyshevApproximation(sin1d, 1, [new[] { -1.0, 1.0 }], [10]);
         cheb.Build();
@@ -571,7 +571,7 @@ public class TestErrorEstimation
     public void Test_error_estimate_not_built()
     {
         // error_estimate() should raise InvalidOperationException if not built.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() => cheb.ErrorEstimate());
     }
@@ -580,7 +580,7 @@ public class TestErrorEstimation
     public void Test_chebyshev_coefficients_1d_simple()
     {
         // Chebyshev coefficients of x^2 should be c_0=0.5, c_2=0.5, rest ~0.
-        static double xSquared(double[] x, object? _) => x[0] * x[0];
+        static double xSquared(double[] x) => x[0] * x[0];
 
         var cheb = new ChebyshevApproximation(xSquared, 1, [new[] { -1.0, 1.0 }], [10]);
         cheb.Build();
@@ -608,7 +608,7 @@ public class TestErrorEstimation
     public void Test_error_estimate_high_n_near_zero()
     {
         // With 30 nodes, sin(x) error estimate should be near machine epsilon.
-        static double sin1d(double[] x, object? _) => Math.Sin(x[0]);
+        static double sin1d(double[] x) => Math.Sin(x[0]);
 
         var cheb = new ChebyshevApproximation(sin1d, 1, [new[] { -1.0, 1.0 }], [30]);
         cheb.Build();
@@ -627,7 +627,7 @@ public class TestCoverageGaps
     public void Test_eval_before_build_raises()
     {
         // eval() before build() should raise InvalidOperationException.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.Eval([0.5], [0]));
@@ -637,7 +637,7 @@ public class TestCoverageGaps
     public void Test_vectorized_eval_multi_before_build_raises()
     {
         // vectorized_eval_multi() before build() should raise InvalidOperationException.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.VectorizedEvalMulti([0.5], [[0]]));
@@ -660,7 +660,7 @@ public class TestCoverageGaps
     public void Test_high_dim_str_truncation()
     {
         // ToString() for 7D+ should truncate nodes and domain display.
-        static double f(double[] x, object? _)
+        static double f(double[] x)
         {
             double sum = 0;
             for (int i = 0; i < x.Length; i++) sum += x[i];
@@ -799,7 +799,7 @@ public class TestBoundaryValidation
     [Fact]
     public void Test_single_node_per_dimension()
     {
-        static double f(double[] x, object? _) => 42.0;
+        static double f(double[] x) => 42.0;
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [1]);
         cheb.Build();
         double val = cheb.VectorizedEval([0.5], [0]);
@@ -809,7 +809,7 @@ public class TestBoundaryValidation
     [Fact]
     public void Test_constructor_rejects_invalid_domain()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(f, 1, [new[] { 1.0, 1.0 }], [5]));
         Assert.Contains("lo=", ex.Message);
@@ -819,7 +819,7 @@ public class TestBoundaryValidation
     [Fact]
     public void Test_constructor_rejects_non_positive_node_count()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [0]));
         Assert.Contains("nNodes", ex.Message);
@@ -829,7 +829,7 @@ public class TestBoundaryValidation
     [Fact]
     public void Test_nullable_constructor_rejects_nnodes_length_mismatch()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(
                 f,
@@ -843,7 +843,7 @@ public class TestBoundaryValidation
     [Fact]
     public void Test_nullable_constructor_rejects_non_positive_node_count()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(
                 f,
@@ -870,7 +870,7 @@ public class TestBuildState
     [Fact]
     public void Test_double_build_is_idempotent()
     {
-        static double f(double[] x, object? _) => Math.Sin(x[0]) + Math.Cos(x[1]);
+        static double f(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
         var cheb = new ChebyshevApproximation(f, 2,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }], [10, 10]);
 
@@ -889,7 +889,7 @@ public class TestBuildState
     [Fact]
     public void Test_eval_at_domain_min_exact()
     {
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, Math.PI }], [20]);
         cheb.Build();
 
@@ -904,7 +904,7 @@ public class TestBuildState
     [Fact]
     public void Test_eval_at_domain_max_exact()
     {
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, Math.PI }], [20]);
         cheb.Build();
 

@@ -9,7 +9,7 @@ public class NumericalContractTests
     [InlineData(2)]
     public void AdaptiveValidationStaysInsideOpenDomain(int dimensions)
     {
-        double F(double[] p, object? _)
+        double F(double[] p)
         {
             Assert.All(p, x => Assert.InRange(x, double.Epsilon, Math.BitDecrement(1.0)));
             return p.Sum();
@@ -34,7 +34,7 @@ public class NumericalContractTests
             if (existing) File.WriteAllText(target, "old");
             var link = Path.Combine(dir.FullName, "alias.pcb");
             File.CreateSymbolicLink(link, "models/fit.pcb");
-            var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+            var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
             a.Build();
             a.Save(link, "binary");
             Assert.Equal("models/fit.pcb", new FileInfo(link).LinkTarget);
@@ -64,7 +64,7 @@ public class NumericalContractTests
                 File.WriteAllText(decoy, "unrelated");
             }
 
-            var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
+            var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
             a.Build();
             var path = Path.Combine(alias.FullName, "fit.pcb");
             a.Save(path, "binary");
@@ -107,7 +107,7 @@ public class NumericalContractTests
     public void AdaptiveSplineCountsAllCalls()
     {
         int calls = 0;
-        var spline = new ChebyshevSpline((p, _) => { calls++; return p[0]; }, 1,
+        var spline = new ChebyshevSpline(p => { calls++; return p[0]; }, 1,
             [[-1, 1]], new int?[] { null }, [[0]], errorThreshold: 1e-6);
         spline.Build();
         Assert.Equal(calls, spline.TotalBuildEvals);
@@ -149,7 +149,7 @@ public class NumericalContractTests
     public void CappedGridChecksOffNodeValues()
     {
         // T3 vanishes at all three roots but T3(1) = 1.
-        var a = new ChebyshevApproximation((p, _) => T3(p[0]), 1, [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
+        var a = new ChebyshevApproximation(p => T3(p[0]), 1, [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
         a.Build();
         Assert.NotNull(a.BuildWarning);
         Assert.True(a.ErrorEstimate() >= 0.99);
@@ -161,7 +161,7 @@ public class NumericalContractTests
     public void HiddenModesRefineWithoutRepeatingProbes(int dim)
     {
         var seen = new List<double>();
-        double F(double[] p, object? _) { seen.Add(p[0]); return p.Aggregate(1.0, (v, x) => v * T3(x)); }
+        double F(double[] p) { seen.Add(p[0]); return p.Aggregate(1.0, (v, x) => v * T3(x)); }
         var a = new ChebyshevApproximation(F, dim,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(), errorThreshold: 1e-8, maxN: 12);
         a.Build();
@@ -172,7 +172,7 @@ public class NumericalContractTests
 
     [Fact]
     public void MixedGridRejectsInvalidCount() =>
-        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation((_, _) => 0, 2,
+        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation(_ => 0, 2,
             [[-1, 1], [-1, 1]], new int?[] { 0, null }, errorThreshold: 1e-4));
 
     [Theory]
@@ -271,7 +271,7 @@ public class NumericalContractTests
         void Add(double hi)
         {
             double[][] D(double end) => [[100, end], [0, 1]];
-            static double F(double[] x, object? _) => x.Sum();
+            static double F(double[] x) => x.Sum();
             int[] nodes = [4, 4];
             switch (kind)
             {
@@ -314,14 +314,14 @@ public class NumericalContractTests
             double[] values;
             if (spline)
             {
-                var s = new ChebyshevSpline((p, _) => p[0], 1, [[-1, 1]], [5], [[0]]);
+                var s = new ChebyshevSpline(p => p[0], 1, [[-1, 1]], [5], [[0]]);
                 s.Build();
                 save = () => s.Save(path, "binary");
                 values = s.Pieces[^1]!.TensorValuesStorage!;
             }
             else
             {
-                var a = new ChebyshevApproximation((p, _) => p[0], 1, [[-1, 1]], [5]);
+                var a = new ChebyshevApproximation(p => p[0], 1, [[-1, 1]], [5]);
                 a.Build();
                 save = () => a.Save(path, "binary");
                 values = a.TensorValuesStorage!;

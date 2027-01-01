@@ -7,7 +7,7 @@ public class SliderPublicStateOwnershipTests
     private static ChebyshevSlider BuildSlider()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + 2.0 * p[1],
+            p => p[0] + 2.0 * p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
@@ -60,7 +60,7 @@ public class SliderPublicStateOwnershipTests
     {
         bool failDuringRebuild = false;
         var slider = new ChebyshevSlider(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0] + 2.0 * p[1];
@@ -169,7 +169,7 @@ public class SliderPublicStateOwnershipTests
     {
         var left = BuildSlider();
         var right = new ChebyshevSlider(
-            (p, _) => p[0] + 2.0 * p[1],
+            p => p[0] + 2.0 * p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },

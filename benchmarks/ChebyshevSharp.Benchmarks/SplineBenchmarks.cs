@@ -29,20 +29,20 @@ public class SplineBenchmarks
 
         // 1D: |x| with knot at 0
         _abs1D = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         _abs1D.Build();
 
         // 1D global: |x| without knot (for comparison)
         _absGlobal1D = new ChebyshevApproximation(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 30 });
         _absGlobal1D.Build();
 
         // 2D: BS with knot at strike
         _bs2D = new ChebyshevSpline(
-            (x, _) => BlackScholes.BsCallPrice(x[0], K, x[1], r, 0.25, q), 2,
+            x => BlackScholes.BsCallPrice(x[0], K, x[1], r, 0.25, q), 2,
             new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 2.0 } },
             new[] { 15, 12 },
             new[] { new[] { K }, Array.Empty<double>() });
@@ -50,7 +50,7 @@ public class SplineBenchmarks
 
         // 2D global: BS without knot (same total nodes)
         _bsGlobal2D = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(x[0], K, x[1], r, 0.25, q), 2,
+            x => BlackScholes.BsCallPrice(x[0], K, x[1], r, 0.25, q), 2,
             new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 2.0 } },
             new[] { 30, 12 });
         _bsGlobal2D.Build();

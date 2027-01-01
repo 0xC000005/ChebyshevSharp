@@ -13,7 +13,7 @@ public class ReviewRegressionTests
     public void TimestampGridReproducesExponential(string route)
     {
         double[][] domain = [[Epoch, Epoch + 1]];
-        var a = new ChebyshevApproximation((p, _) => Math.Exp(-1.5 * (p[0] - Epoch)), 1, domain, [16]);
+        var a = new ChebyshevApproximation(p => Math.Exp(-1.5 * (p[0] - Epoch)), 1, domain, [16]);
         a.Build();
         if (route == "values")
             a = ChebyshevApproximation.FromValues(a.TensorValues!, 1, domain, [16]);
@@ -36,7 +36,7 @@ public class ReviewRegressionTests
     [InlineData(-1e8, 1e8)]
     public void ScaledWeightsKeepHighOrderGridsFinite(double lo, double hi)
     {
-        var a = new ChebyshevApproximation((p, _) => Math.Exp((p[0] - lo) / (hi - lo)),
+        var a = new ChebyshevApproximation(p => Math.Exp((p[0] - lo) / (hi - lo)),
             1, [[lo, hi]], [150]);
         a.Build();
         Assert.All(a.Weights![0], w => Assert.True(double.IsFinite(w) && w != 0));
@@ -55,7 +55,7 @@ public class ReviewRegressionTests
     [Fact]
     public void ExtrudedTimestampAxisHasWeightsForStoredNodes()
     {
-        var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [3]);
+        var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [3]);
         a.Build();
         var b = a.Extrude((1, [Epoch, Epoch + 1], 16));
         // Barycentric weights annihilate polynomials through degree n - 2.
@@ -69,7 +69,7 @@ public class ReviewRegressionTests
     [InlineData(true)]
     public void CappedFitRetainsObservedResidual(bool clone)
     {
-        var a = new ChebyshevApproximation((p, _) => 1 / (1 + 400 * p[0] * p[0]),
+        var a = new ChebyshevApproximation(p => 1 / (1 + 400 * p[0] * p[0]),
             1, [[-1, 1]], errorThreshold: 1e-8, maxN: 16);
         a.Build();
         double observed = Math.Abs(1 - a.Eval([0]));
@@ -113,7 +113,7 @@ public class ReviewRegressionTests
             const UnixFileMode read = UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
             var mode = readOnly ? read : read | UnixFileMode.UserWrite | UnixFileMode.GroupWrite;
             File.SetUnixFileMode(path, mode);
-            var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [3]);
+            var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [3]);
             a.Build();
             if (readOnly)
             {

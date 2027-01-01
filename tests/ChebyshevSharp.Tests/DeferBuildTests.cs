@@ -17,7 +17,7 @@ public class DeferBuildTests
             nNodes: new[] { 5, 5 });
 
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -35,7 +35,7 @@ public class DeferBuildTests
     public void Approx_DeferBuild_Eval_before_SetValues_throws()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -47,7 +47,7 @@ public class DeferBuildTests
     public void Approx_SetValues_null_throws_argument_null()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -64,7 +64,7 @@ public class DeferBuildTests
     public void Approx_SetValues_non_finite_throws_and_remains_deferred(double badValue)
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -79,7 +79,7 @@ public class DeferBuildTests
     public void Approx_SetValues_wrong_length_throws_and_remains_deferred()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -93,7 +93,7 @@ public class DeferBuildTests
     public void Approx_SetValues_after_construction_throws_invalid_operation()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -110,7 +110,7 @@ public class DeferBuildTests
         var values = new double[5];
         for (int i = 0; i < 5; i++) values[i] = i * 0.1;
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -124,7 +124,7 @@ public class DeferBuildTests
     public void Spline_DeferBuild_Save_before_SetValues_throws()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -144,7 +144,7 @@ public class DeferBuildTests
     public void Spline_SetValues_null_throws_argument_null()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -158,7 +158,7 @@ public class DeferBuildTests
     public void Spline_SetValues_non_finite_failure_does_not_partially_construct_pieces()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -173,7 +173,7 @@ public class DeferBuildTests
     public void Spline_SetValues_wrong_length_throws_and_remains_deferred()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -187,7 +187,7 @@ public class DeferBuildTests
     public void Spline_SetValues_after_construction_throws_invalid_operation()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },

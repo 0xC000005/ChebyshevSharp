@@ -11,7 +11,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevApproximation(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
@@ -25,7 +25,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevApproximation(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNullableNodes,
@@ -53,7 +53,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
@@ -68,7 +68,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNullableNodes,
@@ -83,7 +83,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodesNested: [OneDimNodes],
@@ -113,7 +113,7 @@ public class MaxDerivativeOrderValidationTests
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSlider(
-                (p, _) => p[0],
+                p => p[0],
                 numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,

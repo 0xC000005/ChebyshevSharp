@@ -8,7 +8,7 @@ public class ApproxPublicStateOwnershipTests
     private static ChebyshevApproximation BuildApproximation()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] * p[0] + 2.0 * p[1],
+            p => p[0] * p[0] + 2.0 * p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 });
@@ -145,7 +145,7 @@ public class ApproxPublicStateOwnershipTests
     public void Nullable_nnodes_constructor_with_explicit_counts_initializes_private_storage()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -2.0, 2.0 }, new[] { 0.0, 1.0 } },
             nNodes: new int?[] { 4, 5 });
@@ -162,7 +162,7 @@ public class ApproxPublicStateOwnershipTests
     public void VectorizedEvalBatch_requires_built_interpolant()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
@@ -178,7 +178,7 @@ public class ApproxPublicStateOwnershipTests
         bool failDuringRebuild = false;
         int rebuildCalls = 0;
         var approx = new ChebyshevApproximation(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0];
@@ -210,7 +210,7 @@ public class ApproxPublicStateOwnershipTests
     {
         int calls = 0;
         var approx = new ChebyshevApproximation(
-            (p, _) =>
+            p =>
             {
                 calls++;
                 return calls <= 3 ? p[0] : double.NaN;

@@ -4,7 +4,7 @@ namespace ChebyshevSharp.Tests;
 
 public class SplineConstructorValidationTests
 {
-    private static readonly Func<double[], object?, double> F = (x, _) => x[0];
+    private static readonly Func<double[], double> F = x => x[0];
 
     [Fact]
     public void FlatConstructor_NullFunction_ThrowsArgumentNullException()

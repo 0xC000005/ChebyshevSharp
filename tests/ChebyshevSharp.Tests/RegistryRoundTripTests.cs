@@ -14,7 +14,7 @@ public class RegistryRoundTripTests
     public void Approx_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
@@ -63,7 +63,7 @@ public class RegistryRoundTripTests
     public void Spline_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] + p[1],
+            p => p[0] + p[1],
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
@@ -87,7 +87,7 @@ public class RegistryRoundTripTests
     public void Slider_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1] + p[2],
+            p => p[0] + p[1] + p[2],
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },

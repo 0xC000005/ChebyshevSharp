@@ -10,7 +10,7 @@ public static class TestFixtures
     // Test functions
     // ---------------------------------------------------------------
 
-    public static double SinSum3D(double[] x, object? _)
+    public static double SinSum3D(double[] x)
     {
         return Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
     }
@@ -33,7 +33,7 @@ public static class TestFixtures
     {
         double K = 100.0, r = 0.05, q = 0.02;
         var cheb = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(S: x[0], K: K, T: x[1], r: r, sigma: x[2], q: q),
+            x => BlackScholes.BsCallPrice(S: x[0], K: K, T: x[1], r: r, sigma: x[2], q: q),
             3,
             new[] { new[] { 50.0, 150.0 }, new[] { 0.1, 2.0 }, new[] { 0.1, 0.5 } },
             new[] { 15, 12, 10 });
@@ -45,7 +45,7 @@ public static class TestFixtures
     {
         double q = 0.02;
         var cheb = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(S: x[0], K: x[1], T: x[2], r: x[4], sigma: x[3], q: q),
+            x => BlackScholes.BsCallPrice(S: x[0], K: x[1], T: x[2], r: x[4], sigma: x[3], q: q),
             5,
             new[] {
                 new[] { 80.0, 120.0 }, new[] { 90.0, 110.0 }, new[] { 0.25, 1.0 },
@@ -59,7 +59,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _algebraChebF = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
+            x => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
         return cheb;
@@ -68,7 +68,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _algebraChebG = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Cos(x[0]) * Math.Cos(x[1]),
+            x => Math.Cos(x[0]) * Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
         return cheb;
@@ -77,7 +77,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _extrudeCheb1D = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]),
+            x => Math.Sin(x[0]),
             1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         cheb.Build();
         return cheb;
@@ -86,7 +86,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _extrudeCheb2D = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
+            x => Math.Sin(x[0]) + Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
         return cheb;
@@ -95,7 +95,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _calculusChebSin1D = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]),
+            x => Math.Sin(x[0]),
             1, new[] { new[] { 0.0, Math.PI } }, new[] { 15 });
         cheb.Build();
         return cheb;
@@ -104,7 +104,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevApproximation> _calculusCheb2D = new(() =>
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
+            x => Math.Sin(x[0]) + Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
         return cheb;
@@ -117,7 +117,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSpline> _splineAbs1D = new(() =>
     {
         var sp = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -127,7 +127,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSpline> _splineBs2D = new(() =>
     {
         var sp = new ChebyshevSpline(
-            (x, _) => Math.Max(x[0] - 100.0, 0.0) * Math.Exp(-0.05 * x[1]),
+            x => Math.Max(x[0] - 100.0, 0.0) * Math.Exp(-0.05 * x[1]),
             2,
             new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
             new[] { 15, 15 },
@@ -139,7 +139,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSpline> _algebraSplineF = new(() =>
     {
         var sp = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -149,7 +149,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSpline> _algebraSplineG = new(() =>
     {
         var sp = new ChebyshevSpline(
-            (x, _) => x[0] * x[0], 1,
+            x => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -159,7 +159,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSpline> _calculusSplineAbs = new(() =>
     {
         var sp = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -190,7 +190,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSlider> _algebraSliderF = new(() =>
     {
         var sl = new ChebyshevSlider(
-            (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
+            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -203,7 +203,7 @@ public static class TestFixtures
     private static readonly Lazy<ChebyshevSlider> _algebraSliderG = new(() =>
     {
         var sl = new ChebyshevSlider(
-            (x, _) => Math.Cos(x[0]) + Math.Cos(x[1]) + Math.Cos(x[2]),
+            x => Math.Cos(x[0]) + Math.Cos(x[1]) + Math.Cos(x[2]),
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -318,7 +318,7 @@ public static class TestFixtures
     /// Build same function via Build() and via Nodes()+FromValues(), return both.
     /// </summary>
     public static (ChebyshevApproximation a, ChebyshevApproximation b) BuildBothWaysApprox(
-        Func<double[], object?, double> func, int ndim, double[][] domain, int[] nNodes,
+        Func<double[], double> func, int ndim, double[][] domain, int[] nNodes,
         int maxDerivativeOrder = 2)
     {
         var chebA = new ChebyshevApproximation(func, ndim, domain, nNodes, maxDerivativeOrder);
@@ -329,7 +329,7 @@ public static class TestFixtures
         for (int i = 0; i < info.FullGrid.Length; i++)
         {
             double[] point = info.FullGrid[i];
-            values[i] = func(point, null);
+            values[i] = func(point);
         }
         var chebB = ChebyshevApproximation.FromValues(values, ndim, domain, nNodes, maxDerivativeOrder);
 
@@ -340,7 +340,7 @@ public static class TestFixtures
     /// Build same function via Build() and via Nodes()+FromValues() for ChebyshevSpline, return both.
     /// </summary>
     public static (ChebyshevSpline a, ChebyshevSpline b) BuildBothWaysSpline(
-        Func<double[], object?, double> func, int ndim, double[][] domain, int[] nNodes,
+        Func<double[], double> func, int ndim, double[][] domain, int[] nNodes,
         double[][] knots, int maxDerivativeOrder = 2)
     {
         var splineA = new ChebyshevSpline(func, ndim, domain, nNodes, knots, maxDerivativeOrder);
@@ -353,7 +353,7 @@ public static class TestFixtures
             var piece = info.Pieces[p];
             pieceValues[p] = new double[piece.FullGrid.Length];
             for (int i = 0; i < piece.FullGrid.Length; i++)
-                pieceValues[p][i] = func(piece.FullGrid[i], null);
+                pieceValues[p][i] = func(piece.FullGrid[i]);
         }
         var splineB = ChebyshevSpline.FromValues(pieceValues, ndim, domain, nNodes, knots, maxDerivativeOrder);
 

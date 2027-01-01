@@ -30,7 +30,7 @@ public class TensorShapeIntegrationTests
     public void Approx_SetOriginalFunctionValues_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
@@ -47,7 +47,7 @@ public class TensorShapeIntegrationTests
     public void Approx_GetNumEvaluationPoints_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
@@ -78,7 +78,7 @@ public class TensorShapeIntegrationTests
     public void Spline_SetOriginalFunctionValues_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
@@ -105,7 +105,7 @@ public class TensorShapeIntegrationTests
     public void Slider_TotalBuildEvals_Throws_Overflow_For_Huge_Slide_Group()
     {
         var slider = new ChebyshevSlider(
-            (_, _) => 0.0,
+            _ => 0.0,
             numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
@@ -181,7 +181,7 @@ public class TensorShapeIntegrationTests
         ];
 
         return new ChebyshevSlider(
-            (x, _) => x.Sum(),
+            x => x.Sum(),
             numDimensions,
             domain,
             nNodes,

@@ -8,7 +8,7 @@ public class SliderErgonomicsTests
     private static ChebyshevSlider BuildSimple()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1] + p[2],
+            p => p[0] + p[1] + p[2],
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
@@ -78,7 +78,7 @@ public class SliderErgonomicsTests
     public void GetMaxDerivativeOrder_returns_ctor_value()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0],
+            p => p[0],
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
@@ -87,35 +87,6 @@ public class SliderErgonomicsTests
             maxDerivativeOrder: 3);
         slider.Build();
         Assert.Equal(3, slider.GetMaxDerivativeOrder());
-    }
-
-    [Fact]
-    public void AdditionalData_threaded_through_Build()
-    {
-        string? receivedTag = null;
-        var slider = new ChebyshevSlider(
-            (p, data) =>
-            {
-                receivedTag = (string?)data;
-                return p[0] + p[1];
-            },
-            numDimensions: 2,
-            domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            nNodes: new[] { 5, 5 },
-            partition: new[] { new[] { 0 }, new[] { 1 } },
-            pivotPoint: new[] { 0.0, 0.0 },
-            additionalData: "slider-context");
-        slider.Build();
-
-        Assert.Equal("slider-context", receivedTag);
-        Assert.Equal("slider-context", slider.GetAdditionalData());
-    }
-
-    [Fact]
-    public void AdditionalData_default_is_null()
-    {
-        var slider = BuildSimple();
-        Assert.Null(slider.GetAdditionalData());
     }
 
     [Fact]

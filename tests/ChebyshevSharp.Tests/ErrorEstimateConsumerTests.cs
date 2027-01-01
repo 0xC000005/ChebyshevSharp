@@ -36,7 +36,7 @@ public class TestErrorEstimateConsumers
     [Fact]
     public void AutoN_RefinesDimensionWithLargestEstimatedTail()
     {
-        static double F(double[] x, object? _) => 0.0001 * x[0] + Math.Sin(7.0 * x[1]);
+        static double F(double[] x) => 0.0001 * x[0] + Math.Sin(7.0 * x[1]);
 
         var approx = new ChebyshevApproximation(
             F,
@@ -63,7 +63,7 @@ public class TestErrorEstimateConsumers
             {
                 double y = -1.0 + 2.0 * j / 20.0;
                 double[] point = { x, y };
-                double diff = Math.Abs(F(point, null) - approx.VectorizedEval(point, new[] { 0, 0 }));
+                double diff = Math.Abs(F(point) - approx.VectorizedEval(point, new[] { 0, 0 }));
                 maxActualError = Math.Max(maxActualError, diff);
             }
         }

@@ -171,7 +171,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         Func<double, double> continuation)
     {
         var approximation = new ChebyshevApproximation(
-            (point, _) => continuation(point[0]),
+            point => continuation(point[0]),
             numDimensions: 1,
             domain: [[settings.SpotLower, settings.SpotUpper]],
             nNodes: [settings.SpotNodeCount],

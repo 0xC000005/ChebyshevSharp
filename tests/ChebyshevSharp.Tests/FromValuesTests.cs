@@ -122,7 +122,7 @@ public class TestNodesApprox
     public void Nodes_MatchBuildNodes()
     {
         // nodes() returns same nodes as a built interpolant
-        double Func(double[] x, object? _) => Math.Sin(x[0]) + x[1];
+        double Func(double[] x) => Math.Sin(x[0]) + x[1];
 
         var cheb = new ChebyshevApproximation(
             Func, 2,
@@ -243,7 +243,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Eval_MatchesBuild_1D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
@@ -259,7 +259,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Eval_MatchesBuild_2D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
@@ -271,7 +271,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Eval_MatchesBuild_3D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 1.0, 3.0 } },
@@ -285,7 +285,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Derivatives_1st()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Cos(x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
 
@@ -301,7 +301,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Derivatives_2nd()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Cos(x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
 
@@ -317,7 +317,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_Full()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
@@ -329,7 +329,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_Partial()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 15, 12 });
 
@@ -346,7 +346,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_Partial_ResultSupportsVectorizedDerivatives()
     {
-        static double F(double[] x, object? _) => x[0] * x[0] + x[1];
+        static double F(double[] x) => x[0] * x[0] + x[1];
 
         var cheb = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
@@ -363,7 +363,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_SubInterval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
@@ -375,7 +375,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Roots()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.5, 5.0 } }, new[] { 25 });
 
@@ -392,7 +392,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Minimize()
     {
-        double F(double[] x, object? _) => (x[0] - 0.3) * (x[0] - 0.3);
+        double F(double[] x) => (x[0] - 0.3) * (x[0] - 0.3);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -405,7 +405,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Maximize()
     {
-        double F(double[] x, object? _) => -(x[0] - 0.3) * (x[0] - 0.3);
+        double F(double[] x) => -(x[0] - 0.3) * (x[0] - 0.3);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -418,8 +418,8 @@ public class TestFromValuesApprox
     [Fact]
     public void Algebra_Add()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        double G(double[] x, object? _) => Math.Cos(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
+        double G(double[] x) => Math.Cos(x[0]);
 
         var (_, fb) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
@@ -434,7 +434,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Algebra_Mul()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, fb) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -446,7 +446,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Extrude()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -458,7 +458,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Slice()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 15, 12 });
 
@@ -470,7 +470,7 @@ public class TestFromValuesApprox
     [Fact]
     public void SaveLoad()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -492,7 +492,7 @@ public class TestFromValuesApprox
     [Fact]
     public void ErrorEstimate()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -502,7 +502,7 @@ public class TestFromValuesApprox
     [Fact]
     public void BatchEval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -524,7 +524,7 @@ public class TestFromValuesApprox
     [Fact]
     public void MultiEval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -596,14 +596,14 @@ public class TestFromValuesApprox
     public void OneNodeDimension()
     {
         // n_nodes=[1, 15]: constant in first dimension
-        double F(double[] x, object? _) => Math.Sin(x[1]);
+        double F(double[] x) => Math.Sin(x[1]);
 
         var info = ChebyshevApproximation.Nodes(
             2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, Math.PI } }, new[] { 1, 15 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
-            values[i] = F(info.FullGrid[i], null);
+            values[i] = F(info.FullGrid[i]);
 
         var cheb = ChebyshevApproximation.FromValues(
             values, 2,
@@ -669,7 +669,7 @@ public class TestFromValuesApprox
 
         // g via build
         var chebG = new ChebyshevApproximation(
-            (x, _) => Math.Cos(x[0]), 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            x => Math.Cos(x[0]), 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         chebG.Build();
 
         var result = chebF + chebG;

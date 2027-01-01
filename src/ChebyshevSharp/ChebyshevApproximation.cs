@@ -23,7 +23,7 @@ public class ChebyshevApproximation
     /// Function used by <see cref="Build"/>. Null for objects restored from saved
     /// numerical state or created by value-based/transformation APIs.
     /// </summary>
-    public Func<double[], object?, double>? Function { get; internal set; }
+    public Func<double[], double>? Function { get; internal set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -132,7 +132,6 @@ public class ChebyshevApproximation
     private string? _descriptor;
     private string _constructorType = "function";
     private bool _isConstructionFinished;
-    private object? _additionalData;
     private int? _nWorkers;
     private IProgress<int>? _progress;
     private double[]? _evaluationPointsCache;
@@ -146,12 +145,11 @@ public class ChebyshevApproximation
     /// <summary>
     /// Create a new ChebyshevApproximation.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point, data) -> double.</param>
+    /// <param name="function">Function to approximate: f(point) -> double.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="deferBuild">If true, compute the nodes when they are first needed instead of in the constructor.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
@@ -162,12 +160,11 @@ public class ChebyshevApproximation
     /// <c>nWorkers: null</c> (the default).
     /// </remarks>
     public ChebyshevApproximation(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
@@ -180,7 +177,6 @@ public class ChebyshevApproximation
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
@@ -202,14 +198,13 @@ public class ChebyshevApproximation
     /// <summary>
     /// Create a new ChebyshevApproximation with optional error-driven auto-N construction.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point, data) -&gt; double.</param>
+    /// <param name="function">Function to approximate: f(point) -&gt; double.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension; null entries signal auto-N for that dim. Pass null to make every dim auto-N (requires errorThreshold).</param>
     /// <param name="errorThreshold">Finite positive target supremum-norm error. Required if any nNodes entry is null.</param>
     /// <param name="maxN">Cap on nodes per dimension during the doubling loop (default 64, must be at least 3).</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
@@ -219,14 +214,13 @@ public class ChebyshevApproximation
     /// <c>nWorkers: null</c> (the default).
     /// </remarks>
     public ChebyshevApproximation(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         int numDimensions,
         double[][] domain,
         int?[]? nNodes = null,
         double? errorThreshold = null,
         int maxN = 64,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -267,7 +261,6 @@ public class ChebyshevApproximation
         ErrorThreshold = errorThreshold;
         MaxN = maxN;
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         OriginalNNodes = (int?[])resolved.Clone();
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
@@ -325,7 +318,6 @@ public class ChebyshevApproximation
             errorThreshold: ErrorThreshold,
             maxN: MaxN,
             maxDerivativeOrder: MaxDerivativeOrder,
-            additionalData: _additionalData,
             nWorkers: _nWorkers);
     }
 
@@ -381,7 +373,7 @@ public class ChebyshevApproximation
     }
 
     internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
-        Internal.ParallelBuild.EvaluateInParallel(Function!, points, _additionalData, _nWorkers, progress);
+        Internal.ParallelBuild.EvaluateInParallel(Function!, points, _nWorkers, progress);
 
     private double[] SampleFixedGrid(int total, RunningTotal? progress)
     {
@@ -617,13 +609,13 @@ public class ChebyshevApproximation
     /// threshold is not met before the cap.
     /// Useful as a sizing pass before committing to a multi-dimensional build.
     /// </summary>
-    /// <param name="function">Function to approximate; signature f(point[1], data) -&gt; double.</param>
+    /// <param name="function">Function to approximate; f(point) -&gt; double, where the point has one coordinate.</param>
     /// <param name="domain">(lo, hi) bounds for the single dimension.</param>
     /// <param name="errorThreshold">Finite positive target supremum-norm error.</param>
     /// <param name="maxN">Cap on the returned node count. Default 64. If the doubling loop cannot achieve <paramref name="errorThreshold"/> within this cap, returns <paramref name="maxN"/>.</param>
     /// <returns>Resolved node count on the single dimension.</returns>
     public static int GetOptimalN1(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         (double lo, double hi) domain,
         double errorThreshold,
         int maxN = 64)
@@ -1448,13 +1440,6 @@ public class ChebyshevApproximation
     public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
-    /// Returns the user-supplied <c>additionalData</c> object passed to the constructor,
-    /// or null if none was provided. Same value is threaded through every <c>f(point, data)</c>
-    /// call during <see cref="Build"/>.
-    /// </summary>
-    public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>
     /// Total number of evaluation points (product of nNodes across all dimensions).
     /// </summary>
     /// <returns>The total count of Chebyshev nodes in the tensor grid.</returns>
@@ -1621,7 +1606,6 @@ public class ChebyshevApproximation
         copy.NEvaluations = NEvaluations;
         copy.BuildTime = BuildTime;
         copy._descriptor = _descriptor;
-        copy._additionalData = _additionalData;
         copy._specialPoints = Internal.CloneHelpers.DeepCopy(_specialPoints);
         copy._isConstructionFinished = _isConstructionFinished;
         copy._constructorType = "clone";

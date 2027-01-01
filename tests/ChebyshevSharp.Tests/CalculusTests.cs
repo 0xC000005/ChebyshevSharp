@@ -95,7 +95,7 @@ public class TestIntegrateApprox
     public void Test_integrate_constant()
     {
         // Integral of constant 5 on [2, 5] = 15.
-        static double f(double[] x, object? _) => 5.0;
+        static double f(double[] x) => 5.0;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { 2.0, 5.0 } }, new[] { 4 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -106,7 +106,7 @@ public class TestIntegrateApprox
     public void Test_integrate_x_squared()
     {
         // Integral of x^2 on [-1, 1] = 2/3 (exact for polynomial).
-        static double f(double[] x, object? _) => x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -117,7 +117,7 @@ public class TestIntegrateApprox
     public void Test_integrate_x_cubed()
     {
         // Integral of x^3 on [-1, 1] = 0 (odd function, exact).
-        static double f(double[] x, object? _) => x[0] * x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -137,7 +137,7 @@ public class TestIntegrateApprox
     public void Test_integrate_cos()
     {
         // Integral of cos(x) on [-1, 1] = 2*sin(1).
-        static double f(double[] x, object? _) => Math.Cos(x[0]);
+        static double f(double[] x) => Math.Cos(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -149,7 +149,7 @@ public class TestIntegrateApprox
     public void Test_integrate_exp()
     {
         // Integral of exp(x) on [-1, 1] = e - 1/e.
-        static double f(double[] x, object? _) => Math.Exp(x[0]);
+        static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -206,7 +206,7 @@ public class TestIntegrateApprox
     public void Test_integrate_scaled_domain()
     {
         // Integral of x on [2, 5] = (25-4)/2 = 10.5.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { 2.0, 5.0 } }, new[] { 4 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -217,7 +217,7 @@ public class TestIntegrateApprox
     public void Test_integrate_before_build_raises()
     {
         // integrate() raises InvalidOperationException if build() has not been called.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         Assert.Throws<InvalidOperationException>(() => cheb.Integrate());
     }
@@ -226,7 +226,7 @@ public class TestIntegrateApprox
     public void Test_integrate_cross_validate_scipy()
     {
         // Cross-validate integral of exp(x) on [0, 2] with analytical value.
-        static double f(double[] x, object? _) => Math.Exp(x[0]);
+        static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 2.0 } }, new[] { 15 });
         cheb.Build();
         var result = (double)cheb.Integrate();
@@ -245,7 +245,7 @@ public class TestRootsApprox
     public void Test_roots_sin()
     {
         // Roots of sin(x) on [-4, 4] should include {-pi, 0, pi}.
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -4.0, 4.0 } }, new[] { 25 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -263,7 +263,7 @@ public class TestRootsApprox
     public void Test_roots_quadratic()
     {
         // Roots of x^2 - 0.25 on [-1, 1] should be {-0.5, 0.5}.
-        static double f(double[] x, object? _) => x[0] * x[0] - 0.25;
+        static double f(double[] x) => x[0] * x[0] - 0.25;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -277,7 +277,7 @@ public class TestRootsApprox
     public void Test_roots_no_roots()
     {
         // exp(x) on [0, 1] has no roots.
-        static double f(double[] x, object? _) => Math.Exp(x[0]);
+        static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -288,7 +288,7 @@ public class TestRootsApprox
     public void Test_roots_constant_nonzero()
     {
         // Constant 5.0 has no roots.
-        static double f(double[] x, object? _) => 5.0;
+        static double f(double[] x) => 5.0;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -299,7 +299,7 @@ public class TestRootsApprox
     public void Test_roots_boundary()
     {
         // Function x on [0, 1] has root at 0.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -312,7 +312,7 @@ public class TestRootsApprox
     public void Test_roots_2d_fixed()
     {
         // 2D roots: f(x,y) = x - y, with y fixed at 0.3, root at x=0.3.
-        static double f(double[] x, object? _) => x[0] - x[1];
+        static double f(double[] x) => x[0] - x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
@@ -325,7 +325,7 @@ public class TestRootsApprox
     public void Test_roots_missing_fixed_raises()
     {
         // Multi-D without full fixed dict raises ArgumentException.
-        static double f(double[] x, object? _) => x[0] + x[1];
+        static double f(double[] x) => x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
@@ -336,7 +336,7 @@ public class TestRootsApprox
     public void Test_roots_fixed_out_of_domain_raises()
     {
         // Fixed value outside domain raises ArgumentException.
-        static double f(double[] x, object? _) => x[0] + x[1];
+        static double f(double[] x) => x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
@@ -348,7 +348,7 @@ public class TestRootsApprox
     public void Test_roots_before_build_raises()
     {
         // roots() raises InvalidOperationException before build().
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         Assert.Throws<InvalidOperationException>(() => cheb.Roots());
     }
@@ -357,7 +357,7 @@ public class TestRootsApprox
     public void Test_roots_linear_n2()
     {
         // Linear function x - 0.3 on [-1,1] with n=2 nodes, root at 0.3.
-        static double f(double[] x, object? _) => x[0] - 0.3;
+        static double f(double[] x) => x[0] - 0.3;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 2 });
         cheb.Build();
         double[] roots = cheb.Roots();
@@ -376,7 +376,7 @@ public class TestMinMaxApprox
     public void Test_minimize_x_squared()
     {
         // Min of x^2 on [-1, 1] -> (0, 0).
-        static double f(double[] x, object? _) => x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         cheb.Build();
         var (val, loc) = cheb.Minimize();
@@ -388,7 +388,7 @@ public class TestMinMaxApprox
     public void Test_maximize_x_squared()
     {
         // Max of x^2 on [-1, 1] -> (1, -1 or 1) (at boundary).
-        static double f(double[] x, object? _) => x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         cheb.Build();
         var (val, loc) = cheb.Maximize();
@@ -401,7 +401,7 @@ public class TestMinMaxApprox
     public void Test_maximize_sin()
     {
         // Max of sin(x) on [0, pi] -> (1, pi/2).
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1,
             new[] { new[] { 0.0, Math.PI } }, new[] { 15 });
         cheb.Build();
@@ -414,7 +414,7 @@ public class TestMinMaxApprox
     public void Test_minimize_sin_wide()
     {
         // Min of sin(x) on [0, 3*pi] -> (-1, 3*pi/2).
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1,
             new[] { new[] { 0.0, 3.0 * Math.PI } }, new[] { 25 });
         cheb.Build();
@@ -427,7 +427,7 @@ public class TestMinMaxApprox
     public void Test_minimize_2d_fixed()
     {
         // 2D min: f(x,y) = x^2 + y, fix y=0.5, min at x=0, value=0.5.
-        static double f(double[] x, object? _) => x[0] * x[0] + x[1];
+        static double f(double[] x) => x[0] * x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
@@ -440,7 +440,7 @@ public class TestMinMaxApprox
     public void Test_maximize_2d_fixed()
     {
         // 2D max: f(x,y) = -x^2 + y, fix y=0.5, max at x=0, value=0.5.
-        static double f(double[] x, object? _) => -x[0] * x[0] + x[1];
+        static double f(double[] x) => -x[0] * x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
@@ -453,7 +453,7 @@ public class TestMinMaxApprox
     public void Test_minimize_constant()
     {
         // Constant function: min = max = constant.
-        static double f(double[] x, object? _) => 3.14;
+        static double f(double[] x) => 3.14;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         var (minVal, _) = cheb.Minimize();
@@ -466,7 +466,7 @@ public class TestMinMaxApprox
     public void Test_minimize_before_build_raises()
     {
         // minimize() raises InvalidOperationException before build().
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         Assert.Throws<InvalidOperationException>(() => cheb.Minimize());
     }
@@ -475,7 +475,7 @@ public class TestMinMaxApprox
     public void Test_maximize_missing_fixed_raises()
     {
         // Multi-D maximize without full fixed dict raises ArgumentException.
-        static double f(double[] x, object? _) => x[0] + x[1];
+        static double f(double[] x) => x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
@@ -486,7 +486,7 @@ public class TestMinMaxApprox
     public void Test_minimize_returns_tuple()
     {
         // Verify minimize() return type is a tuple of two doubles.
-        static double f(double[] x, object? _) => x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         cheb.Build();
         var result = cheb.Minimize();
@@ -506,7 +506,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_constant_half_domain()
     {
         // Integral of constant 5 on [0, 1] sub-interval of [-1, 1] = 5.
-        static double f(double[] x, object? _) => 5.0;
+        static double f(double[] x) => 5.0;
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
@@ -517,7 +517,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_x_squared_sub_interval()
     {
         // Integral of x^2 on [0, 1] sub-interval of [-1, 1] = 1/3.
-        static double f(double[] x, object? _) => x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
@@ -528,7 +528,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_sin_half_period()
     {
         // Integral of sin(x) on [0, pi] sub-interval of [0, 2*pi] = 2.
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1,
             new[] { new[] { 0.0, 2.0 * Math.PI } }, new[] { 25 });
         cheb.Build();
@@ -540,7 +540,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_exp_sub_interval()
     {
         // Integral of exp(x) on [0, 1] sub-interval of [-1, 1] = e - 1.
-        static double f(double[] x, object? _) => Math.Exp(x[0]);
+        static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
@@ -552,7 +552,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_bounds_equal_domain()
     {
         // bounds == domain should match integrate() with no bounds.
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
         var noBounds = (double)cheb.Integrate();
@@ -564,7 +564,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_degenerate_lo_eq_hi()
     {
         // bounds lo == hi should give integral = 0.
-        static double f(double[] x, object? _) => Math.Exp(x[0]);
+        static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (0.5, 0.5) });
@@ -575,7 +575,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_polynomial_exactness()
     {
         // Integral of x^4 on [-0.5, 0.5] sub-interval of [-1, 1] = 1/80.
-        static double f(double[] x, object? _) => x[0] * x[0] * x[0] * x[0];
+        static double f(double[] x) => x[0] * x[0] * x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (-0.5, 0.5) });
@@ -587,7 +587,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_adjacent_sub_intervals_sum()
     {
         // Adjacent sub-intervals sum to full integral.
-        static double f(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(x[0] / 3.0);
+        static double f(double[] x) => Math.Sin(x[0]) * Math.Exp(x[0] / 3.0);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -2.0, 2.0 } }, new[] { 20 });
         cheb.Build();
         var full = (double)cheb.Integrate();
@@ -600,7 +600,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_2d_partial_sub_interval()
     {
         // 2D: integrate dim 0 on sub-interval [0, 1], result is 1D approx 1/3 + cos(y).
-        static double f(double[] x, object? _) => x[0] * x[0] + Math.Cos(x[1]);
+        static double f(double[] x) => x[0] * x[0] + Math.Cos(x[1]);
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
@@ -622,7 +622,7 @@ public class TestSubIntervalIntegrateApprox
         // 2D: dims=[0,1], bounds on dim 0 = [0,1], dim 1 = full domain [-1,1].
         // int_0^1 x^2 dx * int_{-1}^1 1 dy + int_0^1 1 dx * int_{-1}^1 y^2 dy
         // = (1/3)*2 + 1*(2/3) = 2/3 + 2/3 = 4/3
-        static double f(double[] x, object? _) => x[0] * x[0] + x[1] * x[1];
+        static double f(double[] x) => x[0] * x[0] + x[1] * x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 10, 10 });
         cheb.Build();
@@ -636,7 +636,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_bounds_out_of_domain_raises()
     {
         // bounds outside domain raises ArgumentException with "outside domain".
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         var ex = Assert.Throws<ArgumentException>(() =>
@@ -647,7 +647,7 @@ public class TestSubIntervalIntegrateApprox
     [Fact]
     public void Test_bounds_non_finite_raises()
     {
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
 
@@ -660,7 +660,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_bounds_lo_gt_hi_raises()
     {
         // bounds lo > hi raises ArgumentException with "lo=".
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         var ex = Assert.Throws<ArgumentException>(() =>
@@ -674,7 +674,7 @@ public class TestSubIntervalIntegrateApprox
         // Cross-validate sub-interval integral of sin(x)^2 on [0.5, 2.0] within [-2, 3].
         // Analytical: int sin^2(x) dx = x/2 - sin(2x)/4 + C
         // On [0.5, 2.0]: (2/2 - sin(4)/4) - (0.5/2 - sin(1)/4)
-        static double f(double[] x, object? _) => Math.Sin(x[0]) * Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]) * Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -2.0, 3.0 } }, new[] { 25 });
         cheb.Build();
         var result = (double)cheb.Integrate(bounds: new[] { (0.5, 2.0) });
@@ -686,7 +686,7 @@ public class TestSubIntervalIntegrateApprox
     public void Test_bounds_length_mismatch_raises()
     {
         // bounds list length != dims length raises ArgumentException with "bounds length".
-        static double f(double[] x, object? _) => x[0] + x[1];
+        static double f(double[] x) => x[0] + x[1];
         var cheb = new ChebyshevApproximation(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
@@ -716,7 +716,7 @@ public class TestIntegrateSpline
     {
         // 2D spline integral of |x| + y^2 on [-1,1]^2 with knot at x=0.
         // Total = 1*2 + 2/3*2 = 2 + 4/3 = 10/3.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) + x[1] * x[1];
+        static double f(double[] x) => Math.Abs(x[0]) + x[1] * x[1];
         var sp = new ChebyshevSpline(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
@@ -731,7 +731,7 @@ public class TestIntegrateSpline
     public void Test_spline_integrate_pieces_sum()
     {
         // Sum of piece integrals equals total integral for 1D |x|.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -749,7 +749,7 @@ public class TestIntegrateSpline
     public void Test_spline_integrate_no_knots()
     {
         // Spline with no knots should match ChebyshevApproximation.integrate().
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { Array.Empty<double>() });
@@ -766,7 +766,7 @@ public class TestIntegrateSpline
     public void Test_spline_integrate_before_build_raises()
     {
         // integrate() raises InvalidOperationException before build().
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -778,7 +778,7 @@ public class TestIntegrateSpline
     {
         // Partial integration of 2D spline |x| + y^2 over dim 0.
         // int_{-1}^{1} (|x| + y^2) dx = 1 + 2*y^2.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) + x[1] * x[1];
+        static double f(double[] x) => Math.Abs(x[0]) + x[1] * x[1];
         var sp = new ChebyshevSpline(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
@@ -806,7 +806,7 @@ public class TestRootsSpline
     public void Test_spline_roots_abs_shifted()
     {
         // Roots of |x| - 0.5 on [-1,1] with knot at 0: {-0.5, 0.5}.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) - 0.5;
+        static double f(double[] x) => Math.Abs(x[0]) - 0.5;
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -822,7 +822,7 @@ public class TestRootsSpline
     public void Test_spline_roots_at_knot()
     {
         // Function x with knot at 0: root at x=0 (the knot). Verify dedup.
-        static double f(double[] x, object? _) => x[0];
+        static double f(double[] x) => x[0];
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -838,7 +838,7 @@ public class TestRootsSpline
     {
         // A sign-changing jump is a zero crossing of the piecewise spline
         // even though neither one-sided piece has an interior polynomial root.
-        static double f(double[] x, object? _) => x[0] < 0.0 ? -1.0 : 1.0;
+        static double f(double[] x) => x[0] < 0.0 ? -1.0 : 1.0;
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -853,7 +853,7 @@ public class TestRootsSpline
     [Fact]
     public void Test_spline_roots_right_piece_zero_at_knot()
     {
-        static double f(double[] x, object? _) => x[0] < 0.0 ? 1.0 : x[0];
+        static double f(double[] x) => x[0] < 0.0 ? 1.0 : x[0];
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -868,7 +868,7 @@ public class TestRootsSpline
     [Fact]
     public void Test_spline_roots_same_sign_jump_does_not_create_root()
     {
-        static double f(double[] x, object? _) => x[0] < 0.0 ? 1.0 : 2.0;
+        static double f(double[] x) => x[0] < 0.0 ? 1.0 : 2.0;
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -883,7 +883,7 @@ public class TestRootsSpline
     public void Test_spline_roots_multi_piece()
     {
         // Roots spanning multiple pieces: sin(x) on [-4,4] with knots at -2 and 2.
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -4.0, 4.0 } }, new[] { 15 },
             new[] { new[] { -2.0, 2.0 } });
@@ -902,7 +902,7 @@ public class TestRootsSpline
     public void Test_spline_roots_2d()
     {
         // 2D spline roots: f(x,y) = |x| - 0.3 with knot at x=0, fix y=0.5.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) - 0.3;
+        static double f(double[] x) => Math.Abs(x[0]) - 0.3;
         var sp = new ChebyshevSpline(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 5 },
@@ -919,7 +919,7 @@ public class TestRootsSpline
     public void Test_spline_roots_no_knots_matches_ca()
     {
         // Spline with no knots matches ChebyshevApproximation.roots().
-        static double f(double[] x, object? _) => Math.Sin(x[0]);
+        static double f(double[] x) => Math.Sin(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -4.0, 4.0 } }, new[] { 25 },
             new[] { Array.Empty<double>() });
@@ -942,7 +942,7 @@ public class TestRootsSpline
     public void Test_spline_roots_before_build_raises()
     {
         // roots() raises InvalidOperationException before build().
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -960,7 +960,7 @@ public class TestMinMaxSpline
     public void Test_spline_minimize_abs()
     {
         // Min of |x| on [-1, 1] with knot at 0 -> (0, 0).
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -974,7 +974,7 @@ public class TestMinMaxSpline
     public void Test_spline_maximize_abs()
     {
         // Max of |x| on [-1, 1] -> (1, -1 or 1).
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -989,7 +989,7 @@ public class TestMinMaxSpline
     public void Test_spline_minimize_multi_piece()
     {
         // Global min across pieces: |x| - 0.5 on [-1,1], min at x=0, value=-0.5.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) - 0.5;
+        static double f(double[] x) => Math.Abs(x[0]) - 0.5;
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1004,7 +1004,7 @@ public class TestMinMaxSpline
     {
         // 2D spline maximize: f(x,y) = -|x| + cos(y) on [-1,1]^2 with knot at x=0.
         // Fix y=0, max along x: -|x| + 1, max at x=0, value=1.
-        static double f(double[] x, object? _) => -Math.Abs(x[0]) + Math.Cos(x[1]);
+        static double f(double[] x) => -Math.Abs(x[0]) + Math.Cos(x[1]);
         var sp = new ChebyshevSpline(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
@@ -1019,7 +1019,7 @@ public class TestMinMaxSpline
     public void Test_spline_minimize_no_knots_matches_ca()
     {
         // Spline with no knots matches CA.minimize().
-        static double f(double[] x, object? _) => x[0] * x[0] - 0.5 * x[0];
+        static double f(double[] x) => x[0] * x[0] - 0.5 * x[0];
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { Array.Empty<double>() });
@@ -1037,7 +1037,7 @@ public class TestMinMaxSpline
     public void Test_spline_minimize_before_build_raises()
     {
         // minimize() raises InvalidOperationException before build().
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1048,7 +1048,7 @@ public class TestMinMaxSpline
     public void Test_spline_maximize_returns_tuple()
     {
         // Verify maximize() return type is a tuple of two doubles.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1069,7 +1069,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_within_one_piece()
     {
         // Integral of |x| on [0.2, 0.8] (within right piece) = 0.3.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1083,7 +1083,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_spanning_knot()
     {
         // Integral of |x| on [-0.3, 0.5] spans knot at 0: = 0.17.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1099,7 +1099,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_full_domain_matches_no_bounds()
     {
         // bounds == full domain matches integrate() with no bounds.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1113,7 +1113,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_non_overlapping_pieces_excluded()
     {
         // Sub-interval entirely within one piece ignores others.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1128,7 +1128,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_2d_partial_sub_interval()
     {
         // 2D spline: integrate dim 0 on sub-interval with knot.
-        static double f(double[] x, object? _) => Math.Abs(x[0]) + x[1] * x[1];
+        static double f(double[] x) => Math.Abs(x[0]) + x[1] * x[1];
         var sp = new ChebyshevSpline(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
@@ -1151,7 +1151,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_adjacent_sub_intervals_sum()
     {
         // Adjacent sub-intervals on spline sum to full integral.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1166,7 +1166,7 @@ public class TestSubIntervalIntegrateSpline
     public void Test_knot_boundary_precision()
     {
         // Sub-interval endpoint exactly at knot is handled correctly.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1180,7 +1180,7 @@ public class TestSubIntervalIntegrateSpline
     [Fact]
     public void Test_bounds_non_finite_raises()
     {
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
@@ -1207,7 +1207,7 @@ public class TestSplineIntegrateCSharpEdgeCases
     {
         // The full-domain integral should equal the sum of each piece's
         // individual integral.
-        static double f(double[] x, object? _) => Math.Abs(x[0] - 1.0) + Math.Abs(x[0] + 1.0);
+        static double f(double[] x) => Math.Abs(x[0] - 1.0) + Math.Abs(x[0] + 1.0);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -3.0, 3.0 } }, new[] { 11 },
             new[] { new[] { -1.0, 1.0 } });
@@ -1228,7 +1228,7 @@ public class TestSplineIntegrateCSharpEdgeCases
     {
         // Integration bounds entirely within one piece should match that
         // piece's own sub-interval integral.
-        static double f(double[] x, object? _) => Math.Abs(x[0]);
+        static double f(double[] x) => Math.Abs(x[0]);
         var sp = new ChebyshevSpline(f, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });

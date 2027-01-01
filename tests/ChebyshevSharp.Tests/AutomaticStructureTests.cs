@@ -74,7 +74,7 @@ public class AutomaticStructureTests
     public void KnotsLandOnTheKinks(Func<double[], double> f, double[][] domain, double[][] knots)
     {
         int n = domain.Length;
-        var spline = ChebyshevSpline.AutoKnots((x, _) => f(x), n, domain, Enumerable.Repeat(12, n).ToArray());
+        var spline = ChebyshevSpline.AutoKnots(x => f(x), n, domain, Enumerable.Repeat(12, n).ToArray());
         for (int d = 0; d < n; d++)
         {
             Assert.Equal(knots[d].Length, spline.Knots[d].Length);
@@ -94,7 +94,7 @@ public class AutomaticStructureTests
     {
         double[] centres = [-0.1, 0.05, 0.2];
         var spline = ChebyshevSpline.AutoKnots(
-            (x, _) => centres.Sum(c => Math.Log(Math.Cosh(40 * (x[0] - c)))), 1, [[-1, 1]], [10]);
+            x => centres.Sum(c => Math.Log(Math.Cosh(40 * (x[0] - c)))), 1, [[-1, 1]], [10]);
         Assert.Equal(3, spline.Knots[0].Length);
         for (int i = 0; i < 3; i++) Assert.Equal(centres[i], spline.Knots[0][i], 1e-3);
     }
@@ -106,14 +106,14 @@ public class AutomaticStructureTests
         foreach (double lo in Enumerable.Repeat(new[] { 0.0, 100, -3 }, 20).SelectMany(x => x))
         {
             double a = 2 * random.NextDouble() - 1, b = 2 * random.NextDouble() - 1;
-            var line = ChebyshevSpline.AutoKnots((x, _) => a * (x[0] - lo) + b, 1, [[lo, lo + 1]], [4]);
+            var line = ChebyshevSpline.AutoKnots(x => a * (x[0] - lo) + b, 1, [[lo, lo + 1]], [4]);
             Assert.Empty(line.Knots[0]);
         }
-        var steep = ChebyshevSpline.AutoKnots((x, _) => Math.Exp(20 * x[0]), 1, [[0, 1]], [10]);
+        var steep = ChebyshevSpline.AutoKnots(x => Math.Exp(20 * x[0]), 1, [[0, 1]], [10]);
         Assert.Empty(steep.Knots[0]);
 
         int calls = 0;
-        var moving = ChebyshevSpline.AutoKnots((x, _) =>
+        var moving = ChebyshevSpline.AutoKnots(x =>
         {
             calls++;
             return Math.Max(x[0] + x[1], 0);

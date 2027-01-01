@@ -14,7 +14,7 @@ public class Phase7CoverageGapTests
     [Fact]
     public void Test_slider_roots_dim_out_of_range_throws()
     {
-        Func<double[], object?, double> f = (p, _) => p[0] + p[1];
+        Func<double[], double> f = p => p[0] + p[1];
         var slider = new ChebyshevSlider(f, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 },
@@ -54,7 +54,7 @@ public class Phase7CoverageGapTests
     {
         // A slider with multi-dim group: ensure Minimize path works
         // when reducing through a multi-dim partition.
-        Func<double[], object?, double> f = (p, _) => p[0] * p[1] + p[2];
+        Func<double[], double> f = p => p[0] * p[1] + p[2];
         var slider = new ChebyshevSlider(f, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
@@ -116,7 +116,7 @@ public class Phase7CoverageGapTests
     public void Test_optimize_1d_with_small_order()
     {
         // Edge case: small n, minimize should still work.
-        Func<double[], object?, double> f = (p, _) => p[0] * p[0];
+        Func<double[], double> f = p => p[0] * p[0];
         var approx = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         approx.Build();
         var (value, location) = approx.Minimize();
@@ -128,7 +128,7 @@ public class Phase7CoverageGapTests
     public void Test_optimize_1d_constant_function()
     {
         // Edge case: constant function. min == max == any node.
-        Func<double[], object?, double> f = (p, _) => 7.0;
+        Func<double[], double> f = p => 7.0;
         var approx = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         approx.Build();
         var (minVal, _) = approx.Minimize();

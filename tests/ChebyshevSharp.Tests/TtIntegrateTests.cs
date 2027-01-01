@@ -334,14 +334,14 @@ public class TestTtIntegrateCrossClass
 
         // ChebyshevApproximation
         var cheb = new ChebyshevApproximation(
-            (x, _) => 1.0, 2, domain, new[] { 4, 4 });
+            x => 1.0, 2, domain, new[] { 4, 4 });
         cheb.Build();
         TestFixtures.AssertClose(expected, (double)cheb.Integrate(),
             rtol: 1e-10, atol: 1e-10);
 
         // ChebyshevSpline (no knots — single piece behaves like Approximation)
         var spline = new ChebyshevSpline(
-            (x, _) => 1.0, 2, domain, new[] { 4, 4 },
+            x => 1.0, 2, domain, new[] { 4, 4 },
             new[] { Array.Empty<double>(), Array.Empty<double>() });
         spline.Build();
         TestFixtures.AssertClose(expected, (double)spline.Integrate(),
@@ -349,7 +349,7 @@ public class TestTtIntegrateCrossClass
 
         // ChebyshevSlider
         var slider = new ChebyshevSlider(
-            (x, _) => 1.0, 2, domain, new[] { 4, 4 },
+            x => 1.0, 2, domain, new[] { 4, 4 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 1.0, 1.5 });
         slider.Build();

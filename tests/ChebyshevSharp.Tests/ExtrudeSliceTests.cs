@@ -151,7 +151,7 @@ public class TestApproxExtrude
     public void Extrude_error_not_built()
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var ex = Assert.Throws<InvalidOperationException>(
             () => cheb.Extrude((1, new[] { 0.0, 1.0 }, 5)));
@@ -224,7 +224,7 @@ public class TestApproxSlice
     public void Slice_3d_to_2d()
     {
         var ct3 = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]),
+            x => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]),
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 });
@@ -285,7 +285,7 @@ public class TestApproxSlice
     public void Slice_multi_dim()
     {
         var ct3 = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]),
+            x => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]),
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 });
@@ -339,7 +339,7 @@ public class TestApproxSlice
     public void Slice_error_not_built()
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
+            x => Math.Sin(x[0]) + Math.Cos(x[1]),
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
@@ -444,14 +444,14 @@ public class TestExtrudeAlgebraUseCase
     private static readonly Lazy<(ChebyshevApproximation ctA, ChebyshevApproximation ctB, ChebyshevApproximation portfolio)> _portfolio = new(() =>
     {
         var ctA = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]) + 0.5 * Math.Cos(x[1]),
+            x => Math.Sin(x[0]) + 0.5 * Math.Cos(x[1]),
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.01, 0.08 } },
             new[] { 11, 11 });
         ctA.Build();
 
         var ctB = new ChebyshevApproximation(
-            (x, _) => Math.Cos(x[0]) + 0.3 * Math.Sin(x[1]),
+            x => Math.Cos(x[0]) + 0.3 * Math.Sin(x[1]),
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.15, 0.35 } },
             new[] { 11, 11 });
@@ -900,7 +900,7 @@ public class TestSliderExtrude
     public void Slider_extrude_multigroup()
     {
         // Extrude slider with multi-dim group partition [[0,1],[2]].
-        double F(double[] x, object? _) => Math.Sin(x[0] + x[1]) + Math.Cos(x[2]);
+        double F(double[] x) => Math.Sin(x[0] + x[1]) + Math.Cos(x[2]);
         var sl = new ChebyshevSlider(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -940,7 +940,7 @@ public class TestSliderSlice
     public void Slider_slice_multi_dim_group()
     {
         // Slice within a multi-dim group.
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]) + Math.Sin(x[2]);
         var sl = new ChebyshevSlider(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
@@ -1164,7 +1164,7 @@ public class TestSliderExtrudeSliceCSharpEdgeCases
     {
         // Slice from a coupled slider (multi-dim group)
         // and verify derivative in remaining coupled dim still works.
-        double F(double[] x, object? _) => x[0] * x[0] * x[1] * x[1] + x[2];
+        double F(double[] x) => x[0] * x[0] * x[1] * x[1] + x[2];
         var sl = new ChebyshevSlider(F, 3,
             new[] { new[] { -2.0, 2.0 }, new[] { -2.0, 2.0 }, new[] { -2.0, 2.0 } },
             new[] { 12, 12, 8 },

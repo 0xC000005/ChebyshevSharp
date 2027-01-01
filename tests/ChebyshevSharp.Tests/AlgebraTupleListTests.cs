@@ -11,8 +11,8 @@ public class AlgebraTupleListTests
     {
         // Two ChebyshevApproximations with bounds expressed via different
         // double[][] allocations but numerically identical: + must succeed.
-        Func<double[], object?, double> f = (p, _) => p[0] + p[1];
-        Func<double[], object?, double> g = (p, _) => p[0] - p[1];
+        Func<double[], double> f = p => p[0] + p[1];
+        Func<double[], double> g = p => p[0] - p[1];
 
         var d1 = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var d2 = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
@@ -31,7 +31,7 @@ public class AlgebraTupleListTests
     public void Test_genuinely_different_domain_still_throws()
     {
         // Domains differ by 0.5; must still throw "Domain mismatch".
-        Func<double[], object?, double> f = (p, _) => p[0];
+        Func<double[], double> f = p => p[0];
         var a = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 6 });
         var b = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.5 } }, new[] { 6 });
         a.Build();
@@ -45,7 +45,7 @@ public class AlgebraTupleListTests
     public void Test_distinct_grids_below_legacy_absolute_tolerance_are_rejected()
     {
         // At x = 1 the old sum gave 2 + 5e-9 by pairing different physical nodes.
-        Func<double[], object?, double> f = (p, _) => p[0];
+        Func<double[], double> f = p => p[0];
         var a = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 6 });
         var b = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 + 5e-9 } }, new[] { 6 });
         a.Build();
@@ -57,7 +57,7 @@ public class AlgebraTupleListTests
     [Fact]
     public void Test_difference_above_tolerance_throws()
     {
-        Func<double[], object?, double> f = (p, _) => p[0];
+        Func<double[], double> f = p => p[0];
         var a = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 6 });
         var b = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.001 } }, new[] { 6 });
         a.Build();
@@ -70,7 +70,7 @@ public class AlgebraTupleListTests
     public void Test_node_count_mismatch_still_exact()
     {
         // n_nodes is int[], stays exact comparison.
-        Func<double[], object?, double> f = (p, _) => p[0];
+        Func<double[], double> f = p => p[0];
         var a = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 6 });
         var b = new ChebyshevApproximation(f, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 7 });
         a.Build();
