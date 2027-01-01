@@ -27,6 +27,8 @@ platform and can differ by rounding on another.
 Loaded interpolants can evaluate, differentiate, integrate, find roots, optimize,
 compose algebraically, and save again.
 
+A saved model is not a way to keep a pricing function secret: anyone with the file can evaluate it.
+
 Loaded interpolants cannot call `Build()` since they do not retain the original
 function reference.
 

@@ -55,7 +55,7 @@ For a *known* kink (a strike, a barrier, an exercise boundary already located by
 ## SobolIndices
 
 Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no extra evaluations beyond what's already in `TensorValues`.
-The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution.
+The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution. These inputs fall near the edges of the domain more often than uniform ones, and they do not follow your market data.
 
 ```csharp
 double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];

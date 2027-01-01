@@ -293,7 +293,7 @@ Finite differences fit a *low-order* polynomial through a few *local* neighbours
 is a parabola through a point and its two neighbours — and discretise the *differential* (PDE) form of
 the problem rather than the *integral* form. Each step is a (tridiagonal) linear solve plus an
 early-exercise projection. This is the mature, robust choice and is exactly what the case study uses for
-its trusted oracle (a $300\times300$ QLNet grid).
+its trusted oracle (a QLNet grid of $1{,}600$ spot points and $1{,}460$ time steps).
 
 ### Chebyshev collocation versus finite differences
 
@@ -312,8 +312,8 @@ at opposite extremes of that single idea, and both require a known transition la
 
 The objection that collocation is "just a simplified finite-difference grid" inverts the relationship:
 both share the skeleton of *discretise the state and iterate the Bellman recursion backward*, but
-collocation is the higher-order, derivative-free, globally coupled method on that skeleton — the
-opposite of simplified. The shared skeleton is also why trees, finite differences, and collocation are
+collocation is the higher-order, globally coupled method on that skeleton, and it solves an integral
+rather than a differential equation — the opposite of simplified. The shared skeleton is also why trees, finite differences, and collocation are
 relatives, not the same method. The smooth/non-smooth split is not a convenience but the precondition
 that makes spectral accuracy attainable: the American payoff's kink lies on the interval and collapses
 the Bernstein ellipse, so the method interpolates only the smooth continuation value and keeps the
