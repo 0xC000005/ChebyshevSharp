@@ -59,7 +59,7 @@ public class EvaluationKernelTests
     public void AllEvaluationMethodsAgree()
     {
         var model = new ChebyshevApproximation(
-            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1] + x[2]), 3,
+            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1] + x[2]),
             [[-1, 1], [0, 2], [-2, 1]], [9, 11, 12]);
         model.Build();
         double node = model.NodeArrays[1][4];
@@ -82,7 +82,7 @@ public class EvaluationKernelTests
     [Fact]
     public void OneDimensionalMethodsAgree()
     {
-        var model = new ChebyshevApproximation(x => Math.Exp(x[0]), 1, [[-1, 1]], [16]);
+        var model = new ChebyshevApproximation(x => Math.Exp(x[0]), [[-1, 1]], [16]);
         model.Build();
         double[][] points = [[0.3], [model.NodeArrays[0][5]]];
 
@@ -105,7 +105,7 @@ public class EvaluationKernelTests
     public void LargeDerivativeBatchesMatchSinglePoints(int order0, int order1)
     {
         var model = new ChebyshevApproximation(
-            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), 2, [[-1, 1], [0, 2]], [8, 9]);
+            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), [[-1, 1], [0, 2]], [8, 9]);
         model.Build();
         // Enough points that the grid is differentiated once instead of the weights.
         double[][] points = Enumerable.Range(0, 40)

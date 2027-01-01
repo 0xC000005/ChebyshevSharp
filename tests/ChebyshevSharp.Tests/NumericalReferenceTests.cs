@@ -17,22 +17,22 @@ public class NumericalReferenceTests
         switch (kind)
         {
             case "dense":
-                var dense = new ChebyshevApproximation(F, 2, domain, nodes);
+                var dense = new ChebyshevApproximation(F, domain, nodes);
                 dense.Build();
                 integrate = dense.Integrate;
                 break;
             case "spline":
-                var spline = new ChebyshevSpline(F, 2, domain, nodes, [[0.3], [0.4]]);
+                var spline = new ChebyshevSpline(F, domain, nodes, [[0.3], [0.4]]);
                 spline.Build();
                 integrate = spline.Integrate;
                 break;
             case "slider":
-                var slider = new ChebyshevSlider(F, 2, domain, nodes, [[0], [1]], [0.5, 0.5]);
+                var slider = new ChebyshevSlider(F, domain, nodes, [[0], [1]], [0.5, 0.5]);
                 slider.Build();
                 integrate = slider.Integrate;
                 break;
             default:
-                var tt = new ChebyshevTT(x => x[0], 2, domain, nodes);
+                var tt = new ChebyshevTT(x => x[0], domain, nodes);
                 tt.Build(method: "svd");
                 integrate = tt.Integrate;
                 break;
@@ -46,7 +46,7 @@ public class NumericalReferenceTests
     public void DuplicateAxesKeepFirstOccurrenceAndLeaveInputsUntouched()
     {
         var a = new ChebyshevApproximation(p => p[0] + p[1],
-            2, [[0, 1], [2, 4]], [4, 4]);
+            [[0, 1], [2, 4]], [4, 4]);
         a.Build();
         int[] axes = [1, 0, 1];
         (double, double)[] bounds = [(2, 3), (0, 0.5)];
@@ -62,7 +62,7 @@ public class NumericalReferenceTests
     public void SymmetricProductHasOnlyInteractionEnergy(double offset)
     {
         var s = new ChebyshevSpline(x => offset + x[0] * x[1],
-            2, [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
+            [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
         s.Build();
         var result = s.SobolIndices();
         // E[X|interval] = ±1/2, Var[X|interval] = 1/8, so E[X²] = 3/8.
@@ -76,7 +76,7 @@ public class NumericalReferenceTests
     {
         // 8^21 columns on the first bond, but every unfolding has rank one.
         const int dim = 22;
-        var tt = new ChebyshevTT(x => 1 + x[0], dim,
+        var tt = new ChebyshevTT(x => 1 + x[0],
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(8, dim).ToArray(), maxRank: 1);
         tt.Build(seed: 42);
@@ -88,7 +88,7 @@ public class NumericalReferenceTests
     [InlineData(4)]
     public void DefaultTtAxesRequireOneBoundPerDimension(int count)
     {
-        var tt = new ChebyshevTT(x => x[0] + x[1], 3, [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
+        var tt = new ChebyshevTT(x => x[0] + x[1], [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
         tt.Build(method: "svd");
         var bounds = Enumerable.Repeat((0.0, 1.0), count).ToArray();
         var ex = Assert.Throws<ArgumentException>(() => tt.Integrate(bounds: bounds));
@@ -98,7 +98,7 @@ public class NumericalReferenceTests
     [Fact]
     public void PartialIntegralKeepsTheMiddleCoordinate()
     {
-        var tt = new ChebyshevTT(x => x[0] + x[1], 3, [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
+        var tt = new ChebyshevTT(x => x[0] + x[1], [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
         tt.Build(method: "svd");
         var result = Assert.IsType<ChebyshevTT>(tt.Integrate([2, 0], [(0, 0.5), (0, 1)]));
         Assert.Equal((0.5 + 0.3) / 2, result.Eval([0.3]), 12);
@@ -109,7 +109,7 @@ public class NumericalReferenceTests
     {
         // X * I(Y > 1/2) has E[f|X] = X/4 and E[f|Y] = 0.
         var s = new ChebyshevSpline(x => x[1] > 0.5 ? x[0] : 0,
-            2, [[-1, 1], [-1, 1]], [5, 6], [[], [0.5]]);
+            [[-1, 1], [-1, 1]], [5, 6], [[], [0.5]]);
         s.Build();
         var result = s.SobolIndices();
         Assert.Equal(0.25, result.FirstOrder[0], 12);
@@ -132,19 +132,19 @@ public class NumericalReferenceTests
         SobolResult result;
         if (kind == "dense")
         {
-            var dense = new ChebyshevApproximation(F, 2, domain, nodes);
+            var dense = new ChebyshevApproximation(F, domain, nodes);
             dense.Build();
             result = dense.SobolIndices();
         }
         else if (kind == "spline")
         {
-            var spline = new ChebyshevSpline(F, 2, domain, nodes, [[], []]);
+            var spline = new ChebyshevSpline(F, domain, nodes, [[], []]);
             spline.Build();
             result = spline.SobolIndices();
         }
         else
         {
-            var tt = new ChebyshevTT(x => F(x), 2, domain, nodes);
+            var tt = new ChebyshevTT(x => F(x), domain, nodes);
             tt.Build(method: "svd");
             result = tt.SobolIndices();
         }
@@ -165,7 +165,7 @@ public class NumericalReferenceTests
             double z = x[0] * x[1];
             return 1 + z + z * z + z * z * z;
         }
-        var tt = new ChebyshevTT(Polynomial, 2, [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
+        var tt = new ChebyshevTT(Polynomial, [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
         tt.Build(seed: seed);
         foreach (double[] point in new double[][] { [0.3, -0.4], [-1, 1], [1, 1] })
             Assert.Equal(Polynomial(point), tt.Eval(point), 11);

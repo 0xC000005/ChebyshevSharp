@@ -12,7 +12,6 @@ public class TtBuildValidationTests
     {
         var tt = new ChebyshevTT(
             _ => double.NaN,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 3, 3 },
             maxRank: 2);

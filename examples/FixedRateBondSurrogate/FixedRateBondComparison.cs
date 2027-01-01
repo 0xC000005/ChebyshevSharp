@@ -107,7 +107,7 @@ public static class FixedRateBondComparison
             nodes = [.. nodes, count];
         }
 
-        var surrogate = new ChebyshevTT(price, domain.Length, domain, nodes, maxRank: 10, tolerance: 1e-8, maxSweeps: 6);
+        var surrogate = new ChebyshevTT(price, domain, nodes, maxRank: 10, tolerance: 1e-8, maxSweeps: 6);
         surrogate.Build(seed: 20260522);
         return surrogate;
     }

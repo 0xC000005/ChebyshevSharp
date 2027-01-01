@@ -9,7 +9,6 @@ public class TtErgonomicsTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
         tt.Build(seed: 42);
@@ -57,7 +56,6 @@ public class TtErgonomicsTests
     {
         var tt = new ChebyshevTT(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);

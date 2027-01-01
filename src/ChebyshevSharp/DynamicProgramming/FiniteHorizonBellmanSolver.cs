@@ -62,7 +62,6 @@ public sealed class FiniteHorizonBellmanSolver
 
         var approximation = new ChebyshevApproximation(
             Function,
-            numDimensions: 1,
             domain: new[] { new[] { problem.StateLower, problem.StateUpper } },
             nNodes: new[] { problem.StateNodeCount },
             maxDerivativeOrder: problem.MaxDerivativeOrder);

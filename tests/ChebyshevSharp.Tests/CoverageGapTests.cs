@@ -17,7 +17,7 @@ public class TestNodesSpline
     public void Nodes_ReturnsCorrectProperties()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         Assert.NotNull(info.Pieces);
@@ -29,7 +29,7 @@ public class TestNodesSpline
     public void Nodes_PieceCount_1D_SingleKnot()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         Assert.Equal(2, info.NumPieces);
@@ -41,7 +41,7 @@ public class TestNodesSpline
     public void Nodes_PieceCount_1D_MultipleKnots()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { new[] { -0.5, 0.0, 0.5 } });
 
         Assert.Equal(4, info.NumPieces);
@@ -52,7 +52,7 @@ public class TestNodesSpline
     public void Nodes_SubDomains_1D()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         // Piece 0: [-1, 0]
@@ -68,7 +68,7 @@ public class TestNodesSpline
     public void Nodes_NoKnots_GivesOnePiece()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { Array.Empty<double>() });
 
         Assert.Equal(1, info.NumPieces);
@@ -79,7 +79,6 @@ public class TestNodesSpline
     public void Nodes_2D_MultiKnot()
     {
         var info = ChebyshevSpline.Nodes(
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 10, 10 },
             new[] { new[] { 0.0 }, new[] { 1.0 } });
@@ -93,7 +92,6 @@ public class TestNodesSpline
     public void Nodes_PieceOrdering_MatchesNdIndex()
     {
         var info = ChebyshevSpline.Nodes(
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 3.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0.0 }, new[] { 1.0, 2.0 } });
@@ -115,7 +113,6 @@ public class TestNodesSpline
     public void Nodes_PieceGridShape()
     {
         var info = ChebyshevSpline.Nodes(
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 10, 8 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -133,7 +130,7 @@ public class TestNodesSpline
     public void Nodes_PieceNodesInSubDomain()
     {
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         // Piece 0 nodes should all be in [-1, 0]
@@ -156,7 +153,7 @@ public class TestNodesSpline
     {
         Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.Nodes(
-                1, new[] { new[] { 1.0, 1.0 } }, new[] { 10 },
+                new[] { new[] { 1.0, 1.0 } }, new[] { 10 },
                 new[] { Array.Empty<double>() }));
     }
 
@@ -165,7 +162,7 @@ public class TestNodesSpline
     {
         Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.Nodes(
-                1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
+                new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
                 new[] { new[] { 0.0, 0.0 } }));
     }
 }
@@ -293,7 +290,7 @@ public class TestFromValuesSpline
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { Array.Empty<double>() });
 
-        var approx = new ChebyshevApproximation(F, 1,
+        var approx = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         approx.Build();
 
@@ -363,7 +360,7 @@ public class TestFromValuesSpline
     {
         // Full workflow: Nodes() -> external eval -> FromValues() -> evaluate
         var info = ChebyshevSpline.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         double[][] pieceValues = new double[info.NumPieces][];
@@ -376,7 +373,7 @@ public class TestFromValuesSpline
         }
 
         var spline = ChebyshevSpline.FromValues(
-            pieceValues, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            pieceValues, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
         TestFixtures.AssertClose(0.5, spline.Eval(new[] { 0.5 }, new[] { 0 }), rtol: 1e-10);
@@ -392,7 +389,7 @@ public class TestFromValuesSpline
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.FromValues(
                 new[] { new double[15] },  // 1 piece, but 2 needed
-                1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+                new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
                 new[] { new[] { 0.0 } }));  // knot => 2 pieces
         Assert.Contains("piece", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -404,7 +401,7 @@ public class TestFromValuesSpline
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.FromValues(
                 new[] { new double[15], new double[10] },  // piece 1 should be 15
-                1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+                new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
                 new[] { new[] { 0.0 } }));
         Assert.Contains("piece", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -460,7 +457,7 @@ public class TestDctIIviaFFT
         double F(double[] x) => Math.Sin(x[0]);
 
         var cheb = new ChebyshevApproximation(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 64 });
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 64 });
         cheb.Build();
 
         double err = cheb.ErrorEstimate();
@@ -476,7 +473,7 @@ public class TestDctIIviaFFT
         double F(double[] x) => Math.Exp(-x[0] * x[0]);
 
         var cheb = new ChebyshevApproximation(
-            F, 1, new[] { new[] { -3.0, 3.0 } }, new[] { 33 });
+            F, new[] { new[] { -3.0, 3.0 } }, new[] { 33 });
         cheb.Build();
 
         double err = cheb.ErrorEstimate();
@@ -497,7 +494,7 @@ public class TestDctIIviaFFT
         double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
 
         var cheb = new ChebyshevApproximation(
-            F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 40, 10 });
+            F, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 40, 10 });
         cheb.Build();
 
         double err = cheb.ErrorEstimate();
@@ -510,14 +507,14 @@ public class TestDctIIviaFFT
     {
         // FromValues with n=50 triggers FFT path in ErrorEstimate
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.0, Math.PI } }, new[] { 50 });
+            new[] { new[] { 0.0, Math.PI } }, new[] { 50 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 50 });
+            values, new[] { new[] { 0.0, Math.PI } }, new[] { 50 });
 
         double err = cheb.ErrorEstimate();
         Assert.True(err < 1e-14, $"Error estimate {err:E2} too large for 50 nodes on sin(x)");
@@ -561,7 +558,7 @@ public class TestSplineIntegrationEdgeCases
         // Partial integration with custom bounds on a 2D spline
         double F(double[] x) => Math.Abs(x[0]) * Math.Sin(x[1]);
         var spline = new ChebyshevSpline(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, Math.PI } },
             new[] { 15, 15 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -582,7 +579,7 @@ public class TestSplineIntegrationEdgeCases
         // Full integration with custom bounds
         double F(double[] x) => Math.Abs(x[0]);
         var spline = new ChebyshevSpline(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         spline.Build();
 
@@ -600,7 +597,7 @@ public class TestSplineIntegrationEdgeCases
         // 2D -> 1D partial integration
         double F(double[] x) => x[0] * x[0] + Math.Abs(x[1]);
         var spline = new ChebyshevSpline(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 15, 15 },
             new[] { Array.Empty<double>(), new[] { 0.0 } });
@@ -632,11 +629,11 @@ public class TestDefensiveErrorPaths
         // Left operand not built should throw InvalidOperationException
         double F(double[] x) => Math.Sin(x[0]);
 
-        var a = new ChebyshevApproximation(F, 1,
+        var a = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         // a NOT built
 
-        var b = new ChebyshevApproximation(F, 1,
+        var b = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         b.Build();
 
@@ -652,11 +649,11 @@ public class TestDefensiveErrorPaths
         // Right operand not built should throw InvalidOperationException
         double F(double[] x) => Math.Sin(x[0]);
 
-        var a = new ChebyshevApproximation(F, 1,
+        var a = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         a.Build();
 
-        var b = new ChebyshevApproximation(F, 1,
+        var b = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         // b NOT built
 
@@ -670,7 +667,7 @@ public class TestDefensiveErrorPaths
     public void Spline_Slice_NotBuilt_Raises()
     {
         var spline = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
 
@@ -682,7 +679,7 @@ public class TestDefensiveErrorPaths
     public void Spline_Extrude_NotBuilt_Raises()
     {
         var spline = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
 
@@ -694,7 +691,7 @@ public class TestDefensiveErrorPaths
     public void Spline_Maximize_NotBuilt_Raises()
     {
         var spline = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
 
@@ -705,7 +702,7 @@ public class TestDefensiveErrorPaths
     public void Spline_Slice_OutOfDomain_Raises()
     {
         var spline = new ChebyshevSpline(
-            x => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         spline.Build();
@@ -719,7 +716,7 @@ public class TestDefensiveErrorPaths
         // knots.Length != numDimensions
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                x => x[0], 2,
+                x => x[0],
                 new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
                 new[] { 10, 10 },
                 new[] { new[] { 0.0 } }));  // 1 knot array for 2 dims
@@ -730,7 +727,7 @@ public class TestDefensiveErrorPaths
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                x => x[0], 1,
+                x => x[0],
                 new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
                 new[] { new[] { 0.0, 0.0 } }));
         Assert.Contains("sorted", ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -741,13 +738,13 @@ public class TestDefensiveErrorPaths
     {
         double F(double[] x) => x[0];
 
-        var sp1d = new ChebyshevSpline(F, 1,
+        var sp1d = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
         sp1d.Build();
 
         double G(double[] x) => x[0] + x[1];
-        var sp2d = new ChebyshevSpline(G, 2,
+        var sp2d = new ChebyshevSpline(G,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 },
             new[] { Array.Empty<double>(), Array.Empty<double>() });
@@ -761,12 +758,12 @@ public class TestDefensiveErrorPaths
     {
         double F(double[] x) => x[0];
 
-        var sp1 = new ChebyshevSpline(F, 1,
+        var sp1 = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
         sp1.Build();
 
-        var sp2 = new ChebyshevSpline(F, 1,
+        var sp2 = new ChebyshevSpline(F,
             new[] { new[] { 0.0, 2.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
         sp2.Build();
@@ -779,12 +776,12 @@ public class TestDefensiveErrorPaths
     {
         double F(double[] x) => x[0];
 
-        var sp1 = new ChebyshevSpline(F, 1,
+        var sp1 = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
         sp1.Build();
 
-        var sp2 = new ChebyshevSpline(F, 1,
+        var sp2 = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { Array.Empty<double>() });
         sp2.Build();
@@ -797,12 +794,12 @@ public class TestDefensiveErrorPaths
     {
         double F(double[] x) => Math.Abs(x[0]);
 
-        var sp1 = new ChebyshevSpline(F, 1,
+        var sp1 = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { new[] { 0.0 } });
         sp1.Build();
 
-        var sp2 = new ChebyshevSpline(F, 1,
+        var sp2 = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { new[] { 0.5 } });
         sp2.Build();
@@ -815,7 +812,7 @@ public class TestDefensiveErrorPaths
     {
         // This tests the order < 1 guard in BarycentricDerivativeAnalytical
         double F(double[] x) => Math.Sin(x[0]);
-        var cheb = new ChebyshevApproximation(F, 1,
+        var cheb = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
 
@@ -830,7 +827,7 @@ public class TestDefensiveErrorPaths
     public void Approx_Maximize_NotBuilt_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         Assert.Throws<InvalidOperationException>(() => cheb.Maximize());
     }
@@ -839,14 +836,14 @@ public class TestDefensiveErrorPaths
     public void Approx_FromValues_DomainMismatch_Raises()
     {
         // domain length != numDimensions
-        var info = ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
+        var info = ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < values.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0]);
 
         // Pass 2 domain entries for 1D
         Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.FromValues(values, 1,
+            ChebyshevApproximation.FromValues(values,
                 new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 10 }));
     }
 
@@ -856,7 +853,7 @@ public class TestDefensiveErrorPaths
         // domain lo >= hi should throw
         Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.FromValues(
-                new[] { new double[10] }, 1,
+                new[] { new double[10] },
                 new[] { new[] { 1.0, 1.0 } }, new[] { 10 },
                 new[] { Array.Empty<double>() }));
     }
@@ -865,7 +862,7 @@ public class TestDefensiveErrorPaths
     public void Spline_Slice_OutOfDomain_LowValue_Raises()
     {
         var sp = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 },
             new[] { Array.Empty<double>() });
         sp.Build();
@@ -891,7 +888,7 @@ public class TestSplineIntegratePartialBounds
     {
         // f(x) = x^2 on [-1, 1] with knot at 0, integrate over [0.2, 0.8] (subset of one piece)
         var sp = new ChebyshevSpline(
-            x => x[0] * x[0], 1,
+            x => x[0] * x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -908,7 +905,7 @@ public class TestSplineIntegratePartialBounds
         // f(x) = x^2 on [-1, 1] with knot at 0, integrate over [-0.5, 0.5]
         // This spans both pieces, exercising the overlap sum logic
         var sp = new ChebyshevSpline(
-            x => x[0] * x[0], 1,
+            x => x[0] * x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -925,7 +922,7 @@ public class TestSplineIntegratePartialBounds
         // f(x) = x on [-1, 1] with knot at 0, integrate over [0.5, 1.0]
         // Only the second piece [0, 1] contributes, and partially
         var sp = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -941,7 +938,7 @@ public class TestSplineIntegratePartialBounds
     {
         // Bounds exactly match a piece boundary [0, 1] — should use full integration path
         var sp = new ChebyshevSpline(
-            x => x[0] * x[0], 1,
+            x => x[0] * x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -957,7 +954,7 @@ public class TestSplineIntegratePartialBounds
     {
         // Partial integration on all dims with bounds should return double
         var sp = new ChebyshevSpline(
-            x => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]),
             new[] { new[] { 0.0, Math.PI } }, new[] { 15 },
             new[] { new[] { Math.PI / 2 } });
         sp.Build();
@@ -973,7 +970,7 @@ public class TestSplineIntegratePartialBounds
     {
         // 2D spline, integrate dim 0 with partial bounds, keep dim 1
         var sp = new ChebyshevSpline(
-            x => x[0] * x[0] + x[1], 2,
+            x => x[0] * x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 15, 11 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -1006,7 +1003,7 @@ public class TestSplineRootsEdgeCases
     {
         // f(x) = x on [-1, 1] with knot at 0 — root at x=0 found by both pieces
         var sp = new ChebyshevSpline(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -1022,7 +1019,7 @@ public class TestSplineRootsEdgeCases
     {
         // f(x) = x^2 + 1 on [-1, 1] — no real roots
         var sp = new ChebyshevSpline(
-            x => x[0] * x[0] + 1.0, 1,
+            x => x[0] * x[0] + 1.0,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -1036,7 +1033,7 @@ public class TestSplineRootsEdgeCases
     {
         // f(x) = sin(2πx) on [-1, 1] with knot at 0 — roots at -0.5, 0, 0.5
         var sp = new ChebyshevSpline(
-            x => Math.Sin(2 * Math.PI * x[0]), 1,
+            x => Math.Sin(2 * Math.PI * x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         sp.Build();
@@ -1065,7 +1062,7 @@ public class TestSliderCompatibilityErrors
     {
         double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
 
-        var sl1 = new ChebyshevSlider(F, 2,
+        var sl1 = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -1073,7 +1070,7 @@ public class TestSliderCompatibilityErrors
             maxDerivativeOrder: 2);
         sl1.Build();
 
-        var sl2 = new ChebyshevSlider(F, 2,
+        var sl2 = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -1089,14 +1086,14 @@ public class TestSliderCompatibilityErrors
     {
         double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
 
-        var sl1 = new ChebyshevSlider(F, 2,
+        var sl1 = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         sl1.Build();
 
-        var sl2 = new ChebyshevSlider(F, 2,
+        var sl2 = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0, 1 } },
@@ -1120,7 +1117,7 @@ public class TestCalculusValidation
     public void Calculus_FixedDimNaN_RaisesArgumentException()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1], 2,
+            x => x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 });
         cheb.Build();
@@ -1136,7 +1133,7 @@ public class TestCalculusValidation
     public void Calculus_FixedDimNaN_RaisesForSpline()
     {
         var spline = new ChebyshevSpline(
-            x => Math.Abs(x[0]) + x[1], 2,
+            x => Math.Abs(x[0]) + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -1154,7 +1151,7 @@ public class TestCalculusValidation
     {
         // 1D interpolant with dim=1 (should be 0)
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1166,7 +1163,7 @@ public class TestCalculusValidation
     {
         // 1D interpolant with fixed dims (should be empty)
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1179,7 +1176,7 @@ public class TestCalculusValidation
     {
         // 2D interpolant without specifying dim
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1], 2,
+            x => x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         cheb.Build();
@@ -1192,7 +1189,7 @@ public class TestCalculusValidation
     public void Calculus_MultiD_DimOutOfRange_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1], 2,
+            x => x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         cheb.Build();
@@ -1215,7 +1212,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_NullParamsArray_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1226,7 +1223,7 @@ public class TestExtrudeSliceValidation
     public void Slice_NullParamsArray_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1], 2,
+            x => x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         cheb.Build();
@@ -1238,7 +1235,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_NullBounds_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1251,7 +1248,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_BoundsLengthNotTwo_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1264,7 +1261,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_NonFiniteBounds_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1281,7 +1278,7 @@ public class TestExtrudeSliceValidation
     public void Slice_NonFiniteValue_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1], 2,
+            x => x[0] + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         cheb.Build();
@@ -1295,7 +1292,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_BoundsLoGeHi_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1307,7 +1304,7 @@ public class TestExtrudeSliceValidation
     public void Extrude_NNodesLessThan2_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0], 1,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
 
@@ -1319,7 +1316,7 @@ public class TestExtrudeSliceValidation
     public void Slice_DuplicateDimIndex_Raises()
     {
         var cheb = new ChebyshevApproximation(
-            x => x[0] + x[1] + x[2], 3,
+            x => x[0] + x[1] + x[2],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 });
         cheb.Build();
@@ -1343,7 +1340,7 @@ public class TestSplineSliceMultiPiece
     public void Slice_NonFiniteValue_Raises()
     {
         var sp = new ChebyshevSpline(
-            x => Math.Abs(x[0]) + x[1], 2,
+            x => Math.Abs(x[0]) + x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -1359,7 +1356,7 @@ public class TestSplineSliceMultiPiece
     {
         // 2D spline with knots on both dims, slice down to 1D
         var sp = new ChebyshevSpline(
-            x => Math.Abs(x[0]) + Math.Abs(x[1]), 2,
+            x => Math.Abs(x[0]) + Math.Abs(x[1]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, new[] { 0.0 } });
@@ -1379,7 +1376,7 @@ public class TestSplineSliceMultiPiece
     {
         // 2D spline, slice both dims — should exercise the "all dims being sliced" path
         var sp = new ChebyshevSpline(
-            x => Math.Abs(x[0]) * x[1], 2,
+            x => Math.Abs(x[0]) * x[1],
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -1394,7 +1391,7 @@ public class TestSplineSliceMultiPiece
     {
         // 2D spline with 2x2 pieces, slice dim 0
         var sp = new ChebyshevSpline(
-            x => Math.Abs(x[0]) + Math.Abs(x[1]), 2,
+            x => Math.Abs(x[0]) + Math.Abs(x[1]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, new[] { 0.0 } });

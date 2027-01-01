@@ -14,7 +14,7 @@ public class TestSliderFullIntegrate
         // f(x, y) = constant 5; integral = 5 * 2 * 3 = 30 over [0,2]x[0,3].
         static double F(double[] x) => 5.0;
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 3.0 } },
             new[] { 4, 4 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -30,7 +30,7 @@ public class TestSliderFullIntegrate
         // f(x, y) = x + y over [-1, 1]^2; integral = 0 (odd in both).
         static double F(double[] x) => x[0] + x[1];
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -47,7 +47,7 @@ public class TestSliderFullIntegrate
         // ∫∫ sin(x) dx dy = 0; ∫∫ cos(y) dx dy = 4 sin(1).
         static double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -75,7 +75,7 @@ public class TestSliderFullIntegrate
             new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }
         };
         var slider = new ChebyshevSlider(
-            F, 5, domain, new[] { 8, 8, 8, 8, 8 },
+            F, domain, new[] { 8, 8, 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 }, new[] { 3 }, new[] { 4 } },
             new[] { 0.0, 0.0, 0.0, 0.0, 0.0 });
         slider.Build();
@@ -91,7 +91,7 @@ public class TestSliderFullIntegrate
         //   = ∫_0^1 x dx · 1.0 + 1.0 · ∫_{-0.5}^{0.5} y dy = 0.5 · 1.0 + 1.0 · 0 = 0.5.
         static double F(double[] x) => x[0] + x[1];
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -116,7 +116,7 @@ public class TestSliderPartialIntegrate
         // f(x, y, z) = sin(x) + cos(y) + z; integrate dim 1 -> Slider over (0, 2)
         static double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]) + x[2];
         var slider = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -136,7 +136,7 @@ public class TestSliderPartialIntegrate
         // slide 1 (group [1]) is "full". Expected eval at x=0: 2/3.
         static double F(double[] x) => Math.Sin(x[0]) + x[1] * x[1];
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -156,7 +156,7 @@ public class TestSliderPartialIntegrate
         static double F(double[] x) =>
             Math.Sin(x[0]) + Math.Cos(x[1]) + x[2] * x[2];
         var sliderA = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -166,7 +166,7 @@ public class TestSliderPartialIntegrate
 
         // Independent slider for the chained path.
         var sliderB = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -188,7 +188,7 @@ public class TestSliderPartialIntegrate
         // ∫_{-1}^{1} sin(x) cos(y) dx = cos(y) * 0 = 0 for all y.
         static double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 },
             new[] { new[] { 0, 1 } },
@@ -210,7 +210,7 @@ public class TestSliderPartialIntegrate
         static double F(double[] x) =>
             Math.Sin(x[0]) + Math.Cos(x[1]) + x[2] * x[2];
         var slider = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1, 2 } },
@@ -233,7 +233,7 @@ public class TestSliderPartialIntegrate
         static double F(double[] x) =>
             Math.Sin(x[0]) * Math.Cos(x[1]) + x[2];
         var slider = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
@@ -255,7 +255,7 @@ public class TestSliderPartialIntegrate
         // Sanity: result of partial integrate is fully functional.
         static double F(double[] x) => x[0] + x[1] + x[2];
         var slider = new ChebyshevSlider(
-            F, 3,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -280,7 +280,7 @@ public class TestSliderPartialIntegrate
         // ∫_0^1 (x + y^2) dy = x*1.0 + 1/3. At x=0.5: 0.5 + 1/3 ≈ 0.83333.
         static double F(double[] x) => x[0] + x[1] * x[1];
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
@@ -302,7 +302,7 @@ public class TestSliderPartialIntegrate
         // ∫_{-0.5}^{0.5} sin(x) dx = 0 (odd function). Result(y) = 0 for all y.
         static double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 },
             new[] { new[] { 0, 1 } },
@@ -327,7 +327,7 @@ public class TestSliderIntegrateValidation
     {
         static double F(double[] x) => x[0];
         var slider = new ChebyshevSlider(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 },
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 4 },
             new[] { new[] { 0 } }, new[] { 0.0 });
         slider.Build();
         return slider;
@@ -338,7 +338,7 @@ public class TestSliderIntegrateValidation
     {
         static double F(double[] x) => x[0];
         var slider = new ChebyshevSlider(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 },
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 4 },
             new[] { new[] { 0 } }, new[] { 0.0 });
         // Don't build.
         Assert.Throws<InvalidOperationException>(() => slider.Integrate());
@@ -381,7 +381,7 @@ public class TestSliderIntegrateErgonomics
     {
         static double F(double[] x) => x[0] + x[1];
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 },
             new[] { new[] { 0 }, new[] { 1 } },

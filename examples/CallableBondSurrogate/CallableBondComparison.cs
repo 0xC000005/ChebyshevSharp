@@ -123,7 +123,6 @@ public static class CallableBondComparison
         double[][] domain = [.. Enumerable.Repeat(new[] { -150.0, 150.0 }, CurveCount), .. ProductDomain];
         var surrogate = new ChebyshevTT(
             price,
-            numDimensions: domain.Length,
             domain: domain,
             nNodes: Enumerable.Repeat(3, domain.Length).ToArray(),
             maxRank: 4,
@@ -139,7 +138,6 @@ public static class CallableBondComparison
         double[][] domain = [.. Enumerable.Repeat(new[] { -100.0, 100.0 }, 3), .. ProductDomain];
         var surrogate = new ChebyshevTT(
             point => price([.. FactorCurve(point[..3]), .. point[3..]]),
-            numDimensions: domain.Length,
             domain: domain,
             nNodes: Enumerable.Repeat(5, domain.Length).ToArray(),
             maxRank: 6,

@@ -9,7 +9,6 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 });
         tt.Build(method: "svd");
@@ -30,7 +29,6 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 7 });
 
@@ -47,7 +45,6 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 },
             maxRank: 4);
@@ -68,7 +65,6 @@ public class TtPublicStateOwnershipTests
     {
         var source = new ChebyshevTT(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 6, 6 },
             maxRank: 4);
@@ -88,7 +84,6 @@ public class TtPublicStateOwnershipTests
     {
         var source = new ChebyshevTT(
             p => p[0] + 2.0 * p[1] - 0.5 * p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);
@@ -127,7 +122,6 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + 2.0 * p[1] - 0.5 * p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);

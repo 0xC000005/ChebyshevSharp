@@ -10,7 +10,7 @@ public class TtSobolIndicesTests
         int n = 8, int rank = 6, int seed = 42)
     {
         Func<double[], double> wrapper = p => f(p[0], p[1], p[2]);
-        var tt = new ChebyshevTT(wrapper, 3,
+        var tt = new ChebyshevTT(wrapper,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { n, n, n },
             maxRank: rank,
@@ -59,7 +59,7 @@ public class TtSobolIndicesTests
     public void Test_unbuilt_throws()
     {
         Func<double[], double> f = p => p[0];
-        var tt = new ChebyshevTT(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         Assert.Throws<InvalidOperationException>(() => tt.SobolIndices());
     }
 
@@ -105,7 +105,7 @@ public class TtSobolIndicesTests
         // After WithAutoOrder, _dimOrder may be non-identity, but result keys
         // must remain user-frame: index 0 should still report dim 0's importance.
         Func<double[], double> f = p => 100 * p[0] + p[1] + 0.01 * p[2];
-        var tt = ChebyshevTT.WithAutoOrder(f, 3,
+        var tt = ChebyshevTT.WithAutoOrder(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 4,
@@ -126,7 +126,7 @@ public class TtSobolIndicesTests
         // Cross-validate TT-native against dense (ChebyshevApproximation.SobolIndices)
         // to within 1e-3 on a coupled function.
         Func<double[], double> f = p => Math.Exp(0.5 * p[0] * p[1]) + 0.3 * p[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 8,
@@ -137,7 +137,7 @@ public class TtSobolIndicesTests
 
         // Build the dense oracle via ChebyshevApproximation on the same f.
         Func<double[], double> fApprox = p => Math.Exp(0.5 * p[0] * p[1]) + 0.3 * p[2];
-        var approx = new ChebyshevApproximation(fApprox, 3,
+        var approx = new ChebyshevApproximation(fApprox,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 });
         approx.Build();
@@ -205,7 +205,7 @@ public class TtSobolIndicesTests
         // f(x, y, z) = 1.0 + 1e-12 * x. The signal in dim 0 is small relative
         // to the constant offset, but legitimate; the clamp must not silently
         // suppress it.
-        var tt = new ChebyshevTT((p) => 1.0 + 1e-12 * p[0], 3,
+        var tt = new ChebyshevTT((p) => 1.0 + 1e-12 * p[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 4,
@@ -227,7 +227,7 @@ public class TtSobolIndicesTests
     {
         // Keep coverage on the TT-Cross build path with a signal large enough for
         // deterministic cross sampling, while the SVD test above covers the 1e-12 case.
-        var tt = new ChebyshevTT((p) => 1.0 + 1e-6 * p[0], 3,
+        var tt = new ChebyshevTT((p) => 1.0 + 1e-6 * p[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 4,
@@ -251,7 +251,7 @@ public class TtSobolIndicesTests
     public void Sobol_IndicesDoNotDependOnALargeConstant(double constant)
     {
         var tt = new ChebyshevTT(
-            x => constant + 1e-3 * x[0] + 2e-3 * x[1] * x[2], 3,
+            x => constant + 1e-3 * x[0] + 2e-3 * x[1] * x[2],
             [[-1, 1], [-1, 1], [-1, 1]], [7, 7, 7]);
         tt.Build(seed: 1);
 
@@ -271,7 +271,7 @@ public class TtSobolIndicesTests
     [InlineData("svd")]
     public void Sobol_ZeroFunctionHasZeroIndices(string method)
     {
-        var tt = new ChebyshevTT(_ => 0.0, 3, [[-1, 1], [-1, 1], [-1, 1]], [5, 5, 5]);
+        var tt = new ChebyshevTT(_ => 0.0, [[-1, 1], [-1, 1], [-1, 1]], [5, 5, 5]);
         tt.Build(seed: 1, method: method);
 
         var result = tt.SobolIndices();

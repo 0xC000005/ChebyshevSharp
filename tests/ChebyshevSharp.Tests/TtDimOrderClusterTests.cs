@@ -12,7 +12,7 @@ public class TtDimOrderClusterTests
         // the natural [0, 1, 2] order. Slight asymmetry helps WithAutoOrder
         // produce a non-identity permutation.
         Func<double[], double> f = (p) => 100 * p[2] + 10 * p[0] + p[1];
-        return ChebyshevTT.WithAutoOrder(f, 3,
+        return ChebyshevTT.WithAutoOrder(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 4,
@@ -25,7 +25,7 @@ public class TtDimOrderClusterTests
     {
         // For canonical _dimOrder, columns must already be in user-frame.
         Func<double[], double> f = (p) => Math.Sin(p[0]) + Math.Cos(p[1]);
-        var tt = new ChebyshevTT(f, 2,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 6, 6 },
             maxRank: 4,
@@ -71,7 +71,7 @@ public class TtDimOrderClusterTests
     {
         // Asymmetric per-dim domains catch storage-frame bugs immediately.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var tt = ChebyshevTT.WithAutoOrder(f, 3,
+        var tt = ChebyshevTT.WithAutoOrder(f,
             new[] { new[] { -3.0, -1.0 }, new[] { 5.0, 7.0 }, new[] { 100.0, 200.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4,
@@ -203,7 +203,7 @@ public class TtDimOrderClusterTests
     {
         // For canonical _dimOrder, EvalMulti behavior is unchanged.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4,
@@ -219,7 +219,7 @@ public class TtDimOrderClusterTests
     public void Test_inner_product_mismatched_dim_order_throws()
     {
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var a = new ChebyshevTT(f, 3,
+        var a = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4,
@@ -239,7 +239,7 @@ public class TtDimOrderClusterTests
     {
         // Same setup as above, but align via Reorder; result should be sensible.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var a = new ChebyshevTT(f, 3,
+        var a = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4,
@@ -259,7 +259,7 @@ public class TtDimOrderClusterTests
     public void Test_inner_product_identity_dim_order_unchanged()
     {
         Func<double[], double> f = (p) => p[0] + p[1];
-        var a = new ChebyshevTT(f, 2,
+        var a = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 },
             maxRank: 4,
@@ -277,7 +277,7 @@ public class TtDimOrderClusterTests
         // Use explicit Reorder + asymmetric per-dim domains to guarantee non-identity
         // _dimOrder and exercise the user-frame error message logic.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { 5.0, 7.0 }, new[] { 100.0, 200.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4, tolerance: 1e-10);
@@ -302,7 +302,7 @@ public class TtDimOrderClusterTests
     public void Test_integrate_in_domain_succeeds_for_auto_order()
     {
         Func<double[], double> f = (p) => p[0] + p[1];
-        var tt = ChebyshevTT.WithAutoOrder(f, 2,
+        var tt = ChebyshevTT.WithAutoOrder(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 },
             maxRank: 4,
@@ -319,7 +319,7 @@ public class TtDimOrderClusterTests
     {
         // Build TT with WithAutoOrder; integrate only dim 0 in user frame.
         Func<double[], double> f = (p) => p[0] + 2 * p[1];
-        var tt = ChebyshevTT.WithAutoOrder(f, 2,
+        var tt = ChebyshevTT.WithAutoOrder(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 },
             maxRank: 4,

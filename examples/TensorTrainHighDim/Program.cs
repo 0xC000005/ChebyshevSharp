@@ -22,7 +22,6 @@ double denseMiB = denseValues * sizeof(double) / (1024.0 * 1024.0);
 
 var tt = new ChebyshevTT(
     function: CoupledModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     maxRank: 8,

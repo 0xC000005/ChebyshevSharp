@@ -23,7 +23,6 @@ public class PropertyTests
     {
         var spline = new ChebyshevSpline(
             p => Math.Sin(p[0]) + p[1] * p[1],
-            numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6],
             knots: [[0.0], [0.5]]);
@@ -75,7 +74,6 @@ public class PropertyTests
         var approx = BuildApproximation();
         var zero = ChebyshevApproximation.FromValues(
             new double[6 * 6],
-            numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6]);
 
@@ -99,7 +97,6 @@ public class PropertyTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + 0.5 * p[1] * p[1] - p[2],
-            numDimensions: 3,
             domain: CubeDomain,
             nNodes: [5, 5, 5],
             maxRank: 8,
@@ -117,7 +114,6 @@ public class PropertyTests
     {
         var approx = new ChebyshevApproximation(
             p => Math.Cos(p[0]) + 0.25 * p[0] * p[1] + p[1],
-            numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6]);
         approx.Build();

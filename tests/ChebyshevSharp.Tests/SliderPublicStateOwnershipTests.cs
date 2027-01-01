@@ -8,7 +8,6 @@ public class SliderPublicStateOwnershipTests
     {
         var slider = new ChebyshevSlider(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -70,7 +69,6 @@ public class SliderPublicStateOwnershipTests
 
                 return double.NaN;
             },
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -170,7 +168,6 @@ public class SliderPublicStateOwnershipTests
         var left = BuildSlider();
         var right = new ChebyshevSlider(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 1 }, new[] { 0 } },

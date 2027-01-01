@@ -11,7 +11,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new ChebyshevSpline(
-                null!, 1, new[] { new[] { -1.0, 1.0 } },
+                null!, new[] { new[] { -1.0, 1.0 } },
                 new[] { 5 }, new[] { Array.Empty<double>() }));
     }
 
@@ -20,7 +20,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 2, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 new[] { 5, 5 }, new[] { Array.Empty<double>(), Array.Empty<double>() }));
     }
 
@@ -29,7 +29,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 5 }, new[] { Array.Empty<double>(), Array.Empty<double>() }));
     }
 
@@ -38,7 +38,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 new[] { 0 }, new[] { Array.Empty<double>() }));
     }
 
@@ -47,7 +47,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 0, Array.Empty<double[]>(),
+                F, Array.Empty<double[]>(),
                 Array.Empty<int>(), Array.Empty<double[]>()));
     }
 
@@ -56,7 +56,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new double[][] { null! },
+                F, new double[][] { null! },
                 new[] { 5 }, new[] { Array.Empty<double>() }));
     }
 
@@ -65,7 +65,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0 } },
+                F, new[] { new[] { -1.0 } },
                 new[] { 5 }, new[] { Array.Empty<double>() }));
     }
 
@@ -74,7 +74,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { double.NaN, 1.0 } },
+                F, new[] { new[] { double.NaN, 1.0 } },
                 new[] { 5 }, new[] { Array.Empty<double>() }));
     }
 
@@ -83,7 +83,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 new[] { 5 }, new double[][] { null! }));
     }
 
@@ -92,7 +92,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 new[] { 5 }, new[] { new[] { double.NaN } }));
     }
 
@@ -101,7 +101,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodes: new int?[] { 5 }, knots: null));
     }
 
@@ -110,7 +110,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 nNodes: new int?[] { 0 }, knots: null));
     }
 
@@ -119,7 +119,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 nNodesNested: new int[][] { null! },
                 knots: new[] { new[] { 0.0 } }));
     }
@@ -129,7 +129,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 nNodesNested: new[] { new[] { 5, 0 } },
                 knots: new[] { new[] { 0.0 } }));
     }
@@ -139,7 +139,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             ChebyshevSpline.WithSpecialPoints(
-                F, 1, new[] { new[] { -1.0, 1.0 } },
+                F, new[] { new[] { -1.0, 1.0 } },
                 specialPoints: null!,
                 nNodes: new[] { 5 }));
     }

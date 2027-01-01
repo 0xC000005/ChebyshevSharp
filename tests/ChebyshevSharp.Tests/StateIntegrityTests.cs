@@ -12,7 +12,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         _directory.CreateSubdirectory("app");
         _directory.CreateSubdirectory("models");
-        var fit = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
+        var fit = new ChebyshevApproximation(p => p[0], [[0, 1]], [4]);
         fit.Build();
         fit.Save(Path.Combine(_directory.FullName, "app", "..", "models", "fit"), format);
         string saved = Path.Combine(_directory.FullName, "models", "fit");
@@ -53,22 +53,22 @@ public sealed class StateIntegrityTests : IDisposable
         switch (kind)
         {
             case "dense":
-                var dense = new ChebyshevApproximation(Sum, 2, domain, [4, 4]);
+                var dense = new ChebyshevApproximation(Sum, domain, [4, 4]);
                 dense.Build();
                 Check(() => dense.Save(path), dense.SetDescriptor, () => ChebyshevApproximation.Load(path).GetDescriptor());
                 break;
             case "spline":
-                var spline = new ChebyshevSpline(Sum, 2, domain, [4, 4], [[0], []]);
+                var spline = new ChebyshevSpline(Sum, domain, [4, 4], [[0], []]);
                 spline.Build();
                 Check(() => spline.Save(path), spline.SetDescriptor, () => ChebyshevSpline.Load(path).GetDescriptor());
                 break;
             case "slider":
-                var slider = new ChebyshevSlider(Sum, 2, domain, [4, 4], [[0], [1]], [0, 0]);
+                var slider = new ChebyshevSlider(Sum, domain, [4, 4], [[0], [1]], [0, 0]);
                 slider.Build();
                 Check(() => slider.Save(path), slider.SetDescriptor, () => ChebyshevSlider.Load(path).GetDescriptor());
                 break;
             case "tt":
-                var tt = new ChebyshevTT(p => p.Sum(), 2, domain, [4, 4]);
+                var tt = new ChebyshevTT(p => p.Sum(), domain, [4, 4]);
                 tt.Build(method: "svd");
                 Check(() => tt.Save(path), tt.SetDescriptor, () => ChebyshevTT.Load(path).GetDescriptor());
                 break;
@@ -79,7 +79,7 @@ public sealed class StateIntegrityTests : IDisposable
     public void CoincidentRootsCannotLeaveASaveableModel()
     {
         const double lo = 1.7e9;
-        var fit = new ChebyshevApproximation(_ => 1, 1, [[lo, Math.BitIncrement(lo)]], [4]);
+        var fit = new ChebyshevApproximation(_ => 1, [[lo, Math.BitIncrement(lo)]], [4]);
         Assert.Throws<ArgumentException>(() => fit.Build());
         Assert.False(fit.IsConstructionFinished());
         Assert.Throws<InvalidOperationException>(() => fit.Save(Path.Combine(_directory.FullName, "bad.pcb"), "binary"));
@@ -91,7 +91,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         bool fail = false;
         var tt = new ChebyshevTT(p => fail ? throw new ArithmeticException() : p.Sum(),
-            2, [[-1, 1], [-1, 1]], [4, 4]);
+            [[-1, 1], [-1, 1]], [4, 4]);
         tt.Build(seed: 42);
         var report = tt.CrossDiagnostics;
         Assert.NotNull(report);

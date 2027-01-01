@@ -13,7 +13,6 @@ public class CloneTests
     {
         var src = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         src.Build();
@@ -38,7 +37,6 @@ public class CloneTests
     {
         var src = new ChebyshevSpline(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
@@ -57,7 +55,6 @@ public class CloneTests
     {
         var src = new ChebyshevSlider(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
@@ -77,7 +74,6 @@ public class CloneTests
     {
         var src = new ChebyshevTT(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
         src.Build(seed: 42);
@@ -93,7 +89,6 @@ public class CloneTests
     {
         var src = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
 
@@ -118,7 +113,6 @@ public class CloneTests
         // copy a newly-added mutable array.
         var src = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         src.Build();

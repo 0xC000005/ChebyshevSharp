@@ -25,7 +25,7 @@ public class TestErrorEstimateConsumers
                 + 0.03 * idx[0] * idx[2];
         }
 
-        var approx = ChebyshevApproximation.FromValues(values, 3, domain, shape);
+        var approx = ChebyshevApproximation.FromValues(values, domain, shape);
         double[] actual = approx.ErrorEstimatePerDim();
         double[] expected = DirectErrorEstimatePerDim(values, shape);
 
@@ -40,7 +40,6 @@ public class TestErrorEstimateConsumers
 
         var approx = new ChebyshevApproximation(
             F,
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6,

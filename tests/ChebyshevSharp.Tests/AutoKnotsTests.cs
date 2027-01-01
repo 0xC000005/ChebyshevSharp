@@ -12,7 +12,7 @@ public class TestAutoKnots
     public void Test_abs_x_finds_knot_near_zero()
     {
         static double F(double[] p) => Math.Abs(p[0]);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         Assert.True(sp.NumPieces >= 2,
             $"Expected at least 2 pieces (knot near 0); got {sp.NumPieces}");
@@ -24,7 +24,7 @@ public class TestAutoKnots
     public void Test_relu_finds_knot_near_half()
     {
         static double F(double[] p) => Math.Max(0.0, p[0] - 0.5);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { 0.0, 1.0 } }, new[] { 8 });
         Assert.True(sp.NumPieces >= 2);
         var knots0 = sp.Knots[0];
@@ -35,7 +35,7 @@ public class TestAutoKnots
     public void Test_2d_additive_abs_finds_knots_per_dim()
     {
         static double F(double[] p) => Math.Abs(p[0]) + Math.Abs(p[1]);
-        var sp = ChebyshevSpline.AutoKnots(F, 2,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
         Assert.True(sp.Knots[0].Length >= 1);
@@ -46,7 +46,7 @@ public class TestAutoKnots
     public void Test_smooth_function_finds_no_knots()
     {
         static double F(double[] p) => p[0] * p[0];
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         // Smooth function: |d²f| is constant, no spikes above threshold.
         Assert.Empty(sp.Knots[0]);
@@ -58,7 +58,7 @@ public class TestAutoKnots
     {
         // Threshold so high that even |x|'s spike is filtered out.
         static double F(double[] p) => Math.Abs(p[0]);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             thresholdFactor: 1000.0);
         Assert.Empty(sp.Knots[0]);
@@ -70,7 +70,7 @@ public class TestAutoKnots
         // f(x) with many bumps; cap at 1.
         static double F(double[] p) =>
             Math.Abs(p[0] - 0.2) + Math.Abs(p[0] - 0.5) + Math.Abs(p[0] - 0.8);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { 0.0, 1.0 } }, new[] { 8 },
             maxKnotsPerDim: 1);
         Assert.True(sp.Knots[0].Length <= 1);
@@ -80,7 +80,7 @@ public class TestAutoKnots
     public void Test_n_scan_points_too_small_throws()
     {
         static double F(double[] p) => p[0];
-        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F, 1,
+        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F,
             new[] { new[] { 0.0, 1.0 } }, new[] { 5 },
             nScanPoints: 2));
     }
@@ -92,7 +92,7 @@ public class TestAutoKnots
     public void Test_threshold_factor_must_be_finite_and_positive(double thresholdFactor)
     {
         static double F(double[] p) => Math.Abs(p[0]);
-        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F, 1,
+        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             thresholdFactor: thresholdFactor));
     }
@@ -101,14 +101,14 @@ public class TestAutoKnots
     public void Test_function_returning_nan_throws()
     {
         static double F(double[] p) => double.NaN;
-        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F, 1,
+        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F,
             new[] { new[] { 0.0, 1.0 } }, new[] { 5 }));
     }
 
     [Fact]
     public void Test_null_function_throws_argument_null()
     {
-        Assert.Throws<ArgumentNullException>(() => ChebyshevSpline.AutoKnots(null!, 1,
+        Assert.Throws<ArgumentNullException>(() => ChebyshevSpline.AutoKnots(null!,
             new[] { new[] { 0.0, 1.0 } }, new[] { 5 }));
     }
 
@@ -122,7 +122,7 @@ public class TestAutoKnots
             return p[0];
         }
 
-        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F, 1,
+        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F,
             Array.Empty<double[]>(), new[] { 5 }));
         Assert.Equal(0, calls);
     }
@@ -137,7 +137,7 @@ public class TestAutoKnots
             return p[0];
         }
 
-        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F, 1,
+        Assert.Throws<ArgumentException>(() => ChebyshevSpline.AutoKnots(F,
             new[] { new[] { 0.0, 1.0 } }, new[] { 0 }));
         Assert.Equal(0, calls);
     }
@@ -147,7 +147,7 @@ public class TestAutoKnots
     {
         // maxKnotsPerDim=0 means "no auto-knots, just build a single-piece spline".
         static double F(double[] p) => Math.Abs(p[0]);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             maxKnotsPerDim: 0);
         Assert.Empty(sp.Knots[0]);
@@ -159,7 +159,7 @@ public class TestAutoKnots
     {
         // The returned ChebyshevSpline must Eval correctly.
         static double F(double[] p) => Math.Abs(p[0]);
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 16 });
         TestFixtures.AssertClose(0.5, sp.Eval(new[] { 0.5 }, new[] { 0 }), rtol: 1e-3, atol: 1e-3);
         TestFixtures.AssertClose(0.5, sp.Eval(new[] { -0.5 }, new[] { 0 }), rtol: 1e-3, atol: 1e-3);

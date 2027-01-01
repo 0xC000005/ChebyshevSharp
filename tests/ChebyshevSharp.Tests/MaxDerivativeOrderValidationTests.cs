@@ -12,7 +12,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevApproximation(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 maxDerivativeOrder: -1));
@@ -26,7 +25,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevApproximation(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNullableNodes,
                 maxDerivativeOrder: -1));
@@ -40,7 +38,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevApproximation.FromValues(
                 new double[5],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 maxDerivativeOrder: -1));
@@ -54,7 +51,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 knots: [Array.Empty<double>()],
@@ -69,7 +65,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNullableNodes,
                 knots: [Array.Empty<double>()],
@@ -84,7 +79,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSpline(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodesNested: [OneDimNodes],
                 knots: [Array.Empty<double>()],
@@ -99,7 +93,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevSpline.FromValues(
                 [new double[5]],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 knots: [Array.Empty<double>()],
@@ -114,7 +107,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevSlider(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 partition: [[0]],
@@ -130,7 +122,6 @@ public class MaxDerivativeOrderValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             new ChebyshevTT(
                 p => p[0],
-                numDimensions: 1,
                 domain: OneDimDomain,
                 nNodes: OneDimNodes,
                 maxDerivativeOrder: -1));

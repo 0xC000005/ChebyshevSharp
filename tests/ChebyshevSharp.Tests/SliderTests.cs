@@ -34,7 +34,7 @@ internal static class SliderFixtures
     private static readonly Lazy<ChebyshevSlider> _sliderSin3D = new(() =>
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [1.0, 3.0]],
             [12, 10, 10],
             partition: [[0], [1], [2]],
@@ -47,7 +47,7 @@ internal static class SliderFixtures
     private static readonly Lazy<ChebyshevSlider> _sliderCoupled = new(() =>
     {
         var slider = new ChebyshevSlider(
-            SliderTestFunctions.Coupled2dPlus1d, 3,
+            SliderTestFunctions.Coupled2dPlus1d,
             [[-2.0, 2.0], [-2.0, 2.0], [-2.0, 2.0]],
             [12, 12, 8],
             partition: [[0, 1], [2]],
@@ -60,7 +60,7 @@ internal static class SliderFixtures
     private static readonly Lazy<ChebyshevSlider> _slider5D = new(() =>
     {
         var slider = new ChebyshevSlider(
-            SliderTestFunctions.Polynomial5d, 5,
+            SliderTestFunctions.Polynomial5d,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [6, 6, 6, 6, 6],
             partition: [[0], [1], [2], [3], [4]],
@@ -75,7 +75,6 @@ internal static class SliderFixtures
         double K = 100.0, r = 0.05, q = 0.02;
         var slider = new ChebyshevSlider(
             x => BlackScholes.BsCallPrice(S: x[0], K: K, T: x[1], r: r, sigma: x[2], q: q),
-            3,
             [[50.0, 150.0], [0.1, 2.0], [0.1, 0.5]],
             [15, 12, 10],
             partition: [[0], [1], [2]],
@@ -282,7 +281,7 @@ public class TestCrossGroupDerivatives
     private static readonly Lazy<ChebyshevSlider> _slider3D = new(() =>
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [1.0, 3.0]],
             [10, 10, 10],
             partition: [[0], [1], [2]],
@@ -327,7 +326,7 @@ public class TestMultiDimSlideDerivative
     private static readonly Lazy<ChebyshevSlider> _sliderGrouped = new(() =>
     {
         var slider = new ChebyshevSlider(
-            SliderTestFunctions.Coupled2dPlus1d, 3,
+            SliderTestFunctions.Coupled2dPlus1d,
             [[-2.0, 2.0], [-2.0, 2.0], [-2.0, 2.0]],
             [12, 12, 8],
             partition: [[0, 1], [2]],
@@ -374,7 +373,7 @@ public class TestSliderValidation
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSlider(
-                TestFixtures.SinSum3D, 3,
+                TestFixtures.SinSum3D,
                 [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
                 [5, 5, 5],
                 partition: [[0], [1]], // missing dim 2
@@ -387,7 +386,7 @@ public class TestSliderValidation
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSlider(
-                TestFixtures.SinSum3D, 3,
+                TestFixtures.SinSum3D,
                 [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
                 [5, 5, 5],
                 partition: [[0, 1], [1, 2]], // dim 1 appears twice
@@ -399,7 +398,7 @@ public class TestSliderValidation
     public void TestEvalBeforeBuild()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -571,7 +570,7 @@ public class TestSliderSerialization
     public void TestSaveBeforeBuildRaises()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -626,7 +625,7 @@ public class TestSliderRepr
     public void TestReprUnbuilt()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [11, 11, 11],
             partition: [[0], [1], [2]],
@@ -652,7 +651,7 @@ public class TestSliderRepr
     public void TestStrUnbuilt()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [1.0, 3.0]],
             [11, 11, 11],
             partition: [[0], [1], [2]],
@@ -695,7 +694,7 @@ public class TestSliderErrorEstimation
     {
         // Separable sin sum with partition [[0],[1],[2]] should have tiny error.
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [12, 12, 12],
             partition: [[0], [1], [2]],
@@ -712,7 +711,7 @@ public class TestSliderErrorEstimation
     {
         // Coupled polynomial with appropriate partition should have small error.
         var slider = new ChebyshevSlider(
-            SliderTestFunctions.Coupled2dPlus1d, 3,
+            SliderTestFunctions.Coupled2dPlus1d,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [12, 12, 6],
             partition: [[0, 1], [2]],
@@ -729,7 +728,7 @@ public class TestSliderErrorEstimation
     {
         // Slider error_estimate() should equal sum of individual slide estimates.
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [12, 12, 12],
             partition: [[0], [1], [2]],
@@ -748,7 +747,7 @@ public class TestSliderErrorEstimation
     {
         // error_estimate() should raise if not built.
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -820,7 +819,7 @@ public class TestSliderCoverageGaps
         }
 
         var slider = new ChebyshevSlider(
-            f, 8,
+            f,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0],
              [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [3, 3, 3, 3, 3, 3, 3, 3],
@@ -848,7 +847,7 @@ public class TestSliderValidationCSharp
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSlider(
-                TestFixtures.SinSum3D, 3,
+                TestFixtures.SinSum3D,
                 [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
                 [5, 5, 5],
                 partition: [[0], [1], [5]], // dim 5 out of range
@@ -861,7 +860,7 @@ public class TestSliderValidationCSharp
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSlider(
-                TestFixtures.SinSum3D, 3,
+                TestFixtures.SinSum3D,
                 [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
                 [5, 5, 5],
                 partition: [[-1], [0], [1]], // negative dim
@@ -873,7 +872,7 @@ public class TestSliderValidationCSharp
     public void TestEvalMultiBeforeBuild()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -914,7 +913,7 @@ public class TestSliderValidationCSharp
         }
 
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             [[-1.0, 1.0], [-1.0, 1.0]],
             [4, 4],
             partition: [[0], [1]],
@@ -937,7 +936,7 @@ public class TestSliderValidationCSharp
         }
 
         var slider = new ChebyshevSlider(
-            F, 2,
+            F,
             [[-1.0, 1.0], [-1.0, 1.0]],
             [4, 4],
             partition: [[0], [1]],
@@ -954,7 +953,7 @@ public class TestSliderValidationCSharp
     public void TestExtrudeBeforeBuildRaises()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -968,7 +967,7 @@ public class TestSliderValidationCSharp
     public void TestSliceBeforeBuildRaises()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [5, 5, 5],
             partition: [[0], [1], [2]],
@@ -993,7 +992,7 @@ public class TestSliderValidationCSharp
     {
         // Building twice should just overwrite previous state.
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [8, 8, 8],
             partition: [[0], [1], [2]],
@@ -1251,7 +1250,7 @@ public class TestSliderEvalCSharp
     {
         // 3rd derivative of sin(x) within a single-dim slide.
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [1.0, 3.0]],
             [12, 10, 10],
             partition: [[0], [1], [2]],
@@ -1293,7 +1292,7 @@ public class TestSliderPropertiesCSharp
         // Mutating the original domain array should not affect the slider.
         double[][] domain = [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]];
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3, domain, [5, 5, 5],
+            TestFixtures.SinSum3D, domain, [5, 5, 5],
             partition: [[0], [1], [2]], pivotPoint: [0.0, 0.0, 0.0]);
         domain[0][0] = 999.0;
         Assert.Equal(-1.0, slider.Domain[0][0]);
@@ -1304,7 +1303,7 @@ public class TestSliderPropertiesCSharp
     {
         int[] nNodes = [5, 5, 5];
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]], nNodes,
             partition: [[0], [1], [2]], pivotPoint: [0.0, 0.0, 0.0]);
         nNodes[0] = 999;
@@ -1316,7 +1315,7 @@ public class TestSliderPropertiesCSharp
     {
         double[] pivot = [0.0, 0.0, 0.0];
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]], [5, 5, 5],
             partition: [[0], [1], [2]], pivotPoint: pivot);
         pivot[0] = 999.0;
@@ -1328,7 +1327,7 @@ public class TestSliderPropertiesCSharp
     {
         int[][] partition = [[0], [1], [2]];
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]], [5, 5, 5],
             partition: partition, pivotPoint: [0.0, 0.0, 0.0]);
         partition[0][0] = 999;
@@ -1369,7 +1368,7 @@ public class TestSliderPropertiesCSharp
     public void TestMaxDerivativeOrderDefault()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]], [5, 5, 5],
             partition: [[0], [1], [2]], pivotPoint: [0.0, 0.0, 0.0]);
         Assert.Equal(2, slider.MaxDerivativeOrder);
@@ -1379,7 +1378,7 @@ public class TestSliderPropertiesCSharp
     public void TestMaxDerivativeOrderCustom()
     {
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]], [5, 5, 5],
             partition: [[0], [1], [2]], pivotPoint: [0.0, 0.0, 0.0],
             maxDerivativeOrder: 4);
@@ -1401,7 +1400,7 @@ public class TestSliderErrorEstimationCSharp
     {
         // Calling ErrorEstimate twice should return the exact same value (cached).
         var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
+            TestFixtures.SinSum3D,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [10, 10, 10],
             partition: [[0], [1], [2]],

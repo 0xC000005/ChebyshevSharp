@@ -146,7 +146,6 @@ public class ChebyshevApproximation
     /// Create a new ChebyshevApproximation.
     /// </summary>
     /// <param name="function">Function to approximate: f(point) -> double.</param>
-    /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
@@ -161,7 +160,6 @@ public class ChebyshevApproximation
     /// </remarks>
     public ChebyshevApproximation(
         Func<double[], double> function,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2,
@@ -169,11 +167,11 @@ public class ChebyshevApproximation
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
-        ValidateFixedGridArguments(nameof(ChebyshevApproximation), numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(nameof(ChebyshevApproximation), domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
         Function = function;
-        NumDimensions = numDimensions;
+        NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
@@ -199,7 +197,6 @@ public class ChebyshevApproximation
     /// Create a new ChebyshevApproximation with optional error-driven auto-N construction.
     /// </summary>
     /// <param name="function">Function to approximate: f(point) -&gt; double.</param>
-    /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension; null entries signal auto-N for that dim. Pass null to make every dim auto-N (requires errorThreshold).</param>
     /// <param name="errorThreshold">Finite positive target supremum-norm error. Required if any nNodes entry is null.</param>
@@ -215,7 +212,6 @@ public class ChebyshevApproximation
     /// </remarks>
     public ChebyshevApproximation(
         Func<double[], double> function,
-        int numDimensions,
         double[][] domain,
         int?[]? nNodes = null,
         double? errorThreshold = null,
@@ -231,7 +227,7 @@ public class ChebyshevApproximation
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
         AdaptiveBuild.ValidateErrorThreshold(errorThreshold);
 
-        ValidateDomainArguments(nameof(ChebyshevApproximation), numDimensions, domain);
+        ValidateDomainArguments(nameof(ChebyshevApproximation), domain);
 
         // Normalize nNodes: null array means "all dims auto-N"
         int?[] resolved;
@@ -240,14 +236,14 @@ public class ChebyshevApproximation
             if (errorThreshold == null)
                 throw new ArgumentException(
                     "Must provide either nNodes (explicit) or errorThreshold (auto-N). Got neither.");
-            resolved = new int?[numDimensions];
+            resolved = new int?[domain.Length];
         }
         else
         {
             resolved = (int?[])nNodes.Clone();
-            if (resolved.Length != numDimensions)
+            if (resolved.Length != domain.Length)
                 throw new ArgumentException(
-                    $"len(nNodes)={resolved.Length} must equal numDimensions={numDimensions}");
+                    $"len(nNodes)={resolved.Length} must equal numDimensions={domain.Length}");
             if (resolved.Any(n => n <= 0))
                 throw new ArgumentException("Explicit nNodes entries must be positive.", nameof(nNodes));
             if (resolved.Any(n => n == null) && errorThreshold == null)
@@ -256,7 +252,7 @@ public class ChebyshevApproximation
         }
 
         Function = function;
-        NumDimensions = numDimensions;
+        NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         ErrorThreshold = errorThreshold;
         MaxN = maxN;
@@ -270,8 +266,8 @@ public class ChebyshevApproximation
         {
             _nNodes = resolved.Select(n => n!.Value).ToArray();
             ValidateNodeCounts(nameof(ChebyshevApproximation), _nNodes);
-            _nodeArrays = new double[numDimensions][];
-            for (int d = 0; d < numDimensions; d++)
+            _nodeArrays = new double[domain.Length][];
+            for (int d = 0; d < domain.Length; d++)
                 _nodeArrays[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], _nNodes[d]);
         }
         else
@@ -312,7 +308,6 @@ public class ChebyshevApproximation
     {
         return new ChebyshevApproximation(
             Function!,
-            NumDimensions,
             _domain,
             nNodes: OriginalNNodes,
             errorThreshold: ErrorThreshold,
@@ -621,7 +616,7 @@ public class ChebyshevApproximation
         int maxN = 64)
     {
         var cheb = new ChebyshevApproximation(
-            function, 1, new[] { new[] { domain.lo, domain.hi } },
+            function, new[] { new[] { domain.lo, domain.hi } },
             nNodes: null, errorThreshold: errorThreshold, maxN: maxN);
         cheb.Build();
         return cheb._nNodes[0];
@@ -749,7 +744,7 @@ public class ChebyshevApproximation
 
         var (domain, nNodes, tensor) = Internal.PcbFormat.ReadApproximationBody(r);
         Internal.ModelFile.CheckMatrixSize([nNodes]);
-        var obj = FromValues(tensor, domain.Length, domain, nNodes, maxDerivativeOrder);
+        var obj = FromValues(tensor, domain, nNodes, maxDerivativeOrder);
         obj._constructorType = "load";
         return obj;
     }
@@ -760,7 +755,7 @@ public class ChebyshevApproximation
             state.MaxDerivativeOrder = maxDerivativeOrder ?? state.MaxDerivativeOrder;
             Internal.ModelFile.CheckMatrixSize([state.NNodes]);
             var obj = FromValues(
-                state.TensorValues, state.NumDimensions, state.Domain, state.NNodes, state.MaxDerivativeOrder);
+                state.TensorValues, state.Domain, state.NNodes, state.MaxDerivativeOrder);
 
             if (state.OriginalNNodes is { Length: > 0 } requested)
             {
@@ -794,15 +789,15 @@ public class ChebyshevApproximation
     /// <summary>
     /// Generate Chebyshev nodes without evaluating any function.
     /// </summary>
-    /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Lower and upper bounds for each dimension.</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <returns>A <see cref="NodeInfo"/> containing per-dimension nodes, the full Cartesian grid, and the tensor shape.</returns>
     /// <exception cref="ArgumentException">If dimensions, domains, or node counts are invalid, or if the full grid is too large to materialize.</exception>
-    public static NodeInfo Nodes(int numDimensions, double[][] domain, int[] nNodes)
+    public static NodeInfo Nodes(double[][] domain, int[] nNodes)
     {
-        ValidateFixedGridArguments(nameof(Nodes), numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(nameof(Nodes), domain, nNodes);
 
+        int numDimensions = domain.Length;
         int totalPoints = TensorShape.Length(nNodes, nameof(Nodes));
 
         double[][] nodesPerDim = new double[numDimensions][];
@@ -838,7 +833,6 @@ public class ChebyshevApproximation
     /// Create an interpolant from pre-computed function values.
     /// </summary>
     /// <param name="tensorValues">Flat row-major tensor of values sampled on <see cref="Nodes"/>.</param>
-    /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Lower and upper bounds for each dimension.</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support.</param>
@@ -846,16 +840,16 @@ public class ChebyshevApproximation
     /// <exception cref="ArgumentException">If the tensor length does not match the grid shape or contains NaN/Infinity.</exception>
     public static ChebyshevApproximation FromValues(
         double[] tensorValues,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2)
     {
         // Validation
         ArgumentNullException.ThrowIfNull(tensorValues);
-        ValidateFixedGridArguments(nameof(FromValues), numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(nameof(FromValues), domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
+        int numDimensions = domain.Length;
         int expectedTotal = TensorShape.Length(nNodes, nameof(FromValues));
 
         if (tensorValues.Length != expectedTotal)
@@ -1324,30 +1318,24 @@ public class ChebyshevApproximation
 
     private static void ValidateFixedGridArguments(
         string caller,
-        int numDimensions,
         double[][] domain,
         int[] nNodes)
     {
-        ValidateDomainArguments(caller, numDimensions, domain);
+        ValidateDomainArguments(caller, domain);
         ArgumentNullException.ThrowIfNull(nNodes);
-        if (nNodes.Length != numDimensions)
+        if (nNodes.Length != domain.Length)
             throw new ArgumentException(
-                $"len(nNodes)={nNodes.Length} must equal numDimensions={numDimensions}");
+                $"len(nNodes)={nNodes.Length} must equal numDimensions={domain.Length}");
         ValidateNodeCounts(caller, nNodes);
     }
 
-    private static void ValidateDomainArguments(string caller, int numDimensions, double[][] domain)
+    private static void ValidateDomainArguments(string caller, double[][] domain)
     {
-        if (numDimensions <= 0)
-            throw new ArgumentException($"{caller} requires numDimensions to be positive, got {numDimensions}");
-
         ArgumentNullException.ThrowIfNull(domain);
+        if (domain.Length == 0)
+            throw new ArgumentException($"{caller} requires at least one dimension", nameof(domain));
 
-        if (domain.Length != numDimensions)
-            throw new ArgumentException(
-                $"len(domain)={domain.Length} must equal numDimensions={numDimensions}");
-
-        for (int d = 0; d < numDimensions; d++)
+        for (int d = 0; d < domain.Length; d++)
         {
             if (domain[d] is null)
                 throw new ArgumentException($"domain[{d}] must contain exactly two bounds [lo, hi]", nameof(domain));

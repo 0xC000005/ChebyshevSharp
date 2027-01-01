@@ -172,7 +172,6 @@ public sealed class DynamicChebyshevAmericanOptionPricer
     {
         var approximation = new ChebyshevApproximation(
             point => continuation(point[0]),
-            numDimensions: 1,
             domain: [[settings.SpotLower, settings.SpotUpper]],
             nNodes: [settings.SpotNodeCount],
             maxDerivativeOrder: 2);

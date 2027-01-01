@@ -59,7 +59,6 @@ public sealed class DynamicChebyshevCallablePricer
 
             var approximation = new ChebyshevApproximation(
                 point => Continuation(request, current, next, point[0], nextContinuation, nextKink),
-                numDimensions: 1,
                 domain: [[-halfWidth, halfWidth]],
                 nNodes: [_stateNodes]);
             approximation.Build();

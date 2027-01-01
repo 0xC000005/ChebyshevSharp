@@ -14,7 +14,7 @@ public class TestTtFullIntegrate
         // f(x, y) = sin(x) * cos(y) over [-1, 1]^2.
         // ∫∫ = (∫sin) (∫cos) = 0 * (2 sin 1) = 0.
         static double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12 });
         tt.Build(seed: 42);
@@ -27,7 +27,7 @@ public class TestTtFullIntegrate
     {
         // f = 7 over [0, 2] x [0, 3] integrates to 7 * 6 = 42.
         static double F(double[] x) => 7.0;
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 3.0 } },
             new[] { 4, 4 });
         tt.Build(seed: 42);
@@ -51,7 +51,7 @@ public class TestTtFullIntegrate
             new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 },
             new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }
         };
-        var tt = new ChebyshevTT(F, 5, domain, new[] { 10, 10, 10, 10, 10 });
+        var tt = new ChebyshevTT(F, domain, new[] { 10, 10, 10, 10, 10 });
         tt.Build(seed: 42);
         double cheb = (double)tt.Integrate();
         // sqrt(pi) * erf(1)
@@ -65,7 +65,7 @@ public class TestTtFullIntegrate
     {
         // f(x, y) = x * y; ∫∫ = 0 over [-1, 1]^2.
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
         tt.Build(method: "svd");
@@ -78,13 +78,13 @@ public class TestTtFullIntegrate
     {
         // integrate(dims=[0, 1]) == integrate(dims=[1, 0]) (full integration).
         static double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
-        var ttA = new ChebyshevTT(F, 2,
+        var ttA = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         ttA.Build(seed: 42);
         double a = (double)ttA.Integrate(dims: new[] { 0, 1 });
 
-        var ttB = new ChebyshevTT(F, 2,
+        var ttB = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
         ttB.Build(seed: 42);
@@ -115,7 +115,7 @@ public class TestTtPartialIntegrate
     public void Test_returns_tt_with_correct_shape()
     {
         static double F(double[] x) => x[0] + x[1] + x[2];
-        var tt = new ChebyshevTT(F, 3,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 });
         tt.Build(seed: 42);
@@ -132,7 +132,7 @@ public class TestTtPartialIntegrate
         // Integrate over dim 0 (no left neighbor). f(x, y) = x * y.
         // ∫_{-1}^{1} x dx = 0, so result(y) ≈ 0 for all y.
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 6 });
         tt.Build(seed: 42);
@@ -146,7 +146,7 @@ public class TestTtPartialIntegrate
         // Integrate over last dim (no right neighbor). f(x, y) = x * y.
         // ∫_{-1}^{1} y dy = 0, so result(x) ≈ 0.
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 4 });
         tt.Build(seed: 42);
@@ -161,11 +161,11 @@ public class TestTtPartialIntegrate
         // Note: after integrate([1]) returns a 2D TT over (orig_dim_0, orig_dim_2),
         // its "dim 0" is original dim 0 — so chained integrate([0]) is correct.
         static double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]) * (1 + x[2] * x[2]);
-        var ttA = new ChebyshevTT(F, 3,
+        var ttA = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 });
         ttA.Build(seed: 42);
-        var ttB = new ChebyshevTT(F, 3,
+        var ttB = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 });
         ttB.Build(seed: 42);
@@ -186,7 +186,7 @@ public class TestTtPartialIntegrate
     {
         // ∫_0^1 x dx = 0.5 over [-1, 1].
         static double F(double[] x) => x[0];
-        var tt = new ChebyshevTT(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(F, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build(seed: 42);
         var result = (double)tt.Integrate(
             dims: new[] { 0 },
@@ -198,7 +198,7 @@ public class TestTtPartialIntegrate
     public void Test_sub_interval_bounds_away_from_zero()
     {
         // ∫_3^4 x^2 y dx at y = 2 is 74/3.
-        var tt = new ChebyshevTT(x => x[0] * x[0] * x[1], 2, [[2, 5], [1, 3]], [5, 4]);
+        var tt = new ChebyshevTT(x => x[0] * x[0] * x[1], [[2, 5], [1, 3]], [5, 4]);
         tt.Build(seed: 42);
         var result = (ChebyshevTT)tt.Integrate(dims: [0], bounds: [(3.0, 4.0)]);
         Assert.Equal(74.0 / 3.0, result.Eval([2.0]), tolerance: 1e-9);
@@ -208,7 +208,7 @@ public class TestTtPartialIntegrate
     public void Test_descriptor_preserved_on_partial_result()
     {
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 });
         tt.Build(seed: 42);
@@ -223,7 +223,7 @@ public class TestTtPartialIntegrate
         // Result of partial integrate must be a fully-functional TT:
         // Eval, EvalBatch, and recursive Integrate all work.
         static double F(double[] x) => x[0] * x[1] + x[0];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
         tt.Build(seed: 42);
@@ -245,7 +245,7 @@ public class TestTtIntegrateValidation
     private static ChebyshevTT Make2D()
     {
         static double F(double[] x) => x[0];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 });
         tt.Build(seed: 42);
@@ -256,7 +256,7 @@ public class TestTtIntegrateValidation
     public void Test_unbuilt_tt_raises()
     {
         static double F(double[] x) => x[0];
-        var tt = new ChebyshevTT(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(F, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         // Don't build.
         Assert.Throws<InvalidOperationException>(() => tt.Integrate());
     }
@@ -273,7 +273,7 @@ public class TestTtIntegrateValidation
     public void Test_bounds_outside_domain_raises()
     {
         static double F(double[] x) => x[0];
-        var tt = new ChebyshevTT(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(F, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build(seed: 42);
         Assert.Throws<ArgumentException>(() =>
             tt.Integrate(
@@ -303,7 +303,7 @@ public class TestTtIntegrateCrossClass
     {
         // Partial-integrate result should preserve build mode (D3).
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
         tt.Build(method: "cross", seed: 42);
@@ -316,7 +316,7 @@ public class TestTtIntegrateCrossClass
     public void Test_build_mode_preserved_svd()
     {
         static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
         tt.Build(method: "svd");
@@ -334,14 +334,14 @@ public class TestTtIntegrateCrossClass
 
         // ChebyshevApproximation
         var cheb = new ChebyshevApproximation(
-            x => 1.0, 2, domain, new[] { 4, 4 });
+            x => 1.0, domain, new[] { 4, 4 });
         cheb.Build();
         TestFixtures.AssertClose(expected, (double)cheb.Integrate(),
             rtol: 1e-10, atol: 1e-10);
 
         // ChebyshevSpline (no knots — single piece behaves like Approximation)
         var spline = new ChebyshevSpline(
-            x => 1.0, 2, domain, new[] { 4, 4 },
+            x => 1.0, domain, new[] { 4, 4 },
             new[] { Array.Empty<double>(), Array.Empty<double>() });
         spline.Build();
         TestFixtures.AssertClose(expected, (double)spline.Integrate(),
@@ -349,7 +349,7 @@ public class TestTtIntegrateCrossClass
 
         // ChebyshevSlider
         var slider = new ChebyshevSlider(
-            x => 1.0, 2, domain, new[] { 4, 4 },
+            x => 1.0, domain, new[] { 4, 4 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 1.0, 1.5 });
         slider.Build();
@@ -357,7 +357,7 @@ public class TestTtIntegrateCrossClass
             rtol: 1e-10, atol: 1e-10);
 
         // ChebyshevTT
-        var tt = new ChebyshevTT(x => 1.0, 2, domain, new[] { 4, 4 });
+        var tt = new ChebyshevTT(x => 1.0, domain, new[] { 4, 4 });
         tt.Build(seed: 42);
         TestFixtures.AssertClose(expected, (double)tt.Integrate(),
             rtol: 1e-10, atol: 1e-10);

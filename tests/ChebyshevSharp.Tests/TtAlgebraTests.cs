@@ -46,8 +46,8 @@ public class BinaryAlgebraTests
     [Fact]
     public void Test_add_incompatible_domain_raises()
     {
-        var ttF = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        var ttG = new ChebyshevTT(p => p[0], 1, new[] { new[] { 0.0, 2.0 } }, new[] { 4 });
+        var ttF = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var ttG = new ChebyshevTT(p => p[0], new[] { new[] { 0.0, 2.0 } }, new[] { 4 });
         ttF.Build();
         ttG.Build();
         Assert.Throws<ArgumentException>(() => { var _ = ttF + ttG; });
@@ -56,8 +56,8 @@ public class BinaryAlgebraTests
     [Fact]
     public void Test_add_incompatible_n_nodes_raises()
     {
-        var ttF = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        var ttG = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttF = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var ttG = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         ttF.Build();
         ttG.Build();
         Assert.Throws<ArgumentException>(() => { var _ = ttF + ttG; });
@@ -66,8 +66,8 @@ public class BinaryAlgebraTests
     [Fact]
     public void Test_add_function_is_null_on_result()
     {
-        var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var ttA = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var ttB = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         ttA.Build();
         ttB.Build();
         var result = ttA + ttB;
@@ -79,7 +79,7 @@ public class BinaryAlgebraTests
     {
         ChebyshevTT MakeTt(double coef)
         {
-            var tt = new ChebyshevTT(p => coef * (p[0] + p[1]), 2,
+            var tt = new ChebyshevTT(p => coef * (p[0] + p[1]),
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 6, 6 }, maxRank: 4);
             tt.Build();
@@ -111,8 +111,8 @@ public class BinaryInPlaceTests
     [Fact]
     public void Test_add_in_place_matches_functional()
     {
-        var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttA = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttB = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         ttA.Build();
         ttB.Build();
         double[] xs = { -0.5, 0.0, 0.5 };
@@ -125,8 +125,8 @@ public class BinaryInPlaceTests
     [Fact]
     public void Test_sub_in_place_matches_functional()
     {
-        var ttA = new ChebyshevTT(p => p[0] + 1.0, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttA = new ChebyshevTT(p => p[0] + 1.0, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttB = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         ttA.Build();
         ttB.Build();
         var functional = ttA - ttB;
@@ -137,8 +137,8 @@ public class BinaryInPlaceTests
     [Fact]
     public void Test_add_in_place_grid_mismatch_raises()
     {
-        var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+        var ttA = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var ttB = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         ttA.Build();
         ttB.Build();
         Assert.Throws<ArgumentException>(() => ttA.AddInPlace(ttB));
@@ -151,9 +151,9 @@ public class RoundingTests
     public void Test_round_in_place_shrinks_rank_without_losing_accuracy()
     {
         // Build a sum that has artificially high rank, then round.
-        var ttA = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Sin(p[1]), 2,
+        var ttA = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Sin(p[1]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 }, maxRank: 8);
-        var ttB = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Sin(p[1]), 2,
+        var ttB = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Sin(p[1]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 }, maxRank: 8);
         ttA.Build();
         ttB.Build();
@@ -190,7 +190,7 @@ public class ScalarAlgebraTests
     [Fact]
     public void Test_scalar_mul_returns_tt()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
         var result = tt * 2.5;
         Assert.IsType<ChebyshevTT>(result);
@@ -218,7 +218,7 @@ public class ScalarAlgebraTests
     [Fact]
     public void Test_truediv_scalar()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
         var result = tt / 2.0;
         TestFixtures.AssertClose(0.2, result.Eval(new[] { 0.4 }), atol: 1e-10);
@@ -257,7 +257,7 @@ public class ScalarAlgebraTests
     [Fact]
     public void Test_unary_neg()
     {
-        var tt = new ChebyshevTT(p => Math.Sin(p[0]), 1,
+        var tt = new ChebyshevTT(p => Math.Sin(p[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         tt.Build();
         var neg = -tt;
@@ -284,7 +284,7 @@ public class ScalarAlgebraTests
     [Fact]
     public void Test_unbuilt_scalar_operations_raise_invalid_operation()
     {
-        var tt = new ChebyshevTT(p => p[0] + p[1], 2,
+        var tt = new ChebyshevTT(p => p[0] + p[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
 
         Assert.Throws<InvalidOperationException>(() => { var _ = tt * 2.0; });
@@ -310,7 +310,6 @@ public class ScalarInPlaceTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5 },
             maxRank: 3,
@@ -322,7 +321,7 @@ public class ScalarInPlaceTests
     [Fact]
     public void Test_scalar_mul_in_place_mutates()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
         double before = tt.Eval(new[] { 0.5 });
         tt.ScalarMulInPlace(2.0);
@@ -332,7 +331,7 @@ public class ScalarInPlaceTests
     [Fact]
     public void Test_scalar_div_in_place()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
         tt.ScalarDivInPlace(4.0);
         TestFixtures.AssertClose(0.2, tt.Eval(new[] { 0.8 }), atol: 1e-10);
@@ -341,7 +340,7 @@ public class ScalarInPlaceTests
     [Fact]
     public void Test_scalar_div_in_place_by_zero_raises()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
         Assert.Throws<DivideByZeroException>(() => tt.ScalarDivInPlace(0.0));
     }
@@ -369,7 +368,7 @@ public class ScalarInPlaceTests
     [Fact]
     public void Test_negate_in_place()
     {
-        var tt = new ChebyshevTT(p => p[0] + 1.0, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
+        var tt = new ChebyshevTT(p => p[0] + 1.0, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         tt.Build();
         double before = tt.Eval(new[] { 0.3 });
         tt.NegateInPlace();
@@ -386,9 +385,9 @@ public class TtAlgebraCoverageTests
         // Verifies both the algorithm AND that the represented function adds linearly.
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var nNodes = new[] { 8, 8, 8 };
-        var ttA = new ChebyshevTT(p => Math.Sin(p[0]) + 0.5 * p[1], 3, domain, nNodes,
+        var ttA = new ChebyshevTT(p => Math.Sin(p[0]) + 0.5 * p[1], domain, nNodes,
             tolerance: 1e-8, maxRank: 6);
-        var ttB = new ChebyshevTT(p => Math.Cos(p[2]) * p[0], 3, domain, nNodes,
+        var ttB = new ChebyshevTT(p => Math.Cos(p[2]) * p[0], domain, nNodes,
             tolerance: 1e-8, maxRank: 6);
         ttA.Build(seed: 11);
         ttB.Build(seed: 13);
@@ -412,10 +411,10 @@ public class TtAlgebraCoverageTests
     [Fact]
     public void Test_binary_op_raises_on_num_dim_mismatch()
     {
-        var tt2D = new ChebyshevTT(p => p[0] + p[1], 2,
+        var tt2D = new ChebyshevTT(p => p[0] + p[1],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 },
             tolerance: 1e-4, maxRank: 3);
-        var tt3D = new ChebyshevTT(p => p[0], 3,
+        var tt3D = new ChebyshevTT(p => p[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 }, tolerance: 1e-4, maxRank: 3);
         tt2D.Build(seed: 1);
@@ -534,7 +533,7 @@ public class TensorTrainAlgebraKernelTests
     {
         var tt = new ChebyshevTT(
             x => (1 + 0.7 * x[0] * x[1]) * (1 + 0.4 * x[2] * x[3]),
-            4, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]], [3, 3, 3, 3], maxRank: 2, tolerance: 1e-12);
+            [[-1, 1], [-1, 1], [-1, 1], [-1, 1]], [3, 3, 3, 3], maxRank: 2, tolerance: 1e-12);
         tt.Build(method: "svd");
         var reordered = tt.Reorder([0, 2, 1, 3], maxRank: 4);
 

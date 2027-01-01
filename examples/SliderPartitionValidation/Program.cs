@@ -37,7 +37,6 @@ double denseGiB = denseValues * sizeof(double) / (1024.0 * 1024.0 * 1024.0);
 
 var grouped = new ChebyshevSlider(
     function: PairwiseModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     partition: groupedPartition,
@@ -45,7 +44,6 @@ var grouped = new ChebyshevSlider(
 
 var singletons = new ChebyshevSlider(
     function: PairwiseModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     partition: singletonPartition,

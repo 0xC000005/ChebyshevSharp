@@ -8,7 +8,6 @@ public class SplinePublicStateOwnershipTests
     {
         var spline = new ChebyshevSpline(
             p => p[0] * p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { new[] { 0.0 } });
@@ -62,7 +61,6 @@ public class SplinePublicStateOwnershipTests
                     ? 100.0 + p[0]
                     : double.NaN;
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
@@ -129,7 +127,6 @@ public class SplinePublicStateOwnershipTests
     {
         var spline = new ChebyshevSpline(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             knots: new[] { Array.Empty<double>() },
@@ -181,7 +178,6 @@ public class SplinePublicStateOwnershipTests
     {
         var spline = new ChebyshevSpline(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
             knots: new[] { new[] { 0.0 } });
@@ -198,7 +194,6 @@ public class SplinePublicStateOwnershipTests
     {
         var spline = new ChebyshevSpline(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 4 } },
             knots: new[] { new[] { 0.0 } });
@@ -215,7 +210,6 @@ public class SplinePublicStateOwnershipTests
     {
         var spline = new ChebyshevSpline(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { Array.Empty<double>() });

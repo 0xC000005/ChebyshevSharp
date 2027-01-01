@@ -8,7 +8,7 @@ public class CrossAcceptanceTests
     public void OppositeColumnsDoNotHideRankTwo(int n, int seed)
     {
         // Opposite y nodes give the same column. Other columns reveal rank two.
-        var tt = new ChebyshevTT(x => x[0] + x[1] * x[1], 2,
+        var tt = new ChebyshevTT(x => x[0] + x[1] * x[1],
             [[-1, 1], [-1, 1]], [n, n], maxRank: 2);
         tt.Build(seed: seed);
         Assert.Equal(0.84, tt.Eval([0.2, 0.8]), 12);
@@ -20,7 +20,7 @@ public class CrossAcceptanceTests
         static double F(double[] x) => x.Sum() + 0.1 * x[0] * x[1] * x[2]
             + 0.03 * x[1] * x[1] + 0.01 * x[0] * x[0] * x[2] * x[2];
         const double tolerance = 0.00175;
-        var tt = new ChebyshevTT(F, 3, [[-1, 1], [-1, 1], [-1, 1]], [4, 4, 4],
+        var tt = new ChebyshevTT(F, [[-1, 1], [-1, 1], [-1, 1]], [4, 4, 4],
             maxRank: 2, maxSweeps: 1, tolerance: tolerance);
         tt.Build(seed: 5);
         double[] nodes = Enumerable.Range(0, 4).Select(i => Math.Cos((2 * i + 1) * Math.PI / 8)).ToArray();
@@ -46,7 +46,7 @@ public class CrossAcceptanceTests
     [Fact]
     public void SeparateSampleCanRejectAnApparentSuccess()
     {
-        var tt = new ChebyshevTT(x => 1 / (1 + Math.Pow(x.Sum(), 2)), 3,
+        var tt = new ChebyshevTT(x => 1 / (1 + Math.Pow(x.Sum(), 2)),
             [[-1, 1], [-1, 1], [-1, 1]], [9, 9, 9], maxRank: 20, maxSweeps: 1, tolerance: 1e-8);
         tt.Build(seed: 15);
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
@@ -66,7 +66,7 @@ public class CrossAcceptanceTests
     {
         // Only the upper right corner is nonzero. Seed 3 misses it during selection.
         static double F(double[] x) => x.Min() > 0.95 ? 1 : 0;
-        var tt = new ChebyshevTT(F, 2, [[-1, 1], [-1, 1]], [9, 9], maxRank: 2);
+        var tt = new ChebyshevTT(F, [[-1, 1], [-1, 1]], [9, 9], maxRank: 2);
         tt.Build(seed: 3);
         double corner = Math.Cos(Math.PI / 18);
         Assert.Equal(1, tt.Eval([corner, corner]), 12);
@@ -79,7 +79,7 @@ public class CrossAcceptanceTests
     [InlineData(10, "stagnation")]
     public void RankCapPreventsConvergence(int sweeps, string reason)
     {
-        var tt = new ChebyshevTT(x => 1 + 1e-4 * x[0] * x[1], 2,
+        var tt = new ChebyshevTT(x => 1 + 1e-4 * x[0] * x[1],
             [[-1, 1], [-1, 1]], [6, 6], maxRank: 1, maxSweeps: sweeps);
         tt.Build(seed: 0);
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);

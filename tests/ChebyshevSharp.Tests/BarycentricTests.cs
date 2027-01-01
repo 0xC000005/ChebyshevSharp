@@ -10,7 +10,7 @@ public class TestBuildFiniteValues
         static double F(double[] x) => x[0] > 0.0 ? double.NaN : x[0];
 
         var cheb = new ChebyshevApproximation(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
 
         var ex = Assert.Throws<ArgumentException>(() => cheb.Build());
         Assert.Contains("non-finite", ex.Message);
@@ -24,7 +24,7 @@ public class TestBuildFiniteValues
         static double F(double[] x) => x[0] > 0.9 ? double.PositiveInfinity : x[0];
 
         var cheb = new ChebyshevApproximation(
-            F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
+            F, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
 
         var ex = Assert.Throws<ArgumentException>(() => cheb.Build());
         Assert.Contains("non-finite", ex.Message);
@@ -38,7 +38,7 @@ public class TestBuildFiniteValues
         static double F(double[] x) => x[0] > 0.5 ? double.NaN : x[0];
 
         var spline = new ChebyshevSpline(
-            F, 1, new[] { new[] { -1.0, 1.0 } },
+            F, new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 6 },
             knots: new[] { new[] { 0.0 } });
 
@@ -263,7 +263,7 @@ public class TestEvalMethods
     public void Test_build_required()
     {
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.VectorizedEval([0.5], [0]));
     }
@@ -290,7 +290,6 @@ public class TestBarycentricDifferentiationExactness
 
         var cheb = new ChebyshevApproximation(
             point => Polynomial(point[0]),
-            1,
             [new[] { -2.0, 3.0 }],
             [n],
             maxDerivativeOrder: 2);
@@ -413,7 +412,7 @@ public class TestSerialization
     public void Test_save_before_build_raises()
     {
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [5]);
         string path = Path.GetTempFileName();
         try
         {
@@ -436,7 +435,7 @@ public class TestRepr
     public void Test_repr_unbuilt()
     {
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 2, [new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 }], [11, 11]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 }], [11, 11]);
         string r = cheb.ToReprString();
         Assert.Contains("built=False", r);
         Assert.Contains("dims=2", r);
@@ -456,7 +455,7 @@ public class TestRepr
     public void Test_str_unbuilt()
     {
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 2, [new[] { 0.0, 1.0 }, new[] { 2.0, 3.0 }], [11, 11]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }, new[] { 2.0, 3.0 }], [11, 11]);
         string s = cheb.ToString()!;
         Assert.Contains("not built", s);
         Assert.Contains("2D", s);
@@ -497,7 +496,7 @@ public class TestErrorEstimation
         double[] estimates = new double[nValues.Length];
         for (int i = 0; i < nValues.Length; i++)
         {
-            var cheb = new ChebyshevApproximation(sin1d, 1, [new[] { -1.0, 1.0 }], [nValues[i]]);
+            var cheb = new ChebyshevApproximation(sin1d, [new[] { -1.0, 1.0 }], [nValues[i]]);
             cheb.Build();
             estimates[i] = cheb.ErrorEstimate();
         }
@@ -515,7 +514,7 @@ public class TestErrorEstimation
         // Error estimate should be within 2 orders of magnitude of empirical error.
         static double sin1d(double[] x) => Math.Sin(x[0]);
 
-        var cheb = new ChebyshevApproximation(sin1d, 1, [new[] { -1.0, 1.0 }], [10]);
+        var cheb = new ChebyshevApproximation(sin1d, [new[] { -1.0, 1.0 }], [10]);
         cheb.Build();
 
         double estimate = cheb.ErrorEstimate();
@@ -572,7 +571,7 @@ public class TestErrorEstimation
     {
         // error_estimate() should raise InvalidOperationException if not built.
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [5]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() => cheb.ErrorEstimate());
     }
 
@@ -582,7 +581,7 @@ public class TestErrorEstimation
         // Chebyshev coefficients of x^2 should be c_0=0.5, c_2=0.5, rest ~0.
         static double xSquared(double[] x) => x[0] * x[0];
 
-        var cheb = new ChebyshevApproximation(xSquared, 1, [new[] { -1.0, 1.0 }], [10]);
+        var cheb = new ChebyshevApproximation(xSquared, [new[] { -1.0, 1.0 }], [10]);
         cheb.Build();
 
         // Extract 1D values (the only slice)
@@ -610,7 +609,7 @@ public class TestErrorEstimation
         // With 30 nodes, sin(x) error estimate should be near machine epsilon.
         static double sin1d(double[] x) => Math.Sin(x[0]);
 
-        var cheb = new ChebyshevApproximation(sin1d, 1, [new[] { -1.0, 1.0 }], [30]);
+        var cheb = new ChebyshevApproximation(sin1d, [new[] { -1.0, 1.0 }], [30]);
         cheb.Build();
         Assert.True(cheb.ErrorEstimate() < 1e-14,
             $"Expected error estimate < 1e-14, got {cheb.ErrorEstimate()}");
@@ -628,7 +627,7 @@ public class TestCoverageGaps
     {
         // eval() before build() should raise InvalidOperationException.
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [5]);
+        var cheb = new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.Eval([0.5], [0]));
     }
@@ -638,7 +637,7 @@ public class TestCoverageGaps
     {
         // vectorized_eval_multi() before build() should raise InvalidOperationException.
         static double f(double[] x) => x[0];
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [5]);
+        var cheb = new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
             cheb.VectorizedEvalMulti([0.5], [[0]]));
     }
@@ -668,7 +667,7 @@ public class TestCoverageGaps
         }
 
         var cheb = new ChebyshevApproximation(
-            f, 7,
+            f,
             [
                 new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 },
                 new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 },
@@ -789,7 +788,7 @@ public class TestBoundaryValidation
         Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
                 new double[] { 1.0, 1.0, 1.0, 1.0, 1.0 },
-                1, [new[] { 1.0, 1.0 }], [5]));
+                [new[] { 1.0, 1.0 }], [5]));
     }
 
     /// <summary>
@@ -800,7 +799,7 @@ public class TestBoundaryValidation
     public void Test_single_node_per_dimension()
     {
         static double f(double[] x) => 42.0;
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, 1.0 }], [1]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, 1.0 }], [1]);
         cheb.Build();
         double val = cheb.VectorizedEval([0.5], [0]);
         TestFixtures.AssertClose(42.0, val, rtol: 1e-10);
@@ -811,7 +810,7 @@ public class TestBoundaryValidation
     {
         static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(f, 1, [new[] { 1.0, 1.0 }], [5]));
+            new ChebyshevApproximation(f, [new[] { 1.0, 1.0 }], [5]));
         Assert.Contains("lo=", ex.Message);
         Assert.Contains("strictly less than hi", ex.Message);
     }
@@ -821,7 +820,7 @@ public class TestBoundaryValidation
     {
         static double f(double[] x) => x[0];
         var ex = Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(f, 1, [new[] { -1.0, 1.0 }], [0]));
+            new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [0]));
         Assert.Contains("nNodes", ex.Message);
         Assert.Contains("positive", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -833,7 +832,6 @@ public class TestBoundaryValidation
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(
                 f,
-                1,
                 [new[] { -1.0, 1.0 }],
                 nNodes: [5, 6]));
         Assert.Contains("nNodes", ex.Message);
@@ -847,7 +845,6 @@ public class TestBoundaryValidation
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevApproximation(
                 f,
-                1,
                 [new[] { -1.0, 1.0 }],
                 nNodes: [0]));
         Assert.Contains("nNodes", ex.Message);
@@ -871,7 +868,7 @@ public class TestBuildState
     public void Test_double_build_is_idempotent()
     {
         static double f(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
-        var cheb = new ChebyshevApproximation(f, 2,
+        var cheb = new ChebyshevApproximation(f,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }], [10, 10]);
 
         cheb.Build();
@@ -890,7 +887,7 @@ public class TestBuildState
     public void Test_eval_at_domain_min_exact()
     {
         static double f(double[] x) => Math.Sin(x[0]);
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, Math.PI }], [20]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, Math.PI }], [20]);
         cheb.Build();
 
         double expected = Math.Sin(0.0);
@@ -905,7 +902,7 @@ public class TestBuildState
     public void Test_eval_at_domain_max_exact()
     {
         static double f(double[] x) => Math.Sin(x[0]);
-        var cheb = new ChebyshevApproximation(f, 1, [new[] { 0.0, Math.PI }], [20]);
+        var cheb = new ChebyshevApproximation(f, [new[] { 0.0, Math.PI }], [20]);
         cheb.Build();
 
         double expected = Math.Sin(Math.PI);

@@ -22,7 +22,6 @@ public class TensorTrainCrossValidationTests
         // Same parameters as Python reference: 3D sin sum, SVD, rank 5
         _ttSvd3DSin = new ChebyshevTT(
             x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 },
             maxRank: 5);
@@ -31,7 +30,6 @@ public class TensorTrainCrossValidationTests
         // 3D polynomial, SVD, rank 5
         _ttSvdPoly = new ChebyshevTT(
             x => x[0] * x[0] * x[1] + x[2],
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
@@ -264,7 +262,6 @@ public class TensorTrainCrossValidationTests
         // Pure polynomial x0^2 + x1 — low TT-rank, should be recovered exactly by TT-SVD
         var tt = new ChebyshevTT(
             x => x[0] * x[0] + x[1],
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 },
             maxRank: 10);

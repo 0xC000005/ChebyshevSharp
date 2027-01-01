@@ -58,10 +58,10 @@ public class TestApproxBuildPerf
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var nNodes = new[] { 16, 16 };
 
-        var seqApprox = new ChebyshevApproximation(F, 2, domain, nNodes);
+        var seqApprox = new ChebyshevApproximation(F, domain, nNodes);
         seqApprox.Build();
 
-        var parApprox = new ChebyshevApproximation(F, 2, domain, nNodes, nWorkers: 4);
+        var parApprox = new ChebyshevApproximation(F, domain, nNodes, nWorkers: 4);
         parApprox.Build();
 
         Assert.Equal(seqApprox.TensorValues!.Length, parApprox.TensorValues!.Length);
@@ -77,7 +77,7 @@ public class TestApproxBuildPerf
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var nNodes = new[] { 8, 8 };
 
-        var approx = new ChebyshevApproximation(F, 2, domain, nNodes, progress: counter);
+        var approx = new ChebyshevApproximation(F, domain, nNodes, progress: counter);
         approx.Build();
 
         Assert.Equal(64, counter.LastValue);
@@ -88,7 +88,7 @@ public class TestApproxBuildPerf
     public void Test_progress_null_no_op()
     {
         static double F1D(double[] p) => Math.Sin(p[0]);
-        var approx = new ChebyshevApproximation(F1D, 1,
+        var approx = new ChebyshevApproximation(F1D,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 }, progress: null);
         approx.Build();
         Assert.NotNull(approx.TensorValues);
@@ -100,7 +100,7 @@ public class TestApproxBuildPerf
         var counter = new ProgressCounter();
         var domain = new[] { new[] { -1.0, 1.0 } };
         static double F1D(double[] p) => Math.Sin(p[0]);
-        var approx = new ChebyshevApproximation(F1D, 1, domain, new[] { 5 },
+        var approx = new ChebyshevApproximation(F1D, domain, new[] { 5 },
             nWorkers: null, progress: counter);
         approx.Build();
 
@@ -123,7 +123,7 @@ public class TestApproxBuildPerf
         }
 
         var domain = new[] { new[] { 0.0, 1.0 } };
-        var approx = new ChebyshevApproximation(F2, 1, domain, new[] { 10 }, nWorkers: 4);
+        var approx = new ChebyshevApproximation(F2, domain, new[] { 10 }, nWorkers: 4);
         approx.Build();
         Assert.Equal(10, sharedCounter);  // Each grid point evaluated exactly once.
     }
@@ -167,10 +167,10 @@ public class TestSplineBuildPerf
         var nNodes = new[] { 8, 8 };
         var knots = new[] { new double[] { 0.0 }, new double[] { 0.0 } };
 
-        var seq = new ChebyshevSpline(F, 2, domain, nNodes, knots);
+        var seq = new ChebyshevSpline(F, domain, nNodes, knots);
         seq.Build();
 
-        var par = new ChebyshevSpline(F, 2, domain, nNodes, knots, nWorkers: 4);
+        var par = new ChebyshevSpline(F, domain, nNodes, knots, nWorkers: 4);
         par.Build();
 
         Assert.Equal(seq.Pieces.Length, par.Pieces.Length);
@@ -192,7 +192,7 @@ public class TestSplineBuildPerf
         var nNodes = new[] { 4, 4 };
         var knots = new[] { new double[] { 0.0 }, new double[] { 0.0 } };
 
-        var spline = new ChebyshevSpline(F, 2, domain, nNodes, knots, progress: counter);
+        var spline = new ChebyshevSpline(F, domain, nNodes, knots, progress: counter);
         spline.Build();
 
         // 4 pieces × 16 nodes each = 64 expected.
@@ -212,10 +212,10 @@ public class TestSliderBuildPerf
         var partition = new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } };
         var pivot = new[] { 0.0, 0.0, 0.0 };
 
-        var seq = new ChebyshevSlider(F, 3, domain, nNodes, partition, pivot);
+        var seq = new ChebyshevSlider(F, domain, nNodes, partition, pivot);
         seq.Build();
 
-        var par = new ChebyshevSlider(F, 3, domain, nNodes, partition, pivot, nWorkers: 4);
+        var par = new ChebyshevSlider(F, domain, nNodes, partition, pivot, nWorkers: 4);
         par.Build();
 
         var pt = new[] { 0.3, -0.2, 0.7 };
@@ -234,7 +234,7 @@ public class TestSliderBuildPerf
         // Use a 2D function (F is 3D; safe local lambda avoids IndexOutOfRange).
         static double F2(double[] p) => p[0] + p[1];
 
-        var slider = new ChebyshevSlider(F2, 2, domain, nNodes, partition, pivot, progress: counter);
+        var slider = new ChebyshevSlider(F2, domain, nNodes, partition, pivot, progress: counter);
         slider.Build();
 
         // 2 slides × 4 nodes each = 8 evaluations expected.
@@ -249,7 +249,7 @@ public class TestTtBuildPerf
     {
         var counter = new CountingProgress();
         static double F(double[] p) => Math.Sin(p[0]) + p[1] * p[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 }, maxRank: 5, maxSweeps: 3,
             progress: counter);
@@ -284,7 +284,7 @@ public class TestNWorkersValidation
     public void Test_approx_nworkers_zero_throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(F, 1,
+            new ChebyshevApproximation(F,
                 new[] { new[] { 0.0, 1.0 } }, new[] { 5 }, nWorkers: 0));
     }
 
@@ -292,7 +292,7 @@ public class TestNWorkersValidation
     public void Test_spline_nworkers_minus_two_throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevSpline(F, 1,
+            new ChebyshevSpline(F,
                 new[] { new[] { 0.0, 1.0 } }, new[] { 5 },
                 new[] { Array.Empty<double>() }, nWorkers: -2));
     }
@@ -301,7 +301,7 @@ public class TestNWorkersValidation
     public void Test_slider_nworkers_zero_throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevSlider(F, 1,
+            new ChebyshevSlider(F,
                 new[] { new[] { 0.0, 1.0 } }, new[] { 5 },
                 new[] { new[] { 0 } }, new[] { 0.5 }, nWorkers: 0));
     }

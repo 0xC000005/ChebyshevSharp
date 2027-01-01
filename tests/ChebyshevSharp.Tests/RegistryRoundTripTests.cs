@@ -15,7 +15,6 @@ public class RegistryRoundTripTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         approx.Build();
@@ -40,7 +39,6 @@ public class RegistryRoundTripTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
         tt.Build(seed: 42);
@@ -64,7 +62,6 @@ public class RegistryRoundTripTests
     {
         var spline = new ChebyshevSpline(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
@@ -88,7 +85,6 @@ public class RegistryRoundTripTests
     {
         var slider = new ChebyshevSlider(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },

@@ -13,7 +13,7 @@ internal static class SplineFixtures
     {
         var sp = new ChebyshevSpline(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [15], [[0.0]]);
+            [[-1.0, 1.0]], [15], [[0.0]]);
         sp.Build();
         return sp;
     });
@@ -23,7 +23,7 @@ internal static class SplineFixtures
     {
         var sp = new ChebyshevSpline(
             x => Math.Max(x[0] - 100.0, 0.0) * Math.Exp(-0.05 * x[1]),
-            2, [[80.0, 120.0], [0.25, 1.0]], [15, 15], [[100.0], []]);
+            [[80.0, 120.0], [0.25, 1.0]], [15, 15], [[100.0], []]);
         sp.Build();
         return sp;
     });
@@ -47,7 +47,7 @@ public class TestSplineConstruction
     {
         var sp = new ChebyshevSpline(
             x => Math.Abs(x[0]) + x[1],
-            2, [[-1.0, 1.0], [0.0, 2.0]], [10, 10], [[0.0], [1.0]]);
+            [[-1.0, 1.0], [0.0, 2.0]], [10, 10], [[0.0], [1.0]]);
 
         Assert.Equal(4, sp.NumPieces);  // 2 x 2
         Assert.Equal(new[] { 2, 2 }, sp.Shape);
@@ -59,7 +59,7 @@ public class TestSplineConstruction
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
                 x => x[0],
-                1, [[-1.0, 1.0]], [10], [[2.0]]));
+                [[-1.0, 1.0]], [10], [[2.0]]));
 
         Assert.Contains("not strictly inside", ex.Message);
     }
@@ -70,7 +70,7 @@ public class TestSplineConstruction
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
                 x => x[0],
-                1, [[-1.0, 1.0]], [10], [[0.5, -0.5]]));
+                [[-1.0, 1.0]], [10], [[0.5, -0.5]]));
 
         Assert.Contains("sorted", ex.Message);
     }
@@ -80,7 +80,7 @@ public class TestSplineConstruction
     {
         var sp = new ChebyshevSpline(
             x => x[0] + x[1],
-            2, [[-1.0, 1.0], [-1.0, 1.0]], [10, 10], [[], []]);
+            [[-1.0, 1.0], [-1.0, 1.0]], [10, 10], [[], []]);
 
         Assert.Equal(1, sp.NumPieces);
         Assert.Equal(new[] { 1, 1 }, sp.Shape);
@@ -102,7 +102,7 @@ public class TestSplineBuildRequired
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             sp.Eval([0.5], [0]));
@@ -115,7 +115,7 @@ public class TestSplineBuildRequired
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             sp.ErrorEstimate());
@@ -178,7 +178,7 @@ public class TestSpline1DAccuracy
         // Build global interpolant with same total nodes
         var globalCheb = new ChebyshevApproximation(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [30]);
+            [[-1.0, 1.0]], [30]);
         globalCheb.Build();
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.6];
@@ -424,7 +424,6 @@ public class TestSplineMultipleKnots
     {
         var sp = new ChebyshevSpline(
             x => Math.Abs(x[0] - 1.0) + Math.Abs(x[0] + 1.0) + Math.Abs(x[1]),
-            2,
             [[-3.0, 3.0], [-2.0, 2.0]],
             [10, 10],
             [[-1.0, 1.0], [0.0]]);
@@ -506,12 +505,12 @@ public class TestSplineErrorEstimate
     {
         var sp = new ChebyshevSpline(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [15], [[0.0]]);
+            [[-1.0, 1.0]], [15], [[0.0]]);
         sp.Build();
 
         var globalCheb = new ChebyshevApproximation(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [15]);
+            [[-1.0, 1.0]], [15]);
         globalCheb.Build();
 
         Assert.True(sp.ErrorEstimate() < globalCheb.ErrorEstimate(),
@@ -636,12 +635,12 @@ public class TestSplineVsGlobal
     {
         var globalCheb = new ChebyshevApproximation(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [15]);
+            [[-1.0, 1.0]], [15]);
         globalCheb.Build();
 
         var sp = new ChebyshevSpline(
             x => Math.Abs(x[0]),
-            1, [[-1.0, 1.0]], [15], [[0.0]]);
+            [[-1.0, 1.0]], [15], [[0.0]]);
         sp.Build();
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
@@ -661,12 +660,12 @@ public class TestSplineVsGlobal
     {
         var globalCheb = new ChebyshevApproximation(
             x => Math.Max(x[0] - 100.0, 0.0),
-            1, [[80.0, 120.0]], [15]);
+            [[80.0, 120.0]], [15]);
         globalCheb.Build();
 
         var sp = new ChebyshevSpline(
             x => Math.Max(x[0] - 100.0, 0.0),
-            1, [[80.0, 120.0]], [15], [[100.0]]);
+            [[80.0, 120.0]], [15], [[100.0]]);
         sp.Build();
 
         double[] testPts = [85, 90, 95, 105, 110, 115];
@@ -684,12 +683,12 @@ public class TestSplineVsGlobal
     {
         var globalCheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]),
-            1, [[-1.0, 1.0]], [15]);
+            [[-1.0, 1.0]], [15]);
         globalCheb.Build();
 
         var sp = new ChebyshevSpline(
             x => Math.Sin(x[0]),
-            1, [[-1.0, 1.0]], [15], [[0.0]]);
+            [[-1.0, 1.0]], [15], [[0.0]]);
         sp.Build();
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
@@ -710,12 +709,12 @@ public class TestSplineVsGlobal
     {
         var globalCheb = new ChebyshevApproximation(
             x => Math.Max(x[0], 0.0) * Math.Max(x[0], 0.0),
-            1, [[-1.0, 1.0]], [15]);
+            [[-1.0, 1.0]], [15]);
         globalCheb.Build();
 
         var sp = new ChebyshevSpline(
             x => Math.Max(x[0], 0.0) * Math.Max(x[0], 0.0),
-            1, [[-1.0, 1.0]], [15], [[0.0]]);
+            [[-1.0, 1.0]], [15], [[0.0]]);
         sp.Build();
 
         double[] testPts = [0.1, 0.3, 0.5, 0.7, -0.2, -0.4, -0.8];
@@ -745,7 +744,6 @@ public class TestSplineBatchEvalDerivatives
         static double F(double[] p) => p[0] * (p[1] < 0.0 ? -1.0 : 1.0);
         var sp = new ChebyshevSpline(
             F,
-            2,
             [[-1.0, 1.0], [-1.0, 1.0]],
             [9, 9],
             [[], [0.0]]);
@@ -914,7 +912,7 @@ public class TestSplineBuildRequiredExtended
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             sp.EvalMulti([0.5], [[0]]));
@@ -927,7 +925,7 @@ public class TestSplineBuildRequiredExtended
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
             sp.EvalBatch([[0.5]], [0]));
@@ -940,7 +938,7 @@ public class TestSplineBuildRequiredExtended
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         string path = Path.GetTempFileName();
         try
@@ -971,7 +969,7 @@ public class TestSplineReprStrUnbuilt
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         string r = sp.ToReprString();
         Assert.Contains("built=False", r);
@@ -982,7 +980,7 @@ public class TestSplineReprStrUnbuilt
     {
         var sp = new ChebyshevSpline(
             x => x[0],
-            1, [[-1.0, 1.0]], [10], [[0.0]]);
+            [[-1.0, 1.0]], [10], [[0.0]]);
 
         string s = sp.ToString()!;
         Assert.Contains("not built", s);
@@ -1006,7 +1004,6 @@ public class TestSplineDisplay
     {
         var sp = new ChebyshevSpline(
             x => x.Sum(v => Math.Abs(v)),
-            7,
             [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
             [3, 3, 3, 3, 3, 3, 3],
             [[0.0], [0.0], [0.0], [0.0], [0.0], [0.0], [0.0]]);
@@ -1036,7 +1033,7 @@ public class TestSplineKnotValidation
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
                 x => Math.Abs(x[0]),
-                1, [[-1.0, 1.0]], [15], [[0.5, 0.5]]));
+                [[-1.0, 1.0]], [15], [[0.5, 0.5]]));
 
         // The validation catches this via the sorted check (0.5 <= 0.5)
         Assert.True(
@@ -1053,7 +1050,7 @@ public class TestSplineKnotValidation
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
                 x => x[0],
-                1, [[0.0, 1.0]], [10], [[knotValue]]));
+                [[0.0, 1.0]], [10], [[knotValue]]));
 
         Assert.Contains("not strictly inside", ex.Message);
     }
@@ -1068,7 +1065,7 @@ public class TestSplineKnotValidation
 
         var sp = new ChebyshevSpline(
             x => Math.Sin(x[0]),
-            1, [[-1.0, 1.0]], [5], [knots]);
+            [[-1.0, 1.0]], [5], [knots]);
 
         Assert.Equal(new[] { 11 }, sp.Shape);
         Assert.Equal(11, sp.NumPieces);
@@ -1090,10 +1087,10 @@ public class TestSplineEmptyKnotsEquivalence
     {
         static double f(double[] x) => Math.Sin(x[0]) + Math.Cos(x[0]);
 
-        var sp = new ChebyshevSpline(f, 1, [[-1.0, 1.0]], [15], [[]]);
+        var sp = new ChebyshevSpline(f, [[-1.0, 1.0]], [15], [[]]);
         sp.Build();
 
-        var ca = new ChebyshevApproximation(f, 1, [[-1.0, 1.0]], [15]);
+        var ca = new ChebyshevApproximation(f, [[-1.0, 1.0]], [15]);
         ca.Build();
 
         var rng = new Random(42);
@@ -1123,7 +1120,6 @@ public class TestSplinePieceRouting
 
         var sp = new ChebyshevSpline(
             Step,
-            1,
             [[-1.0, 1.0]],
             [7],
             [[0.0]]);
@@ -1257,7 +1253,7 @@ public class TestSplineSerializationEdgeCases
         // Save a ChebyshevApproximation, then try ChebyshevSpline.Load() on it.
         var ca = new ChebyshevApproximation(
             x => Math.Sin(x[0]),
-            1, [[-1.0, 1.0]], [10]);
+            [[-1.0, 1.0]], [10]);
         ca.Build();
 
         string path = Path.GetTempFileName();
@@ -1292,6 +1288,6 @@ public class TestSplineNullSafety
         Assert.Throws<ArgumentNullException>(() =>
             new ChebyshevSpline(
                 x => x[0],
-                1, [[-1.0, 1.0]], [10], null!));
+                [[-1.0, 1.0]], [10], null!));
     }
 }

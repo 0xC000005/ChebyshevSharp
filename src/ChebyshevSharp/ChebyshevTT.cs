@@ -103,7 +103,6 @@ public class ChebyshevTT
     /// Create a new ChebyshevTT interpolant.
     /// </summary>
     /// <param name="function">Function to approximate. Signature: f(point) -> double.</param>
-    /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds [lo, hi] for each dimension.</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxRank">Maximum positive TT rank. Default is 10.</param>
@@ -114,7 +113,6 @@ public class ChebyshevTT
     /// cumulative sweep count after each completed sweep.</param>
     public ChebyshevTT(
         Func<double[], double> function,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxRank = 10,
@@ -124,14 +122,14 @@ public class ChebyshevTT
         IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateFixedGridArguments(numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
         _function = function;
-        _numDimensions = numDimensions;
+        _numDimensions = domain.Length;
         _domain = CloneDomain(domain);
         _nNodes = (int[])nNodes.Clone();
         _maxRank = maxRank;
@@ -139,12 +137,11 @@ public class ChebyshevTT
         _maxSweeps = maxSweeps;
         _maxDerivativeOrder = maxDerivativeOrder;
         _progress = progress;
-        _dimOrder = Enumerable.Range(0, numDimensions).ToArray();
+        _dimOrder = Enumerable.Range(0, domain.Length).ToArray();
     }
 
     // Private constructor for deserialization
     private ChebyshevTT(
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxRank,
@@ -158,7 +155,7 @@ public class ChebyshevTT
         bool built = true)
     {
         _function = null;
-        _numDimensions = numDimensions;
+        _numDimensions = domain.Length;
         _domain = domain;
         _nNodes = nNodes;
         _maxRank = maxRank;
@@ -170,27 +167,21 @@ public class ChebyshevTT
         _totalBuildEvals = totalBuildEvals;
         _maxDerivativeOrder = maxDerivativeOrder;
         _built = built;
-        _dimOrder = Enumerable.Range(0, numDimensions).ToArray();
+        _dimOrder = Enumerable.Range(0, domain.Length).ToArray();
     }
 
-    private static void ValidateFixedGridArguments(int numDimensions, double[][] domain, int[] nNodes)
+    private static void ValidateFixedGridArguments(double[][] domain, int[] nNodes)
     {
-        if (numDimensions <= 0)
-            throw new ArgumentException(
-                $"numDimensions must be positive, got {numDimensions}.",
-                nameof(numDimensions));
-
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(nNodes);
 
-        if (domain.Length != numDimensions)
+        if (domain.Length == 0)
+            throw new ArgumentException("domain must have at least one dimension", nameof(domain));
+        if (nNodes.Length != domain.Length)
             throw new ArgumentException(
-                $"domain has {domain.Length} entries but numDimensions={numDimensions}", nameof(domain));
-        if (nNodes.Length != numDimensions)
-            throw new ArgumentException(
-                $"nNodes has {nNodes.Length} entries but numDimensions={numDimensions}", nameof(nNodes));
+                $"nNodes has {nNodes.Length} entries but domain has {domain.Length}", nameof(nNodes));
 
-        for (int d = 0; d < numDimensions; d++)
+        for (int d = 0; d < domain.Length; d++)
         {
             if (domain[d] is null)
                 throw new ArgumentException($"domain[{d}] must not be null.", nameof(domain));
@@ -845,7 +836,6 @@ public class ChebyshevTT
         double b = _domain[0][1];
         return ChebyshevApproximation.FromValues(
             values,
-            numDimensions: 1,
             domain: new[] { new[] { a, b } },
             nNodes: new[] { _nNodes[0] });
     }
@@ -1035,17 +1025,15 @@ public class ChebyshevTT
     /// Compute the Chebyshev Type I node positions per dimension scaled to
     /// the user's domain. Static factory matching <see cref="ChebyshevApproximation.Nodes"/>.
     /// </summary>
-    /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Bounds [lo, hi] per dimension.</param>
     /// <param name="nNodes">Number of nodes per dimension.</param>
     /// <returns>(NodesPerDim[d][j], Shape[d]) — node arrays in ascending order.</returns>
-    public static (double[][] NodesPerDim, int[] Shape) Nodes(
-        int numDimensions, double[][] domain, int[] nNodes)
+    public static (double[][] NodesPerDim, int[] Shape) Nodes(double[][] domain, int[] nNodes)
     {
-        ValidateFixedGridArguments(numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(domain, nNodes);
 
-        var nodesPerDim = new double[numDimensions][];
-        for (int d = 0; d < numDimensions; d++)
+        var nodesPerDim = new double[domain.Length][];
+        for (int d = 0; d < domain.Length; d++)
             nodesPerDim[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
         return (nodesPerDim, (int[])nNodes.Clone());
     }
@@ -1056,7 +1044,6 @@ public class ChebyshevTT
     /// because no callable source function is attached.
     /// </summary>
     /// <param name="tensorValues">Flat row-major dense tensor of length Π nNodes.</param>
-    /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Bounds [lo, hi] per dimension.</param>
     /// <param name="nNodes">Number of nodes per dimension.</param>
     /// <param name="maxRank">Maximum positive TT rank (default: the largest node count, but at least 10).</param>
@@ -1064,14 +1051,13 @@ public class ChebyshevTT
     /// <exception cref="ArgumentException">If tensorValues length doesn't match Π nNodes, or contains NaN/Infinity.</exception>
     public static ChebyshevTT FromValues(
         double[] tensorValues,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int? maxRank = null,
         double tolerance = 1e-6)
     {
         ArgumentNullException.ThrowIfNull(tensorValues);
-        ValidateFixedGridArguments(numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(domain, nNodes);
         int cap = maxRank ?? Math.Max(10, nNodes.Max());
         ValidatePositiveRank(cap, nameof(maxRank));
         ValidateNonNegativeFiniteTolerance(tolerance, nameof(tolerance));
@@ -1086,12 +1072,11 @@ public class ChebyshevTT
         var (valueCores, capped) = TensorTrainExtrude.FromValuesTtSvd(tensorValues, nNodes, cap, tolerance);
         var coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
 
-        var ttRanks = new int[numDimensions + 1];
+        var ttRanks = new int[domain.Length + 1];
         ttRanks[0] = 1;
-        for (int i = 0; i < numDimensions; i++) ttRanks[i + 1] = coeffCores[i].RRight;
+        for (int i = 0; i < domain.Length; i++) ttRanks[i + 1] = coeffCores[i].RRight;
 
         var tt = new ChebyshevTT(
-            numDimensions: numDimensions,
             domain: CloneDomain(domain),
             nNodes: (int[])nNodes.Clone(),
             maxRank: cap,
@@ -1326,7 +1311,6 @@ public class ChebyshevTT
         ttRanks[0] = 1;
         for (int i = 0; i < newD; i++) ttRanks[i + 1] = cores[i].RRight;
         var tt = new ChebyshevTT(
-            numDimensions: newD,
             domain: newDomain,
             nNodes: newNNodes,
             maxRank: maxRank ?? _maxRank,
@@ -1612,7 +1596,7 @@ public class ChebyshevTT
         Internal.ModelFile.LoadJson<TTSerializationState, ChebyshevTT>(path, state =>
         {
             int d = state.NumDimensions;
-            ValidateFixedGridArguments(d, state.Domain, state.NNodes);
+            ValidateFixedGridArguments(state.Domain, state.NNodes);
             ValidatePositiveRank(state.MaxRank, nameof(state.MaxRank));
             ValidateNonNegativeFiniteTolerance(state.Tolerance, nameof(state.Tolerance));
             ArgumentOutOfRangeException.ThrowIfNegative(state.MaxSweeps);
@@ -1634,7 +1618,7 @@ public class ChebyshevTT
             }).ToArray();
 
             var tt = new ChebyshevTT(
-                d, state.Domain, state.NNodes, state.MaxRank, state.Tolerance, state.MaxSweeps,
+                state.Domain, state.NNodes, state.MaxRank, state.Tolerance, state.MaxSweeps,
                 cores, state.TtRanks, state.BuildTime, state.TotalBuildEvals,
                 maxDerivativeOrder: state.MaxDerivativeOrder)
             {
@@ -1965,7 +1949,6 @@ public class ChebyshevTT
     /// better one on the finished model, and builds the best order it finds.
     /// </summary>
     /// <param name="function">Source function in original-dim order.</param>
-    /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Domain in original-dim order.</param>
     /// <param name="nNodes">Node counts in original-dim order.</param>
     /// <param name="maxRank">TT rank cap. Default 10.</param>
@@ -1985,7 +1968,6 @@ public class ChebyshevTT
     /// </remarks>
     public static ChebyshevTT WithAutoOrder(
         Func<double[], double> function,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int maxRank = 10,
@@ -1996,7 +1978,7 @@ public class ChebyshevTT
         IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateFixedGridArguments(numDimensions, domain, nNodes);
+        ValidateFixedGridArguments(domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
@@ -2009,11 +1991,11 @@ public class ChebyshevTT
             // The build passes points in the new order. Map them back to the caller's.
             double Permuted(double[] point)
             {
-                var original = new double[numDimensions];
-                for (int k = 0; k < numDimensions; k++) original[order[k]] = point[k];
+                var original = new double[domain.Length];
+                for (int k = 0; k < domain.Length; k++) original[order[k]] = point[k];
                 return function(original);
             }
-            var tt = new ChebyshevTT(Permuted, numDimensions,
+            var tt = new ChebyshevTT(Permuted,
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
                 maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
                 progress: total);
@@ -2022,9 +2004,9 @@ public class ChebyshevTT
             return tt;
         }
 
-        int[] given = Enumerable.Range(0, numDimensions).ToArray();
+        int[] given = Enumerable.Range(0, domain.Length).ToArray();
         var first = BuildWith(given, nNodes, maxRank);
-        if (nTrials == 0 || numDimensions <= 2) return first;
+        if (nTrials == 0 || domain.Length <= 2) return first;
 
         // The ranks of a fit that missed tolerance are not reliable, so search a coarser
         // model with more room instead.
@@ -2129,7 +2111,6 @@ public class ChebyshevTT
         }
 
         var copy = new ChebyshevTT(
-            numDimensions: _numDimensions,
             domain: Internal.CloneHelpers.DeepCopy(_domain)!,
             nNodes: Internal.CloneHelpers.DeepCopy(_nNodes)!,
             maxRank: _maxRank,

@@ -15,7 +15,7 @@ public class TensorTrainAccuracyTests
     {
         // 1D sin(x) — TT is trivially rank 1
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]),
             new[] { new[] { -1.0, 1.0 } },
             new[] { 11 },
             maxRank: 3);
@@ -68,7 +68,7 @@ public class TensorTrainAccuracyTests
     {
         // x0^2*x1 + x2
         var tt = new ChebyshevTT(
-            x => x[0] * x[0] * x[1] + x[2], 3,
+            x => x[0] * x[0] * x[1] + x[2],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
@@ -243,7 +243,7 @@ public class TensorTrainStructureTests
         var errors = new Dictionary<int, double>();
         foreach (int mr in new[] { 3, 8 })
         {
-            var tt = new ChebyshevTT(f, 3,
+            var tt = new ChebyshevTT(f,
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 11, 11, 11 },
                 maxRank: mr);
@@ -291,7 +291,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Not_Built_Raises()
     {
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
+            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 });
 
@@ -307,7 +307,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Invalid_Method()
     {
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
+            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 });
         var ex = Assert.Throws<ArgumentException>(() => tt.Build(method: "bad"));
@@ -318,7 +318,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Domain_Validation()
     {
         Assert.Throws<ArgumentException>(() => new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 }));
     }
@@ -327,7 +327,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Nodes_Validation()
     {
         Assert.Throws<ArgumentException>(() => new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5 }));
     }
@@ -468,7 +468,7 @@ public class TensorTrainCoverageTests
     public void Test_Str_Unbuilt()
     {
         var tt = new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 },
             maxRank: 3);
@@ -481,7 +481,7 @@ public class TensorTrainCoverageTests
     public void Test_High_Dim_Str_Truncation()
     {
         var tt = new ChebyshevTT(
-            x => x.Sum(), 7,
+            x => x.Sum(),
             Enumerable.Range(0, 7).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(3, 7).ToArray(),
             maxRank: 2);

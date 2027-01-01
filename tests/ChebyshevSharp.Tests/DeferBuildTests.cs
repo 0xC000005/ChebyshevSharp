@@ -12,13 +12,11 @@ public class DeferBuildTests
         for (int i = 0; i < 25; i++) values[i] = i * 0.1;
         var fromValues = ChebyshevApproximation.FromValues(
             values,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
 
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             deferBuild: true);
@@ -36,7 +34,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -48,7 +45,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -65,7 +61,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -80,7 +75,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -94,7 +88,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -111,7 +104,6 @@ public class DeferBuildTests
         for (int i = 0; i < 5; i++) values[i] = i * 0.1;
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
@@ -125,7 +117,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
@@ -145,7 +136,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
@@ -159,7 +149,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
@@ -174,7 +163,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
@@ -188,7 +176,6 @@ public class DeferBuildTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });

@@ -14,7 +14,7 @@ public class TestTtDimOrderThreading
     {
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var nNodes = new[] { 8, 8, 8 };
-        var canonical = new ChebyshevTT(F, 3, domain, nNodes, maxRank: 8, maxSweeps: 5);
+        var canonical = new ChebyshevTT(F, domain, nNodes, maxRank: 8, maxSweeps: 5);
         canonical.Build(seed: 42);
         var reord = canonical.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
         return (canonical, reord);
@@ -134,7 +134,7 @@ public class TestTtDimOrderThreading
         // the bounds-to-storage pairing must preserve user order.
         // f(x, y, z) = sin(x) + cos(y) + z
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2];
-        var canonical = new ChebyshevTT(F, 3,
+        var canonical = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
         canonical.Build(seed: 42);

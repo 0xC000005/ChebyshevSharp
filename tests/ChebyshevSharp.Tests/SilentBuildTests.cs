@@ -13,14 +13,14 @@ public class SilentBuildTests
         Console.SetOut(output);
         try
         {
-            new ChebyshevApproximation(F, 2, square, [4, 5]).Build();
-            new ChebyshevApproximation(F, 2, square, errorThreshold: 1e-3, maxN: 8).Build();
-            new ChebyshevSpline(F, 2, square, [4, 5], [[], [0]]).Build();
-            new ChebyshevSlider(F, 2, square, [4, 5], [[0], [1]], [0, 0]).Build();
-            new ChebyshevTT(F, 2, square, [4, 5]).Build();
-            new ChebyshevTT(F, 2, square, [4, 5]).Build(method: "svd");
-            ChebyshevSpline.AutoKnots(F, 2, square, [4, 5]);
-            ChebyshevTT.WithAutoOrder(F, 2, square, [4, 5]);
+            new ChebyshevApproximation(F, square, [4, 5]).Build();
+            new ChebyshevApproximation(F, square, errorThreshold: 1e-3, maxN: 8).Build();
+            new ChebyshevSpline(F, square, [4, 5], [[], [0]]).Build();
+            new ChebyshevSlider(F, square, [4, 5], [[0], [1]], [0, 0]).Build();
+            new ChebyshevTT(F, square, [4, 5]).Build();
+            new ChebyshevTT(F, square, [4, 5]).Build(method: "svd");
+            ChebyshevSpline.AutoKnots(F, square, [4, 5]);
+            ChebyshevTT.WithAutoOrder(F, square, [4, 5]);
         }
         finally
         {

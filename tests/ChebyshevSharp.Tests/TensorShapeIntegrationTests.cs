@@ -18,7 +18,6 @@ public class TensorShapeIntegrationTests
         var ex = Assert.Throws<OverflowException>(() =>
             ChebyshevApproximation.FromValues(
                 [0.0],
-                numDimensions: 2,
                 domain: UnitSquare,
                 nNodes: OverflowingGridShape));
 
@@ -31,7 +30,6 @@ public class TensorShapeIntegrationTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             deferBuild: true);
@@ -48,7 +46,6 @@ public class TensorShapeIntegrationTests
     {
         var deferred = new ChebyshevApproximation(
             _ => 0.0,
-            numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             deferBuild: true);
@@ -65,7 +62,6 @@ public class TensorShapeIntegrationTests
         var ex = Assert.Throws<OverflowException>(() =>
             ChebyshevSpline.FromValues(
                 [[0.0]],
-                numDimensions: 2,
                 domain: UnitSquare,
                 nNodes: OverflowingGridShape,
                 knots: [[], []]));
@@ -79,7 +75,6 @@ public class TensorShapeIntegrationTests
     {
         var deferred = new ChebyshevSpline(
             _ => 0.0,
-            numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             knots: [[], []]);
@@ -106,7 +101,6 @@ public class TensorShapeIntegrationTests
     {
         var slider = new ChebyshevSlider(
             _ => 0.0,
-            numDimensions: 2,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             partition: [[0, 1]],
@@ -182,7 +176,6 @@ public class TensorShapeIntegrationTests
 
         return new ChebyshevSlider(
             x => x.Sum(),
-            numDimensions,
             domain,
             nNodes,
             partition,

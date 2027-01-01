@@ -120,7 +120,6 @@ public class ChebyshevSlider
     /// Create a new ChebyshevSlider.
     /// </summary>
     /// <param name="function">Function to approximate: f(point) → double.</param>
-    /// <param name="numDimensions">Total number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="partition">Grouping of dimension indices into slides. Each dimension must appear exactly once.</param>
@@ -131,7 +130,6 @@ public class ChebyshevSlider
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSlider(
         Func<double[], double> function,
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int[][] partition,
@@ -141,11 +139,11 @@ public class ChebyshevSlider
         IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateConstructionArguments(numDimensions, domain, nNodes, partition, pivotPoint);
+        ValidateConstructionArguments(domain, nNodes, partition, pivotPoint);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
         Function = function;
-        NumDimensions = numDimensions;
+        NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
@@ -166,27 +164,19 @@ public class ChebyshevSlider
     // ------------------------------------------------------------------
 
     private static void ValidateConstructionArguments(
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int[][] partition,
         double[] pivotPoint)
     {
-        if (numDimensions <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(numDimensions),
-                numDimensions,
-                "numDimensions must be positive.");
-
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(nNodes);
         ArgumentNullException.ThrowIfNull(partition);
         ArgumentNullException.ThrowIfNull(pivotPoint);
 
-        if (domain.Length != numDimensions)
-            throw new ArgumentException(
-                $"domain has {domain.Length} entries but numDimensions={numDimensions}.",
-                nameof(domain));
+        int numDimensions = domain.Length;
+        if (numDimensions == 0)
+            throw new ArgumentException("domain must have at least one dimension.", nameof(domain));
         if (nNodes.Length != numDimensions)
             throw new ArgumentException(
                 $"nNodes has {nNodes.Length} entries but numDimensions={numDimensions}.",
@@ -321,7 +311,7 @@ public class ChebyshevSlider
             };
 
             var slide = new ChebyshevApproximation(
-                slideFunc, slideDim, slideDomain, slideNNodes,
+                slideFunc, slideDomain, slideNNodes,
                 maxDerivativeOrder: MaxDerivativeOrder,
                 nWorkers: _nWorkers, progress: progress);
             slide.Build();
@@ -807,7 +797,7 @@ public class ChebyshevSlider
                 throw new ArgumentException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
 
             ValidateConstructionArguments(
-                state.NumDimensions, state.Domain, state.NNodes, state.Partition, state.PivotPoint);
+                state.Domain, state.NNodes, state.Partition, state.PivotPoint);
             if (!double.IsFinite(state.PivotValue))
                 throw new ArgumentException("PivotValue must be finite.");
             if (state.Slides?.Length != state.Partition.Length || state.Slides.Any(s => s is null))
@@ -817,7 +807,7 @@ public class ChebyshevSlider
             var slides = state.Partition.Zip(state.Slides, (group, saved) =>
             {
                 var slide = ChebyshevApproximation.FromValues(
-                    saved.TensorValues, group.Length,
+                    saved.TensorValues,
                     group.Select(d => state.Domain[d]).ToArray(),
                     group.Select(d => state.NNodes[d]).ToArray(),
                     state.MaxDerivativeOrder);
@@ -921,7 +911,6 @@ public class ChebyshevSlider
 
             var newSlide = ChebyshevApproximation.FromValues(
                 newTensor,
-                numDimensions: 1,
                 domain: new[] { new[] { lo, hi } },
                 nNodes: new[] { n },
                 maxDerivativeOrder: MaxDerivativeOrder);

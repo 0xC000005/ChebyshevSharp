@@ -10,7 +10,6 @@ public class ApproxErgonomicsTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         approx.Build();
@@ -85,7 +84,6 @@ public class ApproxErgonomicsTests
         for (int i = 0; i < values.Length; i++) values[i] = i * 0.1;
         var approx = ChebyshevApproximation.FromValues(
             values,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         Assert.Equal("from_values", approx.GetConstructorType());
@@ -95,7 +93,7 @@ public class ApproxErgonomicsTests
     public void Unbuilt_automatic_model_says_that_its_node_counts_are_not_chosen()
     {
         var approx = new ChebyshevApproximation(
-            p => p[0] + p[1], 2, [[-1, 1], [0, 2]], errorThreshold: 1e-6);
+            p => p[0] + p[1], [[-1, 1], [0, 2]], errorThreshold: 1e-6);
         Assert.Contains("Nodes:       auto", approx.ToString());
         foreach (double[] values in new double[][] { [1.0], [1.0, 2.0] })
         {
@@ -116,7 +114,6 @@ public class ApproxErgonomicsTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
@@ -159,7 +156,6 @@ public class ApproxErgonomicsTests
     {
         var approx = new ChebyshevApproximation(
             p => Math.Sin(p[0]),
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             errorThreshold: 1e-6);

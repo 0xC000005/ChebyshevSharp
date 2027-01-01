@@ -8,7 +8,7 @@ public class GridRegressionTests
     public void AffineRescalingPreservesQuadraticAndSlope(double width)
     {
         var a = new ChebyshevApproximation(x => Math.Pow(x[0] / width, 2),
-            1, [[0, width]], [64]);
+            [[0, width]], [64]);
         a.Build();
         double[] point = [0.3 * width];
         Assert.Equal(0.09, a.Eval(point), 12);
@@ -20,7 +20,7 @@ public class GridRegressionTests
     [InlineData(true)]
     public void DeferredGridCanBeQueriedThenPopulated(bool supplyValues)
     {
-        var a = new ChebyshevApproximation(x => x[0], 1, [[0, 1]], [5], deferBuild: true);
+        var a = new ChebyshevApproximation(x => x[0], [[0, 1]], [5], deferBuild: true);
         double[] nodes = a.GetEvaluationPoints();
         Assert.Equal(5, nodes.Length);
         if (supplyValues) a.SetOriginalFunctionValues(nodes);
@@ -31,7 +31,7 @@ public class GridRegressionTests
     [Fact]
     public void ReorderingPreservesDerivativeLimit()
     {
-        var t = new ChebyshevTT(x => x.Sum(), 2, [[-1, 1], [-1, 1]], [4, 4], maxDerivativeOrder: 1);
+        var t = new ChebyshevTT(x => x.Sum(), [[-1, 1], [-1, 1]], [4, 4], maxDerivativeOrder: 1);
         t.Build(seed: 0);
         Assert.Equal(1, t.Reorder([1, 0]).GetMaxDerivativeOrder());
     }
@@ -39,7 +39,7 @@ public class GridRegressionTests
     [Fact]
     public void AdaptiveGridNeedsResolvedCountsBeforeQuery()
     {
-        var a = new ChebyshevApproximation(x => x[0], 1, [[0, 1]], errorThreshold: 1e-6);
+        var a = new ChebyshevApproximation(x => x[0], [[0, 1]], errorThreshold: 1e-6);
         Assert.Throws<InvalidOperationException>(() => a.GetEvaluationPoints());
         a.Build();
         Assert.Equal(a.GetNumEvaluationPoints(), a.GetEvaluationPoints().Length);

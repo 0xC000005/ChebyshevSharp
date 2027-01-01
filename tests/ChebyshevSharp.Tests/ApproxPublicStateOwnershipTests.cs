@@ -9,7 +9,6 @@ public class ApproxPublicStateOwnershipTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0] * p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 });
         approx.Build();
@@ -146,7 +145,6 @@ public class ApproxPublicStateOwnershipTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -2.0, 2.0 }, new[] { 0.0, 1.0 } },
             nNodes: new int?[] { 4, 5 });
 
@@ -163,7 +161,6 @@ public class ApproxPublicStateOwnershipTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
             deferBuild: true);
@@ -189,7 +186,6 @@ public class ApproxPublicStateOwnershipTests
 
                 throw new InvalidOperationException("validation failed");
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6);
@@ -215,7 +211,6 @@ public class ApproxPublicStateOwnershipTests
                 calls++;
                 return calls <= 3 ? p[0] : double.NaN;
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6);

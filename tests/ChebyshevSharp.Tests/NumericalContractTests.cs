@@ -14,7 +14,7 @@ public class NumericalContractTests
             Assert.All(p, x => Assert.InRange(x, double.Epsilon, Math.BitDecrement(1.0)));
             return p.Sum();
         }
-        var a = new ChebyshevApproximation(F, dimensions,
+        var a = new ChebyshevApproximation(F,
             Enumerable.Range(0, dimensions).Select(_ => new[] { 0.0, 1.0 }).ToArray(),
             errorThreshold: 1e-6, maxN: dimensions == 1 ? 3 : 12);
         a.Build();
@@ -34,7 +34,7 @@ public class NumericalContractTests
             if (existing) File.WriteAllText(target, "old");
             var link = Path.Combine(dir.FullName, "alias.pcb");
             File.CreateSymbolicLink(link, "models/fit.pcb");
-            var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
+            var a = new ChebyshevApproximation(p => p[0], [[0, 1]], [4]);
             a.Build();
             a.Save(link, "binary");
             Assert.Equal("models/fit.pcb", new FileInfo(link).LinkTarget);
@@ -64,7 +64,7 @@ public class NumericalContractTests
                 File.WriteAllText(decoy, "unrelated");
             }
 
-            var a = new ChebyshevApproximation(p => p[0], 1, [[0, 1]], [4]);
+            var a = new ChebyshevApproximation(p => p[0], [[0, 1]], [4]);
             a.Build();
             var path = Path.Combine(alias.FullName, "fit.pcb");
             a.Save(path, "binary");
@@ -107,7 +107,7 @@ public class NumericalContractTests
     public void AdaptiveSplineCountsAllCalls()
     {
         int calls = 0;
-        var spline = new ChebyshevSpline(p => { calls++; return p[0]; }, 1,
+        var spline = new ChebyshevSpline(p => { calls++; return p[0]; },
             [[-1, 1]], new int?[] { null }, [[0]], errorThreshold: 1e-6);
         spline.Build();
         Assert.Equal(calls, spline.TotalBuildEvals);
@@ -149,7 +149,7 @@ public class NumericalContractTests
     public void CappedGridChecksOffNodeValues()
     {
         // T3 vanishes at all three roots but T3(1) = 1.
-        var a = new ChebyshevApproximation(p => T3(p[0]), 1, [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
+        var a = new ChebyshevApproximation(p => T3(p[0]), [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
         a.Build();
         Assert.NotNull(a.BuildWarning);
         Assert.True(a.ErrorEstimate() >= 0.99);
@@ -162,7 +162,7 @@ public class NumericalContractTests
     {
         var seen = new List<double>();
         double F(double[] p) { seen.Add(p[0]); return p.Aggregate(1.0, (v, x) => v * T3(x)); }
-        var a = new ChebyshevApproximation(F, dim,
+        var a = new ChebyshevApproximation(F,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(), errorThreshold: 1e-8, maxN: 12);
         a.Build();
         Assert.Equal(1, a.Eval(Enumerable.Repeat(1.0, dim).ToArray()), 10);
@@ -172,7 +172,7 @@ public class NumericalContractTests
 
     [Fact]
     public void MixedGridRejectsInvalidCount() =>
-        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation(_ => 0, 2,
+        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation(_ => 0,
             [[-1, 1], [-1, 1]], new int?[] { 0, null }, errorThreshold: 1e-4));
 
     [Theory]
@@ -182,7 +182,7 @@ public class NumericalContractTests
     public void CrossBuildDoesNotDependOnFunctionScale(double scale)
     {
         static double F(double[] x) => Math.Exp(0.4 * x[0] * x[1]) + Math.Sin(x[1] + 2 * x[2]) * x[0];
-        var fit = new ChebyshevTT(x => scale * F(x), 3, [[-1, 1], [-1, 1], [-1, 1]], [9, 9, 9],
+        var fit = new ChebyshevTT(x => scale * F(x), [[-1, 1], [-1, 1], [-1, 1]], [9, 9, 9],
             maxRank: 8, tolerance: 1e-8);
         fit.Build(1);
         double[] point = [0.3, -0.7, 0.6];
@@ -212,7 +212,7 @@ public class NumericalContractTests
     [Fact]
     public void WeakRankTwoModeSurvivesTightTolerance()
     {
-        var t = new ChebyshevTT(p => 1 + 8e-13 * p[0] * p[1], 2,
+        var t = new ChebyshevTT(p => 1 + 8e-13 * p[0] * p[1],
             [[-1, 1], [-1, 1]], [6, 6], maxRank: 2, tolerance: 1e-14);
         t.Build(2);
         Assert.Equal(1.6e-12, t.Eval([1, 1]) - t.Eval([1, -1]), tolerance: 2e-14);
@@ -221,7 +221,7 @@ public class NumericalContractTests
 
     private static ChebyshevTT Model(int rank)
     {
-        var t = new ChebyshevTT(p => p.Sum(), 2, [[-1, 1], [-1, 1]], [5, 5],
+        var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [5, 5],
             maxRank: rank, maxDerivativeOrder: 1);
         t.SetDescriptor("sum");
         t.Build(method: "svd");
@@ -276,19 +276,19 @@ public class NumericalContractTests
             switch (kind)
             {
                 case "dense":
-                    ChebyshevApproximation A(double end) => new(F, 2, D(end), nodes);
+                    ChebyshevApproximation A(double end) => new(F, D(end), nodes);
                     var a = A(200); var b = A(hi); a.Build(); b.Build(); _ = a + b;
                     break;
                 case "spline":
-                    ChebyshevSpline S(double end) => new(F, 2, D(end), nodes, [[], []]);
+                    ChebyshevSpline S(double end) => new(F, D(end), nodes, [[], []]);
                     var s = S(200); var t = S(hi); s.Build(); t.Build(); _ = s + t;
                     break;
                 case "slider":
-                    ChebyshevSlider L(double end) => new(F, 2, D(end), nodes, [[0], [1]], [150, 0.5]);
+                    ChebyshevSlider L(double end) => new(F, D(end), nodes, [[0], [1]], [150, 0.5]);
                     var l = L(200); var m = L(hi); l.Build(); m.Build(); _ = l + m;
                     break;
                 default:
-                    ChebyshevTT T(double end) => new(x => x.Sum(), 2, D(end), nodes);
+                    ChebyshevTT T(double end) => new(x => x.Sum(), D(end), nodes);
                     var u = T(200); var v = T(hi); u.Build(0); v.Build(0);
                     _ = u + v;
                     _ = u.InnerProduct(v);
@@ -314,14 +314,14 @@ public class NumericalContractTests
             double[] values;
             if (spline)
             {
-                var s = new ChebyshevSpline(p => p[0], 1, [[-1, 1]], [5], [[0]]);
+                var s = new ChebyshevSpline(p => p[0], [[-1, 1]], [5], [[0]]);
                 s.Build();
                 save = () => s.Save(path, "binary");
                 values = s.Pieces[^1]!.TensorValuesStorage!;
             }
             else
             {
-                var a = new ChebyshevApproximation(p => p[0], 1, [[-1, 1]], [5]);
+                var a = new ChebyshevApproximation(p => p[0], [[-1, 1]], [5]);
                 a.Build();
                 save = () => a.Save(path, "binary");
                 values = a.TensorValuesStorage!;
@@ -344,7 +344,7 @@ public class NumericalContractTests
         double[] values = Enumerable.Range(0, 2048).Select(i =>
             Root(i / 512, 4) + Root(i / 32 % 16, 16) * Root(i % 32, 32)).ToArray();
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var t = ChebyshevTT.FromValues(values, 3, [[-1, 1], [-1, 1], [-1, 1]], [4, 16, 32], maxRank: 3);
+        var t = ChebyshevTT.FromValues(values, [[-1, 1], [-1, 1], [-1, 1]], [4, 16, 32], maxRank: 3);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(0.22, t.Eval([0.3, -0.2, 0.4]), 11);
         Assert.True(bytes < 512 * 512 * sizeof(double), $"Allocated {bytes} bytes");

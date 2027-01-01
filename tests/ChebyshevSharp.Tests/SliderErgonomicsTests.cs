@@ -9,7 +9,6 @@ public class SliderErgonomicsTests
     {
         var slider = new ChebyshevSlider(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
@@ -79,7 +78,6 @@ public class SliderErgonomicsTests
     {
         var slider = new ChebyshevSlider(
             p => p[0],
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             partition: new[] { new[] { 0 } },

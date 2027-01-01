@@ -20,7 +20,7 @@ public class ConstructorValidation
     [Fact]
     public void Test_explicit_n_unchanged()
     {
-        var cheb = new ChebyshevApproximation(Sin2D, 2, UnitSq, new[] { 11, 11 });
+        var cheb = new ChebyshevApproximation(Sin2D, UnitSq, new[] { 11, 11 });
         Assert.Equal(new[] { 11, 11 }, cheb.NNodes);
         Assert.Null(cheb.ErrorThreshold);
     }
@@ -28,7 +28,7 @@ public class ConstructorValidation
     [Fact]
     public void Test_error_threshold_only()
     {
-        var cheb = new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: 1e-6);
+        var cheb = new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: 1e-6);
         Assert.Equal(1e-6, cheb.ErrorThreshold);
     }
 
@@ -36,27 +36,27 @@ public class ConstructorValidation
     public void Test_neither_n_nor_threshold_raises()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: null));
+            new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: null));
     }
 
     [Fact]
     public void Test_none_without_threshold_raises()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: new int?[] { null, 11 }, errorThreshold: null));
+            new ChebyshevApproximation(Sin2D, UnitSq, nNodes: new int?[] { null, 11 }, errorThreshold: null));
     }
 
     [Fact]
     public void Test_max_n_default()
     {
-        var cheb = new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: 1e-6);
+        var cheb = new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: 1e-6);
         Assert.Equal(64, cheb.MaxN);
     }
 
     [Fact]
     public void Test_max_n_custom()
     {
-        var cheb = new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: 128);
+        var cheb = new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: 128);
         Assert.Equal(128, cheb.MaxN);
     }
 
@@ -68,14 +68,14 @@ public class ConstructorValidation
     public void Test_max_n_below_minimum_raises(int badMaxN)
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: badMaxN));
+            new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: badMaxN));
         Assert.Contains("maxN must be at least 3", ex.Message);
     }
 
     [Fact]
     public void Test_max_n_equal_to_minimum_accepted()
     {
-        var cheb = new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: 3);
+        var cheb = new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: 1e-6, maxN: 3);
         Assert.Equal(3, cheb.MaxN);
     }
 
@@ -88,7 +88,7 @@ public class ConstructorValidation
     public void Test_error_threshold_must_be_finite_and_positive(double badThreshold)
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            new ChebyshevApproximation(Sin2D, 2, UnitSq, nNodes: null, errorThreshold: badThreshold));
+            new ChebyshevApproximation(Sin2D, UnitSq, nNodes: null, errorThreshold: badThreshold));
         Assert.Contains("errorThreshold must be finite and > 0", ex.Message);
     }
 }
@@ -102,7 +102,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-8);
         cheb.Build();
         Assert.True(cheb.NNodes[0] <= 64);
@@ -114,7 +114,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]),
-            2, UnitSq, nNodes: null, errorThreshold: 1e-6);
+            UnitSq, nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-6);
     }
@@ -124,7 +124,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-            3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-6);
@@ -135,7 +135,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-            3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null, 15, 15 }, errorThreshold: 1e-6);
         cheb.Build();
         Assert.Equal(15, cheb.NNodes[1]);
@@ -147,7 +147,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => x[0] + x[1],  // linear; exact at N=3
-            2, UnitSq, nNodes: null, errorThreshold: 1e-6);
+            UnitSq, nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
         Assert.Equal(3, cheb.NNodes[0]);
         Assert.Equal(3, cheb.NNodes[1]);
@@ -158,7 +158,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Exp(-x[0] * x[0]),
-            1, new[] { new[] { -2.0, 2.0 } },
+            new[] { new[] { -2.0, 2.0 } },
             nNodes: null, errorThreshold: 1e-12);
         cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-12);
@@ -169,7 +169,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(20 * x[0]) + Math.Cos(17 * x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-12, maxN: 16);
         cheb.Build();
 
@@ -185,7 +185,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]),
-            2, UnitSq, nNodes: null, errorThreshold: 1e-6);
+            UnitSq, nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
         Assert.Null(cheb.BuildWarning);
     }
@@ -195,7 +195,7 @@ public class DoublingLoopTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-4);
         cheb.Build();
         int nFirst = cheb.NNodes[0];
@@ -215,7 +215,7 @@ public class ErrorEstimatePerDimTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]),
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
         cheb.Build();
         double[] perDim = cheb.ErrorEstimatePerDim();
@@ -228,7 +228,7 @@ public class ErrorEstimatePerDimTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-            3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 9, 11, 13 });
         cheb.Build();
         double[] perDim = cheb.ErrorEstimatePerDim();
@@ -241,7 +241,7 @@ public class ErrorEstimatePerDimTests
     {
         var cheb = new ChebyshevApproximation(
             x => x[0],
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             new[] { 5 });
         Assert.Throws<InvalidOperationException>(() => cheb.ErrorEstimatePerDim());
     }
@@ -254,7 +254,7 @@ public class GetErrorThresholdTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]),
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
         Assert.Equal(1e-6, cheb.GetErrorThreshold());
@@ -265,7 +265,7 @@ public class GetErrorThresholdTests
     {
         var cheb = new ChebyshevApproximation(
             x => Math.Sin(x[0]) + Math.Sin(x[1]),
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
         cheb.Build();
         Assert.Null(cheb.GetErrorThreshold());
@@ -327,7 +327,7 @@ public class SplineErrorThresholdTests
     {
         var spl = new ChebyshevSpline(
             x => Math.Abs(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
@@ -344,7 +344,7 @@ public class SplineErrorThresholdTests
     {
         var spl = new ChebyshevSpline(
             Sin2D,
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null, null },
             knots: new[] { Array.Empty<double>(), Array.Empty<double>() },
             errorThreshold: 1e-6);
@@ -358,7 +358,7 @@ public class SplineErrorThresholdTests
     {
         var spl = new ChebyshevSpline(
             x => Math.Abs(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { 15 },
             knots: new[] { new[] { 0.0 } });
         spl.Build();
@@ -370,7 +370,7 @@ public class SplineErrorThresholdTests
     public void Test_spline_neither_n_nor_threshold_raises()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevSpline(Sin2D, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new ChebyshevSpline(Sin2D, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodes: (int?[]?)null, knots: null));
     }
 
@@ -378,7 +378,7 @@ public class SplineErrorThresholdTests
     public void Test_spline_max_n_below_minimum_raises()
     {
         Assert.Throws<ArgumentException>(() =>
-            new ChebyshevSpline(Sin2D, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new ChebyshevSpline(Sin2D, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodes: null, knots: null, errorThreshold: 1e-6, maxN: 2));
     }
 
@@ -386,7 +386,7 @@ public class SplineErrorThresholdTests
     public void Test_spline_knots_default_to_empty_per_dim()
     {
         var spl = new ChebyshevSpline(
-            Sin2D, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            Sin2D, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, knots: null, errorThreshold: 1e-6);
         Assert.Equal(2, spl.Knots.Length);
         Assert.Empty(spl.Knots[0]);
@@ -405,7 +405,7 @@ public class SplineErrorThresholdTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                Sin2D, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+                Sin2D, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodes: null, knots: null, errorThreshold: badThreshold));
         Assert.Contains("errorThreshold must be finite and > 0", ex.Message);
     }
@@ -419,7 +419,7 @@ public class SplineErrorThresholdTests
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.WithSpecialPoints(
                 x => Math.Abs(x[0]),
-                1, new[] { new[] { -1.0, 1.0 } },
+                new[] { new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.0 } },
                 errorThreshold: badThreshold));
         Assert.Contains("errorThreshold must be finite and > 0", ex.Message);
@@ -436,7 +436,7 @@ public class AutoNodeCountJsonTests
         {
             var cheb = new ChebyshevApproximation(
                 x => Math.Sin(x[0]),
-                1, new[] { new[] { -1.0, 1.0 } },
+                new[] { new[] { -1.0, 1.0 } },
                 nNodes: null, errorThreshold: 1e-6);
             cheb.Build();
             cheb.Save(path);

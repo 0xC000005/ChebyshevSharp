@@ -5,7 +5,7 @@ public class TtDerivativeTests
 {
     private static ChebyshevTT Fit(Func<double[], double> f, double[][] domain, int[] nodes)
     {
-        var tt = new ChebyshevTT(f, domain.Length, domain, nodes, maxRank: 6, tolerance: 1e-12);
+        var tt = new ChebyshevTT(f, domain, nodes, maxRank: 6, tolerance: 1e-12);
         tt.Build(method: "svd");
         return tt;
     }

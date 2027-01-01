@@ -9,7 +9,6 @@ public class EvaluationValidationTests
     {
         var approx = new ChebyshevApproximation(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         approx.Build();
@@ -20,7 +19,6 @@ public class EvaluationValidationTests
     {
         var spline = new ChebyshevSpline(
             p => p[0] * p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { new[] { 0.0 }, Array.Empty<double>() });
@@ -32,7 +30,6 @@ public class EvaluationValidationTests
     {
         var slider = new ChebyshevSlider(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -45,7 +42,6 @@ public class EvaluationValidationTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         tt.Build(seed: 42);
@@ -186,7 +182,6 @@ public class EvaluationValidationTests
     {
         var slider = new ChebyshevSlider(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -224,7 +219,6 @@ public class EvaluationValidationTests
         static double F(double[] p) => p[0] + p[1];
         var tt = new ChebyshevTT(
             F,
-            numDimensions: 2,
             domain: new[] { new[] { 0.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 },
             maxRank: 4);
@@ -332,7 +326,6 @@ public class EvaluationDerivativeOrderValidationTests
     {
         var cheb = new ChebyshevApproximation(
             x => x[0] * x[0],
-            1,
             [new[] { -1.0, 1.0 }],
             [7],
             maxDerivativeOrder: 1);
@@ -355,7 +348,6 @@ public class EvaluationDerivativeOrderValidationTests
     {
         var spline = new ChebyshevSpline(
             x => x[0] * x[0],
-            1,
             [new[] { -1.0, 1.0 }],
             [7],
             [Array.Empty<double>()],
@@ -377,7 +369,6 @@ public class EvaluationDerivativeOrderValidationTests
     {
         var slider = new ChebyshevSlider(
             x => x[0] * x[0] + x[1],
-            2,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }],
             [7, 7],
             [new[] { 0 }, new[] { 1 }],
@@ -398,7 +389,6 @@ public class EvaluationDerivativeOrderValidationTests
     {
         var tt = new ChebyshevTT(
             x => x[0] * x[0] + x[1],
-            2,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }],
             [5, 5],
             maxRank: 4,

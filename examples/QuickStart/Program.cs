@@ -21,7 +21,6 @@ int[] nNodes = [13, 13];
 
 var approximation = new ChebyshevApproximation(
     function: Surface,
-    numDimensions: 2,
     domain: domain,
     nNodes: nNodes);
 
