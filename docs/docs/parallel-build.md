@@ -15,8 +15,8 @@ When `nWorkers` is non-null, the user-supplied function may be invoked concurren
 
 ```csharp
 // Pure function: thread-safe by construction.
-double F(double[] p, object? _) => Math.Sin(p[0]) + Math.Cos(p[1]);
-var ap = new ChebyshevApproximation(F, 2,
+double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]);
+var ap = new ChebyshevApproximation(F,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 32, 32 },
     nWorkers: -1);  // use all cores
@@ -27,7 +27,7 @@ ap.Build();
 // Captures shared state — wrap in lock if used with nWorkers != null.
 int callCount = 0;
 object lockObj = new();
-double F2(double[] p, object? _)
+double F2(double[] p)
 {
     lock (lockObj) callCount++;
     return p[0] * p[0];
@@ -58,7 +58,6 @@ class Counter : IProgress<int>
 
 var ap = new ChebyshevApproximation(
     function: F,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 32, 32 },
     progress: new Counter());

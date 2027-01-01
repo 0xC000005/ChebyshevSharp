@@ -11,12 +11,11 @@ public class TtCalculusTests
     {
         var tt = new ChebyshevTT(
             (double[] p) => f(p[0]),
-            1,
             new[] { new[] { -1.0, 1.0 } },
             new[] { n },
             maxRank: 4,
             tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -24,12 +23,11 @@ public class TtCalculusTests
     {
         var tt = new ChebyshevTT(
             (double[] p) => f(p[0], p[1], p[2]),
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { n, n, n },
             maxRank: rank,
             tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -96,7 +94,7 @@ public class TtCalculusTests
     [Fact]
     public void Test_unbuilt_roots_throws()
     {
-        var tt = new ChebyshevTT((double[] p) => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
+        var tt = new ChebyshevTT((double[] p) => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         Assert.Throws<InvalidOperationException>(() => tt.Roots());
     }
 
@@ -139,7 +137,6 @@ public class TtCalculusTests
         // the Roots to work transparently.
         var tt = ChebyshevTT.WithAutoOrder(
             (double[] p) => p[0] + 0.1 * p[1] + 0.01 * p[2],
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 6,
@@ -162,7 +159,6 @@ public class TtCalculusTests
         // regardless of internal _dimOrder permutation.
         var tt = ChebyshevTT.WithAutoOrder(
             (double[] p) => p[0] + p[1] + p[2],
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             maxRank: 4,

@@ -10,41 +10,19 @@ classes share.
 
 ## Descriptors
 
-A free-form text label you can attach to any interpolant. Survives save/load.
+A free-form text label you can attach to any interpolant. JSON files keep it, and `ToString()` shows it.
 
 ```csharp
 var approx = new ChebyshevApproximation(
-    (p, _) => p[0] + p[1],
-    numDimensions: 2,
+    p => p[0] + p[1],
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 5, 5 });
 approx.Build();
-approx.SetDescriptor("Black-Scholes 2D, vol=20%");
-
-string? label = approx.GetDescriptor();
+approx.Descriptor = "Black-Scholes 2D, vol=20%";
 ```
 
-## Additional Data
-
-Pass calibration parameters through every `f(point, data)` call during build:
-
-```csharp
-double scale = 0.25;
-var approx = new ChebyshevApproximation(
-    (p, data) => p[0] + (double)data! * p[1],
-    numDimensions: 2,
-    domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-    nNodes: new[] { 5, 5 },
-    additionalData: scale);
-approx.Build();
-
-object? stored = approx.GetAdditionalData();
-```
-
-`additionalData` is **not** serialized in JSON or `.pcb` files.
-
-`ChebyshevTT` has no `additionalData`. Its function takes only the point, so capture the
-parameters in a lambda.
+A clone and a reordered tensor train keep the descriptor. Slices, extrusions, integrals, sums and
+multiples start without one.
 
 ## Derivative ID Registry
 
@@ -67,15 +45,17 @@ supported interpolant classes.
 ## Introspection
 
 ```csharp
-bool ready = approx.IsConstructionFinished();
+bool ready = approx.Built;
 string how = approx.GetConstructorType();
-int[] ns = approx.GetUsedNs();                // Spline: int[][], one array per piece
-int maxOrder = approx.GetMaxDerivativeOrder();
-double? thr = approx.GetErrorThreshold();    // Approx/Spline only
+int[] ns = approx.NNodes;
+int maxOrder = approx.MaxDerivativeOrder;
+double? thr = approx.ErrorThreshold;          // Approx/Spline only
 double[][]? sp = approx.GetSpecialPoints();   // Spline: its knots. Dense: normally null
 int n = approx.GetNumEvaluationPoints();
 double[] pts = approx.GetEvaluationPoints();  // length = n × ndim, row-major
 ```
+
+Pieces of a spline can have different node counts. `GetUsedNs()` on a spline returns one array per piece.
 
 ## Cloning
 
@@ -92,16 +72,15 @@ per point in the same order.
 
 ```csharp
 var deferred = new ChebyshevApproximation(
-    (_, _) => throw new InvalidOperationException("not used"),
-    numDimensions: 2,
+    _ => throw new InvalidOperationException("not used"),
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 5, 5 },
     deferBuild: true);
-// IsConstructionFinished() == false; Eval/Save throw.
+// deferred.Built == false; Eval/Save throw.
 
 double[] precomputed = new double[25];
 deferred.SetOriginalFunctionValues(precomputed);
-// IsConstructionFinished() == true; constructor type is "from_values".
+// deferred.Built == true; constructor type is "from_values".
 ```
 
 `ChebyshevSpline` works the same way and needs no `deferBuild`. Its node counts must be fixed.

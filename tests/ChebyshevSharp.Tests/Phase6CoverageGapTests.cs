@@ -45,10 +45,10 @@ public class TestTtSwapAdjacentToleranceZero
         // tolerance=0 takes the else branch at TensorTrainAlgebra.cs:354-357
         // (skips the keepByTol clamp, just uses keep = max(1, min(maxRank, S.Count))).
         static double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
-        var tt = new ChebyshevTT(F, 3,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var cores = tt.GetCoeffCoresForTest();
 
         // tolerance=0 → no relative-tolerance pruning → branch at line 354 hit.
@@ -74,7 +74,7 @@ public class TestWithAutoOrderImprovingPermutation
     [Fact]
     public void Test_finds_improving_permutation()
     {
-        var tt = ChebyshevTT.WithAutoOrder(F, 3,
+        var tt = ChebyshevTT.WithAutoOrder(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12, 12 }, maxRank: 8, maxSweeps: 5,
             nTrials: 5);
@@ -94,10 +94,10 @@ public class TestTtClonePreservesPhase6State
         // Clone at ChebyshevTT.cs:2123 copies _dimOrder. The _dimOrder branch
         // matters for clone-of-Reorder-result fidelity.
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2];
-        var tt = new ChebyshevTT(F, 3,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var reord = tt.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
         var cloned = reord.Clone();
         Assert.Equal(reord.DimOrder, cloned.DimOrder);
@@ -110,10 +110,10 @@ public class TestTtClonePreservesPhase6State
         // Clone at ChebyshevTT.cs:2125 (foreach _registeredDerivativeOrders) — covers
         // the registry-copy loop which is empty in most prior tests.
         static double F(double[] p) => Math.Sin(p[0]) * Math.Cos(p[1]);
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         int idValue = tt.GetDerivativeId(new[] { 0, 0 });
         int idDerivX = tt.GetDerivativeId(new[] { 1, 0 });
 
@@ -132,8 +132,8 @@ public class TestSplineSobolIndicesPartialBuild
     {
         // ChebyshevSpline.SobolIndices defensive guard for partial-built state.
         // We construct via the ctor without calling Build() — Pieces are null until Build.
-        static double F(double[] p, object? _) => Math.Sin(p[0]);
-        var sp = new ChebyshevSpline(F, 1,
+        static double F(double[] p) => Math.Sin(p[0]);
+        var sp = new ChebyshevSpline(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             new[] { Array.Empty<double>() });
         // Without Build(), Pieces[i].TensorValues is null.
@@ -148,8 +148,8 @@ public class TestAutoKnotsConstantFunction
     {
         // ScanForKnotsAlongDim's `if (meanD2 == 0) return Array.Empty<double>();` branch
         // — covers the early-return path when all 2nd differences are zero.
-        static double F(double[] p, object? _) => 5.0;
-        var sp = ChebyshevSpline.AutoKnots(F, 1,
+        static double F(double[] p) => 5.0;
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 });
         Assert.Empty(sp.Knots[0]);
     }
@@ -159,8 +159,8 @@ public class TestAutoKnotsConstantFunction
     {
         // AutoKnots `if (maxKnotsPerDim == 0)` skip-branch — explicitly covers the
         // continue path before any ScanForKnotsAlongDim work.
-        static double F(double[] p, object? _) => Math.Abs(p[0]) + Math.Abs(p[1]);
-        var sp = ChebyshevSpline.AutoKnots(F, 2,
+        static double F(double[] p) => Math.Abs(p[0]) + Math.Abs(p[1]);
+        var sp = ChebyshevSpline.AutoKnots(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxKnotsPerDim: 0);
         Assert.Empty(sp.Knots[0]);
@@ -178,10 +178,10 @@ public class TestEvalMultiOnPermutedTt
     public void Test_eval_multi_remap_under_non_identity_dim_order()
     {
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + 0.5 * p[2];
-        var canonical = new ChebyshevTT(F, 3,
+        var canonical = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        canonical.Build(verbose: false, seed: 42);
+        canonical.Build(seed: 42);
         var reord = canonical.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
 
         var pt = new[] { 0.3, -0.4, 0.5 };
@@ -215,9 +215,9 @@ public class TestWithAutoOrderNullSeedDeterminism
         var nNodes = new[] { 6, 6, 6 };
 
         // Two explicit-seed=42 calls must be bit-identical (shuffle + inner builds both seeded).
-        var tt1 = ChebyshevTT.WithAutoOrder(F, 3, domain, nNodes,
+        var tt1 = ChebyshevTT.WithAutoOrder(F, domain, nNodes,
             nTrials: 3, seed: 42);
-        var tt2 = ChebyshevTT.WithAutoOrder(F, 3, domain, nNodes,
+        var tt2 = ChebyshevTT.WithAutoOrder(F, domain, nNodes,
             nTrials: 3, seed: 42);
 
         Assert.Equal(tt1.DimOrder, tt2.DimOrder);

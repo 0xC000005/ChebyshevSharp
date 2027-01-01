@@ -3,7 +3,7 @@ using ChebyshevSharp;
 Console.WriteLine("QuickStart: dense 2D Chebyshev approximation");
 Console.WriteLine();
 
-static double Surface(double[] x, object? _)
+static double Surface(double[] x)
     => Math.Sin(x[0]) * Math.Cos(x[1]) + 0.1 * x[0] * x[1];
 
 static double SurfaceDx(double[] x)
@@ -21,19 +21,18 @@ int[] nNodes = [13, 13];
 
 var approximation = new ChebyshevApproximation(
     function: Surface,
-    numDimensions: 2,
     domain: domain,
     nNodes: nNodes);
 
-approximation.Build(verbose: false);
+approximation.Build();
 
 double[] point = [0.35, -0.25];
-double value = approximation.VectorizedEval(point, [0, 0]);
-double dfdx = approximation.VectorizedEval(point, [1, 0]);
-double dfdy = approximation.VectorizedEval(point, [0, 1]);
+double value = approximation.Eval(point, [0, 0]);
+double dfdx = approximation.Eval(point, [1, 0]);
+double dfdy = approximation.Eval(point, [0, 1]);
 double errorEstimate = approximation.ErrorEstimate();
 
-double exactValue = Surface(point, null);
+double exactValue = Surface(point);
 double exactDfdx = SurfaceDx(point);
 double exactDfdy = SurfaceDy(point);
 

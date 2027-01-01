@@ -38,6 +38,8 @@ internal static class ModelFile
                 throw new InvalidDataException(
                     $"The file uses format version {state.JsonVersion}, saved by a newer version of ChebyshevSharp. " +
                     $"This version reads up to {JsonVersion}.");
+            if (state.Domain?.Length != state.NumDimensions)
+                throw new InvalidDataException("Domain must hold bounds for every dimension.");
             return restore(state);
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException)

@@ -22,20 +22,18 @@ public class TensorTrainCrossValidationTests
         // Same parameters as Python reference: 3D sin sum, SVD, rank 5
         _ttSvd3DSin = new ChebyshevTT(
             x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 },
             maxRank: 5);
-        _ttSvd3DSin.Build(verbose: false, method: "svd");
+        _ttSvd3DSin.Build(method: "svd");
 
         // 3D polynomial, SVD, rank 5
         _ttSvdPoly = new ChebyshevTT(
             x => x[0] * x[0] * x[1] + x[2],
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
-        _ttSvdPoly.Build(verbose: false, method: "svd");
+        _ttSvdPoly.Build(method: "svd");
     }
 
     // ------------------------------------------------------------------
@@ -144,10 +142,7 @@ public class TensorTrainCrossValidationTests
     [Fact]
     public void SVD_Batch_Eval_Matches_Single()
     {
-        double[,] pts = new double[SinSvdRef.Length, 3];
-        for (int i = 0; i < SinSvdRef.Length; i++)
-            for (int j = 0; j < 3; j++)
-                pts[i, j] = SinSvdRef[i].pt[j];
+        double[][] pts = Array.ConvertAll(SinSvdRef, r => r.pt);
 
         double[] batch = _ttSvd3DSin.EvalBatch(pts);
         for (int i = 0; i < SinSvdRef.Length; i++)
@@ -264,11 +259,10 @@ public class TensorTrainCrossValidationTests
         // Pure polynomial x0^2 + x1 — low TT-rank, should be recovered exactly by TT-SVD
         var tt = new ChebyshevTT(
             x => x[0] * x[0] + x[1],
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 },
             maxRank: 10);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         // Check on a fine evaluation grid
         int nEval = 11;

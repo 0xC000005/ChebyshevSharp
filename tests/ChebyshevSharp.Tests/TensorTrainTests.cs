@@ -15,11 +15,11 @@ public class TensorTrainAccuracyTests
     {
         // 1D sin(x) — TT is trivially rank 1
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]),
             new[] { new[] { -1.0, 1.0 } },
             new[] { 11 },
             maxRank: 3);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         foreach (double x in new[] { -0.9, -0.3, 0.0, 0.5, 0.99 })
             Assert.True(Math.Abs(tt.Eval(new[] { x }) - Math.Sin(x)) < 1e-8,
@@ -68,11 +68,11 @@ public class TensorTrainAccuracyTests
     {
         // x0^2*x1 + x2
         var tt = new ChebyshevTT(
-            x => x[0] * x[0] * x[1] + x[2], 3,
+            x => x[0] * x[0] * x[1] + x[2],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[][] pts = {
             new[] { 0.5, 0.3, 0.1 },
@@ -128,15 +128,15 @@ public class TensorTrainBatchTests
         var tt = TestFixtures.TtSin3D;
         var rng = new Random(77);
         int N = 50;
-        double[,] pts = new double[N, 3];
+        double[][] pts = Enumerable.Range(0, N).Select(_ => new double[3]).ToArray();
         for (int i = 0; i < N; i++)
             for (int j = 0; j < 3; j++)
-                pts[i, j] = -1.0 + 2.0 * rng.NextDouble();
+                pts[i][j] = -1.0 + 2.0 * rng.NextDouble();
 
         double[] batch = tt.EvalBatch(pts);
         for (int i = 0; i < N; i++)
         {
-            double[] pt = { pts[i, 0], pts[i, 1], pts[i, 2] };
+            double[] pt = { pts[i][0], pts[i][1], pts[i][2] };
             double loop = tt.Eval(pt);
             Assert.True(Math.Abs(batch[i] - loop) < 1e-12,
                 $"Batch vs loop mismatch at i={i}: {Math.Abs(batch[i] - loop):E2}");
@@ -149,20 +149,20 @@ public class TensorTrainBatchTests
         var tt = TestFixtures.TtBs5D;
         var rng = new Random(88);
         int N = 20;
-        double[,] pts = new double[N, 5];
+        double[][] pts = Enumerable.Range(0, N).Select(_ => new double[5]).ToArray();
         for (int i = 0; i < N; i++)
             for (int d = 0; d < 5; d++)
             {
                 double lo = TestFixtures.TT_5D_BS_DOMAIN[d][0];
                 double hi = TestFixtures.TT_5D_BS_DOMAIN[d][1];
-                pts[i, d] = lo + rng.NextDouble() * (hi - lo);
+                pts[i][d] = lo + rng.NextDouble() * (hi - lo);
             }
 
         double[] batch = tt.EvalBatch(pts);
         for (int i = 0; i < N; i++)
         {
             double[] pt = new double[5];
-            for (int d = 0; d < 5; d++) pt[d] = pts[i, d];
+            for (int d = 0; d < 5; d++) pt[d] = pts[i][d];
             double loop = tt.Eval(pt);
             Assert.True(Math.Abs(batch[i] - loop) < 1e-12,
                 $"Batch vs loop mismatch at i={i}: {Math.Abs(batch[i] - loop):E2}");
@@ -243,11 +243,11 @@ public class TensorTrainStructureTests
         var errors = new Dictionary<int, double>();
         foreach (int mr in new[] { 3, 8 })
         {
-            var tt = new ChebyshevTT(f, 3,
+            var tt = new ChebyshevTT(f,
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 11, 11, 11 },
                 maxRank: mr);
-            tt.Build(verbose: false, method: "svd");
+            tt.Build(method: "svd");
 
             var rng = new Random(42);
             double maxErr = 0;
@@ -291,12 +291,12 @@ public class TensorTrainInfrastructureTests
     public void Test_Not_Built_Raises()
     {
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
+            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 });
 
         Assert.Throws<InvalidOperationException>(() => tt.Eval(new[] { 0.0, 0.0, 0.0 }));
-        Assert.Throws<InvalidOperationException>(() => tt.EvalBatch(new double[1, 3]));
+        Assert.Throws<InvalidOperationException>(() => tt.EvalBatch([new double[3]]));
         Assert.Throws<InvalidOperationException>(() => tt.EvalMulti(new[] { 0.0, 0.0, 0.0 }, new[] { new[] { 0, 0, 0 } }));
         Assert.Throws<InvalidOperationException>(() => _ = tt.TtRanks);
         Assert.Throws<InvalidOperationException>(() => tt.ErrorEstimate());
@@ -307,7 +307,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Invalid_Method()
     {
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
+            x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 });
         var ex = Assert.Throws<ArgumentException>(() => tt.Build(method: "bad"));
@@ -318,7 +318,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Domain_Validation()
     {
         Assert.Throws<ArgumentException>(() => new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 }));
     }
@@ -327,7 +327,7 @@ public class TensorTrainInfrastructureTests
     public void Test_Nodes_Validation()
     {
         Assert.Throws<ArgumentException>(() => new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5 }));
     }
@@ -404,61 +404,8 @@ public class TensorTrainCrossVsSvdTests
 // Additional coverage tests
 // ======================================================================
 
-[Collection("ConsoleCapture")]
 public class TensorTrainCoverageTests
 {
-    [Fact]
-    public void Test_Verbose_Cross_Build()
-    {
-        var original = Console.Out;
-        try
-        {
-            var sw = new StringWriter();
-            Console.SetOut(sw);
-
-            var tt = new ChebyshevTT(
-                x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
-                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 7, 7, 7 },
-                maxRank: 3);
-            tt.Build(verbose: true, method: "cross");
-
-            string output = sw.ToString();
-            Assert.Contains("Building", output);
-            Assert.Contains("TT-Cross", output);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-    }
-
-    [Fact]
-    public void Test_Verbose_SVD_Build()
-    {
-        var original = Console.Out;
-        try
-        {
-            var sw = new StringWriter();
-            Console.SetOut(sw);
-
-            var tt = new ChebyshevTT(
-                x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
-                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 5, 5, 5 },
-                maxRank: 3);
-            tt.Build(verbose: true, method: "svd");
-
-            string output = sw.ToString();
-            Assert.Contains("Building", output);
-            Assert.True(output.Contains("TT-SVD") || output.Contains("full tensor"));
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-    }
-
     [Fact]
     public void Test_Cross_Derivative_Mixed_Partial()
     {
@@ -521,7 +468,7 @@ public class TensorTrainCoverageTests
     public void Test_Str_Unbuilt()
     {
         var tt = new ChebyshevTT(
-            x => x[0], 3,
+            x => x[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 },
             maxRank: 3);
@@ -534,7 +481,7 @@ public class TensorTrainCoverageTests
     public void Test_High_Dim_Str_Truncation()
     {
         var tt = new ChebyshevTT(
-            x => x.Sum(), 7,
+            x => x.Sum(),
             Enumerable.Range(0, 7).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(3, 7).ToArray(),
             maxRank: 2);

@@ -22,14 +22,13 @@ double denseMiB = denseValues * sizeof(double) / (1024.0 * 1024.0);
 
 var tt = new ChebyshevTT(
     function: CoupledModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     maxRank: 8,
     tolerance: 1e-6,
     maxSweeps: 5);
 
-tt.Build(verbose: false, seed: 123, method: "cross");
+tt.Build(seed: 123, method: "cross");
 
 double[] point = [0.25, -0.4, 0.1, 0.7, -0.2, 0.3, 0.5];
 double value = tt.Eval(point);

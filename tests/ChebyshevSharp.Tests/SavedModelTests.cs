@@ -8,7 +8,7 @@ public sealed class SavedModelTests : IDisposable
     private readonly string _path = Path.GetTempFileName();
     public void Dispose() => File.Delete(_path);
 
-    private static double F(double[] x, object? _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]) + Math.Abs(x[0] - 0.2);
+    private static double F(double[] x) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]) + Math.Abs(x[0] - 0.2);
 
     public static TheoryData<string> Kinds => ["dense", "spline", "nested spline", "auto spline", "slider", "tt"];
 
@@ -18,26 +18,26 @@ public sealed class SavedModelTests : IDisposable
         switch (kind)
         {
             case "dense":
-                var dense = new ChebyshevApproximation(F, 2, domain, [9, 7]);
-                dense.Build(false);
-                return (path => dense.Save(path), dense.VectorizedEval);
+                var dense = new ChebyshevApproximation(F, domain, [9, 7]);
+                dense.Build();
+                return (path => dense.Save(path), dense.Eval);
             case "slider":
-                var slider = new ChebyshevSlider(F, 2, domain, [9, 7], [[1], [0]], [0.1, 0.5]);
-                slider.Build(false);
+                var slider = new ChebyshevSlider(F, domain, [9, 7], [[1], [0]], [0.1, 0.5]);
+                slider.Build();
                 return (slider.Save, slider.Eval);
             case "tt":
-                var tt = new ChebyshevTT(x => F(x, null), 2, domain, [9, 7]);
-                tt.Build(false, method: "svd");
+                var tt = new ChebyshevTT(x => F(x), domain, [9, 7]);
+                tt.Build(method: "svd");
                 tt = tt.Reorder([1, 0]);
                 return (tt.Save, (x, order) => tt.EvalMulti(x, [order])[0]);
             default:
                 var spline = kind switch
                 {
-                    "nested spline" => new ChebyshevSpline(F, 2, domain, nNodesNested: [[9, 6], [7]], knots: [[0.2], []]),
-                    "auto spline" => new ChebyshevSpline(F, 2, domain, [null, 7], [[0.2], []], errorThreshold: 1e-6),
-                    _ => new ChebyshevSpline(F, 2, domain, [9, 7], [[0.2], [0.7, 1.1]]),
+                    "nested spline" => new ChebyshevSpline(F, domain, nNodesNested: [[9, 6], [7]], knots: [[0.2], []]),
+                    "auto spline" => new ChebyshevSpline(F, domain, [null, 7], [[0.2], []], errorThreshold: 1e-6),
+                    _ => new ChebyshevSpline(F, domain, [9, 7], [[0.2], [0.7, 1.1]]),
                 };
-                spline.Build(false);
+                spline.Build();
                 return (path => spline.Save(path), spline.Eval);
         }
     }
@@ -46,7 +46,7 @@ public sealed class SavedModelTests : IDisposable
     {
         switch (kind)
         {
-            case "dense": return ChebyshevApproximation.Load(path).VectorizedEval;
+            case "dense": return ChebyshevApproximation.Load(path).Eval;
             case "slider": return ChebyshevSlider.Load(path).Eval;
             case "tt":
                 var tt = ChebyshevTT.Load(path);
@@ -72,20 +72,20 @@ public sealed class SavedModelTests : IDisposable
     public void WarningsAndDiagnosticsAreKept()
     {
         double[][] domain = [[-1, 1.3], [0, 2]];
-        var dense = new ChebyshevApproximation(F, 2, domain, errorThreshold: 1e-9, maxN: 8);
-        dense.Build(false);
+        var dense = new ChebyshevApproximation(F, domain, errorThreshold: 1e-9, maxN: 8);
+        dense.Build();
         dense.Save(_path);
         Assert.NotNull(dense.BuildWarning);
         Assert.Equal(dense.BuildWarning, ChebyshevApproximation.Load(_path).BuildWarning);
 
-        var spline = new ChebyshevSpline(F, 2, domain, knots: [[0.5], []], errorThreshold: 1e-9, maxN: 8);
-        spline.Build(false);
+        var spline = new ChebyshevSpline(F, domain, knots: [[0.5], []], errorThreshold: 1e-9, maxN: 8);
+        spline.Build();
         spline.Save(_path);
         Assert.NotNull(spline.BuildWarning);
         Assert.Equal(spline.BuildWarning, ChebyshevSpline.Load(_path).BuildWarning);
 
-        var tt = new ChebyshevTT(x => F(x, null), 2, domain, [9, 9], maxRank: 1);
-        tt.Build(false);
+        var tt = new ChebyshevTT(x => F(x), domain, [9, 9], maxRank: 1);
+        tt.Build();
         tt.Save(_path);
         var loaded = ChebyshevTT.Load(_path);
         Assert.NotNull(tt.BuildWarning);

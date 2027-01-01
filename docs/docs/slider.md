@@ -145,12 +145,11 @@ $x_3$ in another.
 using ChebyshevSharp;
 
 // Additively separable function
-double MyFunc(double[] x, object? _)
+double MyFunc(double[] x)
     => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
 
 var slider = new ChebyshevSlider(
     function: MyFunc,
-    numDimensions: 3,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11, 11 },
     partition: new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },  // each dim is its own slide
@@ -159,7 +158,7 @@ var slider = new ChebyshevSlider(
 slider.Build();
 
 // Evaluate function value
-double val = slider.Eval(new[] { 0.5, 0.3, -0.2 }, new[] { 0, 0, 0 });
+double val = slider.Eval(new[] { 0.5, 0.3, -0.2 });
 
 // Evaluate derivative w.r.t. x0
 double dfdx0 = slider.Eval(new[] { 0.5, 0.3, -0.2 }, new[] { 1, 0, 0 });
@@ -170,12 +169,11 @@ double dfdx0 = slider.Eval(new[] { 0.5, 0.3, -0.2 }, new[] { 1, 0, 0 });
 For functions with within-group coupling, use larger groups:
 
 ```csharp
-double G(double[] x, object? _)
+double G(double[] x)
     => Math.Pow(x[0], 3) * Math.Pow(x[1], 2) + Math.Sin(x[2]) + Math.Sin(x[3]);
 
 var slider = new ChebyshevSlider(
     function: G,
-    numDimensions: 4,
     domain: new[] { new[] { -2.0, 2.0 }, new[] { -2.0, 2.0 },
                     new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 12, 12, 8, 8 },
@@ -217,8 +215,8 @@ for (int i = 0; i < 100; i++)
         p[d] = lo + (hi - lo) * rng.NextDouble();
     }
 
-    double exact = G(p, null);
-    double approx = slider.Eval(p, new[] { 0, 0, 0, 0 });
+    double exact = G(p);
+    double approx = slider.Eval(p);
     maxAbs = Math.Max(maxAbs, Math.Abs(approx - exact));
 }
 
@@ -246,7 +244,7 @@ double[] results = slider.EvalMulti(
 ```
 
 `EvalMulti` is a convenience API for requesting several derivative orders with
-one validation pass. Unlike dense `VectorizedEvalMulti`, it evaluates each
+one validation pass. Unlike `EvalMulti` on a dense model, it evaluates each
 requested order through the relevant slide rather than sharing a full-tensor
 barycentric contraction.
 
@@ -337,7 +335,7 @@ Both operands must have the same dimensions, domain, node counts, **partition**,
 See [Which Class Should I Use?](which-class.md) for a comparison of the four classes.
 
 > **Method availability.**
-> `ChebyshevSlider` does **not** support `Nodes()`, `FromValues()`, or `EvalBatch()`.
+> `ChebyshevSlider` does **not** support `Nodes()` or `FromValues()`.
 > It does support integration, roots, minimization, and maximization. Roots and
 > optimization slice the slider to a 1-D proxy before delegating to the standard
 > Chebyshev calculus routines.

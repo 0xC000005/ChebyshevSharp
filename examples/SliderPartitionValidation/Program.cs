@@ -6,7 +6,7 @@ Console.WriteLine();
 const int dimensions = 8;
 const int nodesPerDimension = 13;
 
-static double PairwiseModel(double[] x, object? _)
+static double PairwiseModel(double[] x)
     => Math.Sin(x[0] + 0.5 * x[1])
        + 0.35 * x[2] * x[3]
        + Math.Exp(0.2 * x[4] - 0.15 * x[5])
@@ -37,7 +37,6 @@ double denseGiB = denseValues * sizeof(double) / (1024.0 * 1024.0 * 1024.0);
 
 var grouped = new ChebyshevSlider(
     function: PairwiseModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     partition: groupedPartition,
@@ -45,14 +44,13 @@ var grouped = new ChebyshevSlider(
 
 var singletons = new ChebyshevSlider(
     function: PairwiseModel,
-    numDimensions: dimensions,
     domain: domain,
     nNodes: nNodes,
     partition: singletonPartition,
     pivotPoint: pivot);
 
-grouped.Build(verbose: false);
-singletons.Build(verbose: false);
+grouped.Build();
+singletons.Build();
 
 double maxGroupedAbs = 0.0;
 double maxSingletonAbs = 0.0;
@@ -61,7 +59,7 @@ var rng = new Random(123);
 for (int i = 0; i < 200; i++)
 {
     double[] point = RandomPoint(rng, dimensions);
-    double exact = PairwiseModel(point, null);
+    double exact = PairwiseModel(point);
     double groupedValue = grouped.Eval(point, new int[dimensions]);
     double singletonValue = singletons.Eval(point, new int[dimensions]);
 

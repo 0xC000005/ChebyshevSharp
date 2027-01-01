@@ -13,10 +13,10 @@ public class TestTtSwapAdjacent
     {
         // Build a small 3D TT-Cross result for swap testing.
         static double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
-        var tt = new ChebyshevTT(F, 3,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         // Access cores via reflection-like internal helper or copy via algebra primitive.
         return GetCoresViaSerialization(tt);
     }
@@ -91,10 +91,10 @@ public class TestReorder
     private static ChebyshevTT BuildTestTt()
     {
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2] * p[2];
-        var tt = new ChebyshevTT(F, 3,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -173,7 +173,7 @@ public class TestWithAutoOrder
         // f(x,y,z) = sin(x) + cos(y) + z*z is rank-low under canonical order;
         // we just verify WithAutoOrder produces a valid build with non-degenerate DimOrder.
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2] * p[2];
-        var tt = ChebyshevTT.WithAutoOrder(F, 3,
+        var tt = ChebyshevTT.WithAutoOrder(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 5, maxSweeps: 3,
             nTrials: 3);
@@ -185,7 +185,7 @@ public class TestWithAutoOrder
     public void Test_n_trials_zero_returns_canonical()
     {
         static double F(double[] p) => Math.Sin(p[0]) + p[1];
-        var tt = ChebyshevTT.WithAutoOrder(F, 2,
+        var tt = ChebyshevTT.WithAutoOrder(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, nTrials: 0);
         Assert.Equal(new[] { 0, 1 }, tt.DimOrder);
@@ -195,7 +195,7 @@ public class TestWithAutoOrder
     public void Test_result_is_fully_functional()
     {
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]);
-        var tt = ChebyshevTT.WithAutoOrder(F, 2,
+        var tt = ChebyshevTT.WithAutoOrder(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 }, nTrials: 2);
         var pt = new[] { 0.3, -0.4 };
@@ -209,10 +209,10 @@ public class TestDimOrderJson
     public void Test_save_writes_jsonversion_2_and_dimorder()
     {
         static double F(double[] p) => Math.Sin(p[0]) + p[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var tmp = Path.GetTempFileName();
         try
         {
@@ -228,10 +228,10 @@ public class TestDimOrderJson
     public void Test_load_v2_round_trip_preserves_dimorder()
     {
         static double F(double[] p) => Math.Sin(p[0]) + p[1];
-        var tt = new ChebyshevTT(F, 2,
+        var tt = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var perm = new[] { 1, 0 };
         var reord = tt.Reorder(perm, maxRank: 16, tolerance: 1e-10);
         var tmp = Path.GetTempFileName();
@@ -248,8 +248,8 @@ public class TestDimOrderJson
     public void Test_dim_order_defensive_clone()
     {
         static double F(double[] p) => p[0];
-        var tt = new ChebyshevTT(F, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 5 });
-        tt.Build(verbose: false, seed: 42);
+        var tt = new ChebyshevTT(F, new[] { new[] { 0.0, 1.0 } }, new[] { 5 });
+        tt.Build(seed: 42);
         int[] order = tt.DimOrder;
         order[0] = 42;
         Assert.Equal(0, tt.DimOrder[0]);  // mutation does not propagate.

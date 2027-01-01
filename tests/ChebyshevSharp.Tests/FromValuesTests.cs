@@ -15,7 +15,7 @@ public class TestNodesApprox
     [Fact]
     public void Nodes_ReturnsCorrectProperties()
     {
-        var info = ChebyshevApproximation.Nodes(2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 5, 7 });
+        var info = ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 5, 7 });
 
         Assert.NotNull(info.NodesPerDim);
         Assert.NotNull(info.FullGrid);
@@ -25,7 +25,7 @@ public class TestNodesApprox
     [Fact]
     public void Nodes_Shape_1D()
     {
-        var info = ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
+        var info = ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
 
         Assert.Equal(new[] { 10 }, info.Shape);
         Assert.Single(info.NodesPerDim);
@@ -35,7 +35,7 @@ public class TestNodesApprox
     [Fact]
     public void Nodes_UseTypeIRoots_NotLobattoEndpoints()
     {
-        var info = ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var info = ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
 
         double[] expected =
         {
@@ -63,12 +63,11 @@ public class TestNodesApprox
 
         var cheb = ChebyshevApproximation.FromValues(
             lobattoValues,
-            1,
             new[] { new[] { -1.0, 1.0 } },
             new[] { 4 });
 
         double x = 0.5;
-        double interpretedAsTypeI = cheb.VectorizedEval(new[] { x }, new[] { 0 });
+        double interpretedAsTypeI = cheb.Eval(new[] { x }, new[] { 0 });
         double expected = x * x;
         Assert.True(Math.Abs(interpretedAsTypeI - expected) > 0.1,
             $"Lobatto-sampled x^2 values should not be treated as Type-I samples; got {interpretedAsTypeI}");
@@ -77,7 +76,7 @@ public class TestNodesApprox
     [Fact]
     public void Nodes_Shape_2D()
     {
-        var info = ChebyshevApproximation.Nodes(2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 3.0 } }, new[] { 8, 12 });
+        var info = ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 3.0 } }, new[] { 8, 12 });
 
         Assert.Equal(new[] { 8, 12 }, info.Shape);
         Assert.Equal(96, info.FullGrid.Length);
@@ -87,7 +86,6 @@ public class TestNodesApprox
     public void Nodes_Shape_3D()
     {
         var info = ChebyshevApproximation.Nodes(
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 }, new[] { 2.0, 4.0 } },
             new[] { 5, 6, 7 });
 
@@ -99,7 +97,7 @@ public class TestNodesApprox
     public void Nodes_FullGrid_Shape()
     {
         var info = ChebyshevApproximation.Nodes(
-            2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 4, 5 });
+            new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 4, 5 });
 
         Assert.Equal(20, info.FullGrid.Length);
         // Each grid point has 2 coordinates
@@ -122,16 +120,16 @@ public class TestNodesApprox
     public void Nodes_MatchBuildNodes()
     {
         // nodes() returns same nodes as a built interpolant
-        double Func(double[] x, object? _) => Math.Sin(x[0]) + x[1];
+        double Func(double[] x) => Math.Sin(x[0]) + x[1];
 
         var cheb = new ChebyshevApproximation(
-            Func, 2,
+            Func,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 8, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         var info = ChebyshevApproximation.Nodes(
-            2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 8, 6 });
+            new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 8, 6 });
 
         for (int d = 0; d < 2; d++)
         {
@@ -147,7 +145,7 @@ public class TestNodesApprox
     public void Nodes_DomainMismatchRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(2, new[] { new[] { -1.0, 1.0 } }, new[] { 5, 5 }));
+            ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, new[] { 5, 5 }));
         Assert.Contains("numDimensions", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -156,7 +154,7 @@ public class TestNodesApprox
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.Nodes(
-                2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 5 }));
+                new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("numDimensions", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
@@ -164,7 +162,7 @@ public class TestNodesApprox
     public void Nodes_InvalidDomainRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(1, new[] { new[] { 1.0, 1.0 } }, new[] { 5 }));
+            ChebyshevApproximation.Nodes(new[] { new[] { 1.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("lo=", ex.Message);
         Assert.Contains("strictly less than hi", ex.Message);
     }
@@ -173,23 +171,15 @@ public class TestNodesApprox
     public void Nodes_NonFiniteDomainRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(1, new[] { new[] { double.NaN, 1.0 } }, new[] { 5 }));
+            ChebyshevApproximation.Nodes(new[] { new[] { double.NaN, 1.0 } }, new[] { 5 }));
         Assert.Contains("finite", ex.Message, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void Nodes_NonPositiveNumDimensionsRaises()
-    {
-        var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(0, Array.Empty<double[]>(), Array.Empty<int>()));
-        Assert.Contains("positive", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void Nodes_NonPositiveNodeCountRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 1.0 } }, new[] { 0 }));
+            ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, new[] { 0 }));
         Assert.Contains("nNodes", ex.Message);
         Assert.Contains("positive", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -198,7 +188,7 @@ public class TestNodesApprox
     public void Nodes_NullDomainRaises()
     {
         var ex = Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevApproximation.Nodes(1, null!, new[] { 5 }));
+            ChebyshevApproximation.Nodes(null!, new[] { 5 }));
         Assert.Equal("domain", ex.ParamName);
     }
 
@@ -206,7 +196,7 @@ public class TestNodesApprox
     public void Nodes_NullNodeCountsRaises()
     {
         var ex = Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 1.0 } }, null!));
+            ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 1.0 } }, null!));
         Assert.Equal("nNodes", ex.ParamName);
     }
 
@@ -214,7 +204,7 @@ public class TestNodesApprox
     public void Nodes_NullDomainEntryRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(1, new double[][] { null! }, new[] { 5 }));
+            ChebyshevApproximation.Nodes(new double[][] { null! }, new[] { 5 }));
         Assert.Contains("domain[0]", ex.Message);
     }
 
@@ -222,7 +212,7 @@ public class TestNodesApprox
     public void Nodes_DomainEntryWrongLengthRaises()
     {
         var ex = Assert.Throws<ArgumentException>(() =>
-            ChebyshevApproximation.Nodes(1, new[] { new[] { -1.0, 0.0, 1.0 } }, new[] { 5 }));
+            ChebyshevApproximation.Nodes(new[] { new[] { -1.0, 0.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("domain[0]", ex.Message);
         Assert.Contains("two bounds", ex.Message);
     }
@@ -243,7 +233,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Eval_MatchesBuild_1D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
@@ -259,41 +249,41 @@ public class TestFromValuesApprox
     [Fact]
     public void Eval_MatchesBuild_2D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
-        double va = a.VectorizedEval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
-        double vb = b.VectorizedEval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
+        double va = a.Eval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
+        double vb = b.Eval(new[] { 0.3, 0.7 }, new[] { 0, 0 });
         Assert.Equal(va, vb);
     }
 
     [Fact]
     public void Eval_MatchesBuild_3D()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 1.0, 3.0 } },
             new[] { 8, 8, 6 });
 
-        double va = a.VectorizedEval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
-        double vb = b.VectorizedEval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
+        double va = a.Eval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
+        double vb = b.Eval(new[] { 0.5, -0.3, 2.0 }, new[] { 0, 0, 0 });
         Assert.Equal(va, vb);
     }
 
     [Fact]
     public void Derivatives_1st()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Cos(x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
 
         int[][] derivs = { new[] { 1, 0 }, new[] { 0, 1 } };
         foreach (int[] deriv in derivs)
         {
-            double da = a.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
-            double db = b.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
+            double da = a.Eval(new[] { 0.3, 0.5 }, deriv);
+            double db = b.Eval(new[] { 0.3, 0.5 }, deriv);
             Assert.Equal(da, db);
         }
     }
@@ -301,15 +291,15 @@ public class TestFromValuesApprox
     [Fact]
     public void Derivatives_2nd()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Cos(x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
 
         int[][] derivs = { new[] { 2, 0 }, new[] { 0, 2 }, new[] { 1, 1 } };
         foreach (int[] deriv in derivs)
         {
-            double da = a.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
-            double db = b.VectorizedEval(new[] { 0.3, 0.5 }, deriv);
+            double da = a.Eval(new[] { 0.3, 0.5 }, deriv);
+            double db = b.Eval(new[] { 0.3, 0.5 }, deriv);
             Assert.Equal(da, db);
         }
     }
@@ -317,45 +307,45 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_Full()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
-        double ia = (double)a.Integrate();
-        double ib = (double)b.Integrate();
+        double ia = a.Integrate();
+        double ib = b.Integrate();
         Assert.Equal(ia, ib);
     }
 
     [Fact]
     public void Integrate_Partial()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 15, 12 });
 
         // Partial integration returns a ChebyshevApproximation
-        var ra = (ChebyshevApproximation)a.Integrate(dims: new[] { 1 });
-        var rb = (ChebyshevApproximation)b.Integrate(dims: new[] { 1 });
+        var ra = a.IntegrateOut(1);
+        var rb = b.IntegrateOut(1);
 
         double[] pt = { 0.3 };
         Assert.Equal(
-            ra.VectorizedEval(pt, new[] { 0 }),
-            rb.VectorizedEval(pt, new[] { 0 }));
+            ra.Eval(pt, new[] { 0 }),
+            rb.Eval(pt, new[] { 0 }));
     }
 
     [Fact]
-    public void Integrate_Partial_ResultSupportsVectorizedDerivatives()
+    public void Integrate_Partial_ResultSupportsBatchDerivatives()
     {
-        static double F(double[] x, object? _) => x[0] * x[0] + x[1];
+        static double F(double[] x) => x[0] * x[0] + x[1];
 
-        var cheb = new ChebyshevApproximation(F, 2,
+        var cheb = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 7, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
-        var reduced = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 1 });
+        var reduced = cheb.IntegrateOut(1);
 
-        double actual = reduced.VectorizedEval(new[] { 0.25 }, new[] { 1 });
+        double actual = reduced.Eval(new[] { 0.25 }, new[] { 1 });
 
         TestFixtures.AssertClose(1.0, actual, atol: 1e-10);
     }
@@ -363,19 +353,19 @@ public class TestFromValuesApprox
     [Fact]
     public void Integrate_SubInterval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
-        double ia = (double)a.Integrate(bounds: new[] { (0.0, 1.0) });
-        double ib = (double)b.Integrate(bounds: new[] { (0.0, 1.0) });
+        double ia = a.Integrate(new[] { (0.0, 1.0) });
+        double ib = b.Integrate(new[] { (0.0, 1.0) });
         Assert.Equal(ia, ib);
     }
 
     [Fact]
     public void Roots()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.5, 5.0 } }, new[] { 25 });
 
@@ -392,7 +382,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Minimize()
     {
-        double F(double[] x, object? _) => (x[0] - 0.3) * (x[0] - 0.3);
+        double F(double[] x) => (x[0] - 0.3) * (x[0] - 0.3);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -405,7 +395,7 @@ public class TestFromValuesApprox
     [Fact]
     public void Maximize()
     {
-        double F(double[] x, object? _) => -(x[0] - 0.3) * (x[0] - 0.3);
+        double F(double[] x) => -(x[0] - 0.3) * (x[0] - 0.3);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -418,8 +408,8 @@ public class TestFromValuesApprox
     [Fact]
     public void Algebra_Add()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        double G(double[] x, object? _) => Math.Cos(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
+        double G(double[] x) => Math.Cos(x[0]);
 
         var (_, fb) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
@@ -428,49 +418,49 @@ public class TestFromValuesApprox
 
         var result = fb + gb;
         double expected = Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
     public void Algebra_Mul()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, fb) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         var result = fb * 3.0;
         double expected = 3.0 * Math.Sin(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
     public void Extrude()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         var extruded = b.Extrude((1, new[] { 0.0, 2.0 }, 5));
-        double val = extruded.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 0, 0 });
+        double val = extruded.Eval(new[] { 0.5, 1.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(val - Math.Sin(0.5)) < 1e-10);
     }
 
     [Fact]
     public void Slice()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Exp(-x[1]);
+        double F(double[] x) => Math.Sin(x[0]) * Math.Exp(-x[1]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 15, 12 });
 
         var sliced = b.Slice((1, 1.0));
         double expected = Math.Sin(0.5) * Math.Exp(-1.0);
-        Assert.True(Math.Abs(sliced.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(sliced.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
     public void SaveLoad()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (_, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -480,8 +470,8 @@ public class TestFromValuesApprox
             b.Save(path);
             var loaded = ChebyshevApproximation.Load(path);
             Assert.Equal(
-                b.VectorizedEval(new[] { 0.5 }, new[] { 0 }),
-                loaded.VectorizedEval(new[] { 0.5 }, new[] { 0 }));
+                b.Eval(new[] { 0.5 }, new[] { 0 }),
+                loaded.Eval(new[] { 0.5 }, new[] { 0 }));
         }
         finally
         {
@@ -492,7 +482,7 @@ public class TestFromValuesApprox
     [Fact]
     public void ErrorEstimate()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
@@ -502,35 +492,33 @@ public class TestFromValuesApprox
     [Fact]
     public void BatchEval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
-        // Python test uses vectorized_eval_multi with multiple points and single deriv order
-        // In our API that is VectorizedEvalMulti with multiple points
-        double[] ra = a.VectorizedEvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
-        double[] rb = b.VectorizedEvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
+        double[] ra = a.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
+        double[] rb = b.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
 
-        ra = a.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
-        rb = b.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
+        ra = a.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
+        rb = b.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
 
-        ra = a.VectorizedEvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
-        rb = b.VectorizedEvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
+        ra = a.EvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
+        rb = b.EvalMulti(new[] { 0.9 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);
     }
 
     [Fact]
     public void MultiEval()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
+        double F(double[] x) => Math.Sin(x[0]);
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         // Value and first derivative at same point
-        double[] ra = a.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
-        double[] rb = b.VectorizedEvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
+        double[] ra = a.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
+        double[] rb = b.EvalMulti(new[] { 0.5 }, new[] { new[] { 0 }, new[] { 1 } });
         Assert.Equal(ra.Length, rb.Length);
         for (int i = 0; i < ra.Length; i++)
             Assert.Equal(ra[i], rb[i]);
@@ -541,7 +529,7 @@ public class TestFromValuesApprox
     {
         // Full workflow: Nodes() -> external eval -> FromValues() -> evaluate
         var info = ChebyshevApproximation.Nodes(
-            2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
+            new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
         // Simulate external evaluation
         double[] values = new double[info.FullGrid.Length];
@@ -551,10 +539,10 @@ public class TestFromValuesApprox
         }
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
+            values, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 12, 10 });
 
         double expected = Math.Sin(0.5) * Math.Exp(-1.0);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 0, 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 0.5, 1.0 }, new[] { 0, 0 }) - expected) < 1e-10);
     }
 
     // --- Edge cases ---
@@ -566,7 +554,7 @@ public class TestFromValuesApprox
         double[] values = new double[25];
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
-                values, 2,
+                values,
                 new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
                 new[] { 5, 7 }));
         Assert.Contains("shape", ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -578,7 +566,7 @@ public class TestFromValuesApprox
         double[] values = { 1.0, 1.0, double.NaN, 1.0, 1.0 };
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
-                values, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 }));
+                values, new[] { new[] { -1.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("NaN or Inf", ex.Message);
     }
 
@@ -588,7 +576,7 @@ public class TestFromValuesApprox
         double[] values = { 1.0, 1.0, double.PositiveInfinity, 1.0, 1.0 };
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
-                values, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 }));
+                values, new[] { new[] { -1.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("NaN or Inf", ex.Message);
     }
 
@@ -596,22 +584,22 @@ public class TestFromValuesApprox
     public void OneNodeDimension()
     {
         // n_nodes=[1, 15]: constant in first dimension
-        double F(double[] x, object? _) => Math.Sin(x[1]);
+        double F(double[] x) => Math.Sin(x[1]);
 
         var info = ChebyshevApproximation.Nodes(
-            2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, Math.PI } }, new[] { 1, 15 });
+            new[] { new[] { -1.0, 1.0 }, new[] { 0.0, Math.PI } }, new[] { 1, 15 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
-            values[i] = F(info.FullGrid[i], null);
+            values[i] = F(info.FullGrid[i]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 2,
+            values,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, Math.PI } },
             new[] { 1, 15 });
 
         // Should be able to evaluate (dim 0 is constant)
-        double val = cheb.VectorizedEval(new[] { 0.0, 1.0 }, new[] { 0, 0 });
+        double val = cheb.Eval(new[] { 0.0, 1.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(val - Math.Sin(1.0)) < 1e-10);
     }
 
@@ -620,20 +608,20 @@ public class TestFromValuesApprox
     {
         // Custom max_derivative_order=3, verify 3rd derivative works
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.0, Math.PI } }, new[] { 25 });
+            new[] { new[] { 0.0, Math.PI } }, new[] { 25 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1,
+            values,
             new[] { new[] { 0.0, Math.PI } },
             new[] { 25 },
             maxDerivativeOrder: 3);
 
         // 3rd derivative of sin(x) = -cos(x)
-        double d3 = cheb.VectorizedEval(new[] { 1.0 }, new[] { 3 });
+        double d3 = cheb.Eval(new[] { 1.0 }, new[] { 3 });
         double expected = -Math.Cos(1.0);
         Assert.True(Math.Abs(d3 - expected) < 1e-4,
             $"3rd deriv: {d3} vs {expected}");
@@ -645,7 +633,7 @@ public class TestFromValuesApprox
         // Build() on a from_values object raises InvalidOperationException
         double[] values = { 1.0, 1.0, 1.0, 1.0, 1.0 };
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
+            values, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
 
         var ex = Assert.Throws<InvalidOperationException>(() => cheb.Build());
         Assert.Contains("no function assigned", ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -658,23 +646,23 @@ public class TestFromValuesApprox
 
         // f via from_values
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         double[] valsF = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             valsF[i] = Math.Sin(info.FullGrid[i][0]);
 
         var chebF = ChebyshevApproximation.FromValues(
-            valsF, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            valsF, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         // g via build
         var chebG = new ChebyshevApproximation(
-            (x, _) => Math.Cos(x[0]), 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
-        chebG.Build(verbose: false);
+            x => Math.Cos(x[0]), new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+        chebG.Build();
 
         var result = chebF + chebG;
         double expected = Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -683,7 +671,7 @@ public class TestFromValuesApprox
         // ToString() shows 'built' with build_time=0.000 and 0 evaluations
         double[] values = { 1.0, 1.0, 1.0, 1.0, 1.0 };
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
+            values, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
 
         string s = cheb.ToString();
         Assert.Contains("built", s, StringComparison.OrdinalIgnoreCase);
@@ -697,7 +685,7 @@ public class TestFromValuesApprox
         // ToReprString() works without error
         double[] values = { 1.0, 1.0, 1.0, 1.0, 1.0 };
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
+            values, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
 
         string r = cheb.ToReprString();
         Assert.Contains("ChebyshevApproximation", r);
@@ -720,17 +708,17 @@ public class TestFromValuesEdgeCases
     {
         // Domain with negative bounds works correctly
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { -10.0, -5.0 } }, new[] { 15 });
+            new[] { new[] { -10.0, -5.0 } }, new[] { 15 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -10.0, -5.0 } }, new[] { 15 });
+            values, new[] { new[] { -10.0, -5.0 } }, new[] { 15 });
 
         double expected = Math.Sin(-7.5);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { -7.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { -7.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -738,17 +726,17 @@ public class TestFromValuesEdgeCases
     {
         // Very wide domain still works
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { -1000.0, 1000.0 } }, new[] { 25 });
+            new[] { new[] { -1000.0, 1000.0 } }, new[] { 25 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0] / 100.0);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -1000.0, 1000.0 } }, new[] { 25 });
+            values, new[] { new[] { -1000.0, 1000.0 } }, new[] { 25 });
 
         double expected = Math.Sin(500.0 / 100.0);
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 500.0 }, new[] { 0 }) - expected) < 1e-6);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 500.0 }, new[] { 0 }) - expected) < 1e-6);
     }
 
     [Fact]
@@ -756,17 +744,17 @@ public class TestFromValuesEdgeCases
     {
         // Very narrow domain works
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
+            new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = info.FullGrid[i][0] * info.FullGrid[i][0];
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
+            values, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
 
         double expected = 1.0 * 1.0;
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 1.0 }, new[] { 0 }) - expected) < 1e-12);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 1.0 }, new[] { 0 }) - expected) < 1e-12);
     }
 
     [Fact]
@@ -774,19 +762,19 @@ public class TestFromValuesEdgeCases
     {
         // Evaluation at exact domain boundaries
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
+            new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Sin(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
+            values, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
         // Left boundary: sin(0) = 0
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { 0.0 }, new[] { 0 })) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { 0.0 }, new[] { 0 })) < 1e-10);
         // Right boundary: sin(pi) ~ 0
-        Assert.True(Math.Abs(cheb.VectorizedEval(new[] { Math.PI }, new[] { 0 })) < 1e-10);
+        Assert.True(Math.Abs(cheb.Eval(new[] { Math.PI }, new[] { 0 })) < 1e-10);
     }
 
     [Fact]
@@ -794,7 +782,7 @@ public class TestFromValuesEdgeCases
     {
         // Chained algebra operations on from_values objects
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         double[] valsF = new double[info.FullGrid.Length];
         double[] valsG = new double[info.FullGrid.Length];
@@ -805,14 +793,14 @@ public class TestFromValuesEdgeCases
         }
 
         var chebF = ChebyshevApproximation.FromValues(
-            valsF, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            valsF, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         var chebG = ChebyshevApproximation.FromValues(
-            valsG, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+            valsG, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
         // (f + g) * 2 - g = 2*sin + 2*cos - cos = 2*sin + cos
         var result = (chebF + chebG) * 2.0 - chebG;
         double expected = 2.0 * Math.Sin(0.5) + Math.Cos(0.5);
-        Assert.True(Math.Abs(result.VectorizedEval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
+        Assert.True(Math.Abs(result.Eval(new[] { 0.5 }, new[] { 0 }) - expected) < 1e-10);
     }
 
     [Fact]
@@ -824,14 +812,14 @@ public class TestFromValuesEdgeCases
         // lo == hi
         var ex1 = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
-                values, 1, new[] { new[] { 1.0, 1.0 } }, new[] { 5 }));
+                values, new[] { new[] { 1.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("lo=", ex1.Message);
         Assert.Contains("must be strictly less than hi", ex1.Message);
 
         // lo > hi
         var ex2 = Assert.Throws<ArgumentException>(() =>
             ChebyshevApproximation.FromValues(
-                values, 1, new[] { new[] { 2.0, 1.0 } }, new[] { 5 }));
+                values, new[] { new[] { 2.0, 1.0 } }, new[] { 5 }));
         Assert.Contains("lo=", ex2.Message);
         Assert.Contains("must be strictly less than hi", ex2.Message);
     }
@@ -844,7 +832,7 @@ public class TestFromValuesEdgeCases
         double[][] domain = { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         int[] nNodes = { 5, 5, 5, 5 };
 
-        var info = ChebyshevApproximation.Nodes(ndim, domain, nNodes);
+        var info = ChebyshevApproximation.Nodes(domain, nNodes);
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
@@ -855,11 +843,11 @@ public class TestFromValuesEdgeCases
             values[i] = sum;
         }
 
-        var cheb = ChebyshevApproximation.FromValues(values, ndim, domain, nNodes);
+        var cheb = ChebyshevApproximation.FromValues(values, domain, nNodes);
 
         // f(0.5, 0.5, 0.5, 0.5) = 4 * 0.25 = 1.0
         double expected = 1.0;
-        double actual = cheb.VectorizedEval(new[] { 0.5, 0.5, 0.5, 0.5 }, new[] { 0, 0, 0, 0 });
+        double actual = cheb.Eval(new[] { 0.5, 0.5, 0.5, 0.5 }, new[] { 0, 0, 0, 0 });
         Assert.True(Math.Abs(actual - expected) < 1e-10);
     }
 }
@@ -883,18 +871,18 @@ public class TestFromValuesCSharpEdgeCases
     public void Test_from_values_negative_domain()
     {
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { -5.0, -1.0 } }, new[] { 15 });
+            new[] { new[] { -5.0, -1.0 } }, new[] { 15 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Exp(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { -5.0, -1.0 } }, new[] { 15 });
+            values, new[] { new[] { -5.0, -1.0 } }, new[] { 15 });
 
         double testX = -3.0;
         double expected = Math.Exp(testX);
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-10);
     }
 
@@ -906,7 +894,7 @@ public class TestFromValuesCSharpEdgeCases
     public void Test_from_values_wide_domain()
     {
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.0, 1000.0 } }, new[] { 20 });
+            new[] { new[] { 0.0, 1000.0 } }, new[] { 20 });
 
         // Use a polynomial that is smooth across the wide domain
         double[] values = new double[info.FullGrid.Length];
@@ -917,12 +905,12 @@ public class TestFromValuesCSharpEdgeCases
         }
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { 0.0, 1000.0 } }, new[] { 20 });
+            values, new[] { new[] { 0.0, 1000.0 } }, new[] { 20 });
 
         double testX = 500.0;
         double xNorm = testX / 1000.0;
         double expected = xNorm * xNorm - xNorm + 0.25;
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-10);
     }
 
@@ -934,18 +922,18 @@ public class TestFromValuesCSharpEdgeCases
     public void Test_from_values_tight_domain()
     {
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
+            new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Exp(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
+            values, new[] { new[] { 0.999, 1.001 } }, new[] { 10 });
 
         double testX = 1.0;
         double expected = Math.Exp(testX);
-        double actual = cheb.VectorizedEval(new[] { testX }, new[] { 0 });
+        double actual = cheb.Eval(new[] { testX }, new[] { 0 });
         TestFixtures.AssertClose(expected, actual, rtol: 1e-12);
     }
 
@@ -958,23 +946,23 @@ public class TestFromValuesCSharpEdgeCases
     {
         double lo = 2.0, hi = 5.0;
         var info = ChebyshevApproximation.Nodes(
-            1, new[] { new[] { lo, hi } }, new[] { 15 });
+            new[] { new[] { lo, hi } }, new[] { 15 });
 
         double[] values = new double[info.FullGrid.Length];
         for (int i = 0; i < info.FullGrid.Length; i++)
             values[i] = Math.Log(info.FullGrid[i][0]);
 
         var cheb = ChebyshevApproximation.FromValues(
-            values, 1, new[] { new[] { lo, hi } }, new[] { 15 });
+            values, new[] { new[] { lo, hi } }, new[] { 15 });
 
         // Left boundary
         double leftExpected = Math.Log(lo);
-        double leftActual = cheb.VectorizedEval(new[] { lo }, new[] { 0 });
+        double leftActual = cheb.Eval(new[] { lo }, new[] { 0 });
         TestFixtures.AssertClose(leftExpected, leftActual, rtol: 0, atol: 1e-10);
 
         // Right boundary
         double rightExpected = Math.Log(hi);
-        double rightActual = cheb.VectorizedEval(new[] { hi }, new[] { 0 });
+        double rightActual = cheb.Eval(new[] { hi }, new[] { 0 });
         TestFixtures.AssertClose(rightExpected, rightActual, rtol: 0, atol: 1e-10);
     }
 }

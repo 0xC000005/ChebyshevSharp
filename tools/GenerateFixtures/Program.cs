@@ -35,7 +35,6 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
 
     var cheb = ChebyshevApproximation.FromValues(
         tensor,
-        2,
         new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
         new[] { 3, 3 });
 
@@ -54,8 +53,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
 // -----------------------------------------------------------------------
 {
     var bs5d = new ChebyshevApproximation(
-        (p, _) => Math.Max(p[0] - 100, 0) + 0.01 * p[1] - 0.5 * p[2] * p[2] + p[3] + p[4],
-        5,
+        p => Math.Max(p[0] - 100, 0) + 0.01 * p[1] - 0.5 * p[2] * p[2] + p[3] + p[4],
         new[] {
             new[] {  80.0, 120.0 },   // S
             new[] {   0.1, 0.4   },   // sigma
@@ -64,7 +62,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
             new[] {  90.0, 110.0 },   // K
         },
         new[] { 5, 5, 5, 5, 5 });
-    bs5d.Build(verbose: false);
+    bs5d.Build();
     string path = Path.Combine(fixtureDir, "approx_5d_bs.pcb");
     bs5d.Save(path, format: "binary");
     long sz = new FileInfo(path).Length;
@@ -77,10 +75,10 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
 // -----------------------------------------------------------------------
 {
     var kink = new ChebyshevSpline(
-        (p, _) => Math.Abs(p[0]), 1,
+        p => Math.Abs(p[0]),
         new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
         knots: new[] { new[] { 0.0 } });
-    kink.Build(verbose: false);
+    kink.Build();
     string path = Path.Combine(fixtureDir, "spline_1d_kink.pcb");
     string candidate = Path.Combine(
         Path.GetTempPath(),

@@ -8,36 +8,33 @@ public class EvaluationValidationTests
     private static ChebyshevApproximation BuildApproximation()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
     private static ChebyshevSpline BuildSpline()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] * p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] * p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { new[] { 0.0 }, Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
     private static ChebyshevSlider BuildSlider()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     }
 
@@ -45,10 +42,9 @@ public class EvaluationValidationTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -60,9 +56,9 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentException>(() =>
             approx.Eval(new[] { double.NaN, 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEval(new[] { 0.0, double.PositiveInfinity }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0, double.PositiveInfinity }, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalMulti(new[] { 0.0, double.NegativeInfinity }, new[] { new[] { 0, 0 } }));
+            approx.EvalMulti(new[] { 0.0, double.NegativeInfinity }, new[] { new[] { 0, 0 } }));
     }
 
     [Fact]
@@ -73,9 +69,9 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             approx.Eval(new[] { -1.1, 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEval(new[] { 0.0, 1.1 }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0, 1.1 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEvalMulti(new[] { 0.0, -1.1 }, new[] { new[] { 0, 0 } }));
+            approx.EvalMulti(new[] { 0.0, -1.1 }, new[] { new[] { 0, 0 } }));
     }
 
     [Fact]
@@ -84,7 +80,7 @@ public class EvaluationValidationTests
         var approx = BuildApproximation();
 
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalBatch(
+            approx.EvalBatch(
                 new[] { new[] { 0.0, 0.0 }, new[] { double.NaN, 0.0 } },
                 new[] { 0, 0 }));
     }
@@ -95,7 +91,7 @@ public class EvaluationValidationTests
         var approx = BuildApproximation();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            approx.VectorizedEvalBatch(
+            approx.EvalBatch(
                 new[] { new[] { 0.0, 0.0 }, new[] { 1.1, 0.0 } },
                 new[] { 0, 0 }));
     }
@@ -108,11 +104,11 @@ public class EvaluationValidationTests
         Assert.Throws<ArgumentNullException>(() =>
             approx.Eval(null!, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEval(new[] { 0.0 }, new[] { 0, 0 }));
+            approx.Eval(new[] { 0.0 }, new[] { 0, 0 }));
         Assert.Throws<ArgumentNullException>(() =>
-            approx.VectorizedEvalBatch(null!, new[] { 0, 0 }));
+            approx.EvalBatch(null!, new[] { 0, 0 }));
         Assert.Throws<ArgumentException>(() =>
-            approx.VectorizedEvalBatch(new double[][] { null! }, new[] { 0, 0 }));
+            approx.EvalBatch(new double[][] { null! }, new[] { 0, 0 }));
     }
 
     [Fact]
@@ -185,8 +181,7 @@ public class EvaluationValidationTests
     public void Slider_eval_multi_rejects_unbuilt_before_domain_validation()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -224,11 +219,10 @@ public class EvaluationValidationTests
         static double F(double[] p) => p[0] + p[1];
         var tt = new ChebyshevTT(
             F,
-            numDimensions: 2,
             domain: new[] { new[] { 0.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var reord = tt.Reorder(new[] { 1, 0 }, maxRank: 4, tolerance: 1e-12);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -239,7 +233,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_non_finite_point()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0, 0.0 }, { double.NegativeInfinity, 0.0 } };
+        var points = new double[][] { [0.0, 0.0], [double.NegativeInfinity, 0.0] };
 
         Assert.Throws<ArgumentException>(() => tt.EvalBatch(points));
     }
@@ -248,7 +242,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_out_of_domain_point()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0, 0.0 }, { 1.1, 0.0 } };
+        var points = new double[][] { [0.0, 0.0], [1.1, 0.0] };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => tt.EvalBatch(points));
     }
@@ -257,7 +251,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_wrong_column_count()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0 } };
+        var points = new double[][] { [0.0] };
 
         Assert.Throws<ArgumentException>(() => tt.EvalBatch(points));
     }
@@ -279,11 +273,11 @@ public class EvaluationDerivativeOrderValidationTests
         var cheb = TestFixtures.ChebSin3D;
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEval([0.1, 0.3, 1.7], [-1, 0, 0]));
+            cheb.Eval([0.1, 0.3, 1.7], [-1, 0, 0]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalBatch([[0.1, 0.3, 1.7]], [-1, 0, 0]));
+            cheb.EvalBatch([[0.1, 0.3, 1.7]], [-1, 0, 0]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalMulti([0.1, 0.3, 1.7], [[-1, 0, 0]]));
+            cheb.EvalMulti([0.1, 0.3, 1.7], [[-1, 0, 0]]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.GetDerivativeId([-1, 0, 0]));
     }
@@ -331,21 +325,18 @@ public class EvaluationDerivativeOrderValidationTests
     public void Approximation_rejects_orders_above_max_derivative_order()
     {
         var cheb = new ChebyshevApproximation(
-            (x, _) => x[0] * x[0],
-            1,
+            x => x[0] * x[0],
             [new[] { -1.0, 1.0 }],
             [7],
             maxDerivativeOrder: 1);
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.Eval([0.25], [2]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEval([0.25], [2]));
+            cheb.EvalBatch([[0.25]], [2]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalBatch([[0.25]], [2]));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            cheb.VectorizedEvalMulti([0.25], [[2]]));
+            cheb.EvalMulti([0.25], [[2]]));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.GetDerivativeId([2]));
     }
@@ -354,13 +345,12 @@ public class EvaluationDerivativeOrderValidationTests
     public void Spline_rejects_orders_above_max_derivative_order()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => x[0] * x[0],
-            1,
+            x => x[0] * x[0],
             [new[] { -1.0, 1.0 }],
             [7],
             [Array.Empty<double>()],
             maxDerivativeOrder: 1);
-        spline.Build(verbose: false);
+        spline.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             spline.Eval([0.25], [2]));
@@ -376,14 +366,13 @@ public class EvaluationDerivativeOrderValidationTests
     public void Slider_rejects_orders_above_max_derivative_order()
     {
         var slider = new ChebyshevSlider(
-            (x, _) => x[0] * x[0] + x[1],
-            2,
+            x => x[0] * x[0] + x[1],
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }],
             [7, 7],
             [new[] { 0 }, new[] { 1 }],
             [0.0, 0.0],
             maxDerivativeOrder: 1);
-        slider.Build(verbose: false);
+        slider.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             slider.Eval([0.25, 0.0], [2, 0]));
@@ -398,12 +387,11 @@ public class EvaluationDerivativeOrderValidationTests
     {
         var tt = new ChebyshevTT(
             x => x[0] * x[0] + x[1],
-            2,
             [new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }],
             [5, 5],
             maxRank: 4,
             maxDerivativeOrder: 1);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             tt.EvalMulti([0.25, 0.0], [[2, 0]]));

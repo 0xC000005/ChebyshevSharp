@@ -199,7 +199,6 @@ double SmoothValue(double[] x)
 
 var tt = new ChebyshevTT(
     function: SmoothValue,
-    numDimensions: 5,
     domain: new[] {
         new[] { 80.0, 120.0 },   // Spot
         new[] { 90.0, 110.0 },   // Strike
@@ -214,7 +213,7 @@ var tt = new ChebyshevTT(
 );
 
 // Build with TT-Cross (default)
-tt.Build(verbose: true, seed: 42);
+tt.Build(seed: 42);
 
 double[] point = [100.0, 100.0, 0.5, 0.25, 0.05];
 double exact = SmoothValue(point);
@@ -226,22 +225,22 @@ Console.WriteLine($"abs err  = {Math.Abs(approx - exact):E2}");
 Console.WriteLine($"TT ranks = [{string.Join(", ", tt.TtRanks)}]");
 Console.WriteLine($"evals    = {tt.TotalBuildEvals:N0}");
 Console.WriteLine($"storage  = {tt.CompressionRatio:F1}x compression");
+Console.WriteLine($"stopped  = {tt.CrossDiagnostics!.StopReason}");
 ```
 
-Verbose build output shows the sweep progress, rank evolution, and compression
-ratio. The exact ranks, timings, and function-evaluation counts depend on the
-function, seed, node counts, rank cap, and stopping path:
+It prints:
 
+```text
+f(point) = 0.69293415
+exact    = 0.69293415
+abs err  = 7.66E-015
+TT ranks = [1, 9, 2, 9, 5, 1]
+evals    = 2,483
+storage  = 154.1x compression
+stopped  = tolerance
 ```
-Building 5D ChebyshevTT (max_rank=15, method='cross')...
-  Full tensor would need 161,051 evaluations
-  Running TT-Cross...
-    Sweep 1 L->R: rel error = 6.16E-012, unique evals = 2,452, ranks = [1, 9, 2, 9, 5, 1]
-    TT-Cross: CrossDiagnostics { StopReason = tolerance, SelectionError = 6.159250404987108E-12, SelectionCount = 32, VerificationError = 9.428408397372843E-12, VerificationCount = 32 }
-  Built in 0.046s (2,483 function evaluations)
-  TT ranks: [1, 9, 2, 9, 5, 1]
-  Compression: 161,051 -> 1,045 elements (154.1x)
-```
+
+Ranks, error and evaluation count depend on the function, seed, node counts and rank cap.
 
 Read the first run as a diagnostic, not a certificate. Useful signs are ranks
 well below `maxRank`, held-out errors that match your tolerance requirements, and
@@ -256,12 +255,11 @@ For small problems where you want deterministic reference results:
 // 3D function -- small enough for full tensor
 var ttSvd = new ChebyshevTT(
     function: x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
-    numDimensions: 3,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11, 11 },
     maxRank: 5
 );
-ttSvd.Build(verbose: false, method: "svd");
+ttSvd.Build(method: "svd");
 ```
 
 TT-SVD is deterministic (no random seed), so it produces identical results for
@@ -319,11 +317,14 @@ Evaluation contracts the Chebyshev polynomial basis vectors $T_0(x), T_1(x), \ld
 ### Batch evaluation
 
 ```csharp
-// Evaluate at N points
-double[,] points = new double[1000, 5];
-// ... fill points ...
+double[][] points =
+{
+    new[] { 100.0, 100.0, 0.5, 0.25, 0.05 },
+    new[] { 110.0, 95.0, 0.75, 0.3, 0.02 }
+};
 
 double[] values = tt.EvalBatch(points);
+double[] deltas = tt.EvalBatch(points, new[] { 1, 0, 0, 0, 0 });
 ```
 
 `EvalBatch` takes about as long as calling `Eval` in a loop.
@@ -331,6 +332,10 @@ double[] values = tt.EvalBatch(points);
 ### Derivatives
 
 ```csharp
+// One derivative
+double vega = tt.Eval(new[] { 100.0, 100.0, 0.5, 0.25, 0.05 }, new[] { 0, 0, 0, 1, 0 });
+
+// Several at the same point
 double[] results = tt.EvalMulti(
     new[] { 100.0, 100.0, 0.5, 0.25, 0.05 },
     new[] {
@@ -343,7 +348,7 @@ double[] results = tt.EvalMulti(
 );
 ```
 
-`EvalMulti` differentiates the Chebyshev basis in each dimension and contracts it
+Both differentiate the Chebyshev basis in each dimension and contract it
 with the stored cores. No step size is involved, and the endpoints of the domain
 need no special handling. The maximum derivative order per dimension is 2.
 
@@ -387,6 +392,7 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | Property | Description |
 |----------|-------------|
 | `NumDimensions` | Number of input dimensions |
+| `Built` | Whether the model has been built, loaded, or made from values or other models |
 | `Domain` | Bounds $[a_d, b_d]$ for each dimension |
 | `NNodes` | Number of Chebyshev nodes per dimension |
 | `MaxRank` | Maximum TT rank specified at construction |
@@ -395,6 +401,10 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
 | `BuildWarning` | Warning when the build misses tolerance |
+| `DimOrder` | Which of your dimensions each stored core holds. It changes after `Reorder()` or `WithAutoOrder()` |
+
+Points, dimension indices, `Domain` and `NNodes` use your dimension order, also after a reorder.
+Only `DimOrder`, `TtRanks` and the positions in `OrthLeft` and `OrthRight` follow the stored order.
 
 ## Canonicalization — `OrthLeft` / `OrthRight`
 
@@ -416,17 +426,16 @@ Frobenius inner product of two TTs' Chebyshev coefficient tensors:
 double ip = ttA.InnerProduct(ttB);  // sum_i C_a[i] * C_b[i]
 ```
 
-Both TTs must share the same `NumDimensions`, `Domain`, and `NNodes`.
+Both TTs must share the same `NumDimensions`, `Domain`, `NNodes`, and `DimOrder`.
 
 ## Static Factories — `Nodes` / `FromValues`
 
 ```csharp
-var (nodesPerDim, shape) = ChebyshevTT.Nodes(2,
-    new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 });
+var (nodesPerDim, shape) = ChebyshevTT.Nodes(new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 });
 
 // Build a TT from a precomputed dense tensor (skip TT-Cross):
 double[] dense = /* row-major Π nNodes values */;
-var tt = ChebyshevTT.FromValues(dense, 2,
+var tt = ChebyshevTT.FromValues(dense,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 },
     maxRank: 10, tolerance: 1e-6);
 ```
@@ -448,13 +457,13 @@ production workflows.
 ## Slicing & Extrusion — `Slice` / `Extrude`
 
 ```csharp
-var sliced = tt.Slice(dim: 0, value: 0.5);                // dim 0 fixed at 0.5
-var extruded = tt.Extrude(dim: 1, newDomain: (0, 1), newN: 5);  // add a constant dim
+var sliced = tt.Slice((0, 0.5));                           // dim 0 fixed at 0.5
+var extruded = tt.Extrude((1, new[] { 0.0, 1.0 }, 5));     // add a constant dim at index 1
 ```
 
-`Slice` uses barycentric interpolation along the sliced dim's value-space core
-and absorbs the resulting matrix into a neighbor. A fast path triggers when
-`value` exactly matches a stored Chebyshev node.
+Both take one or more tuples, like the other classes. `Slice` uses barycentric interpolation
+along the sliced dim's value-space core and absorbs the resulting matrix into a neighbor. A fast
+path triggers when `value` exactly matches a stored Chebyshev node.
 
 ## Algebra
 

@@ -18,9 +18,8 @@ and how the output should be interpreted.
 
 CI runs the examples in the validation job, two of them on .NET 8 as well. The
 xUnit suite runs on .NET 10 and .NET 11. VSTest parallelization is disabled for
-the xUnit suite because several legacy verbose-output tests capture
-`Console.Out`; running those tests concurrently with other verbose builds can
-produce nondeterministic writer-disposal failures.
+the xUnit suite because some tests capture `Console.Out`, and output from
+tests running at the same time would end up in the captured text.
 
 ## CI Gates
 

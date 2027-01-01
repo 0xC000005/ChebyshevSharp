@@ -8,12 +8,11 @@ public class SplineErgonomicsTests
     private static ChebyshevSpline BuildSimple()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
@@ -21,22 +20,22 @@ public class SplineErgonomicsTests
     public void Descriptor_get_returns_null_when_unset()
     {
         var spline = BuildSimple();
-        Assert.Null(spline.GetDescriptor());
+        Assert.Null(spline.Descriptor);
     }
 
     [Fact]
     public void Descriptor_set_then_get_roundtrip()
     {
         var spline = BuildSimple();
-        spline.SetDescriptor("my spline");
-        Assert.Equal("my spline", spline.GetDescriptor());
+        spline.Descriptor = "my spline";
+        Assert.Equal("my spline", spline.Descriptor);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Build()
+    public void Built_true_after_Build()
     {
         var spline = BuildSimple();
-        Assert.True(spline.IsConstructionFinished());
+        Assert.True(spline.Built);
     }
 
     [Fact]
@@ -53,7 +52,7 @@ public class SplineErgonomicsTests
         Assert.Equal([[5, 5]], spline.GetUsedNs());
 
         var nested = new ChebyshevSpline(
-            (p, _) => p[0] + p[1], 2, [[-1, 1], [0, 1]], nNodesNested: [[5, 7], [4]], knots: [[0], []]);
+            p => p[0] + p[1], [[-1, 1], [0, 1]], nNodesNested: [[5, 7], [4]], knots: [[0], []]);
         Assert.Equal([[5, 4], [7, 4]], nested.GetUsedNs());
         Assert.Contains("Nodes:       [5-7, 4] per piece", nested.ToString());
     }
@@ -62,12 +61,12 @@ public class SplineErgonomicsTests
     public void Automatic_spline_reports_the_node_counts_it_chose()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] < 0 ? p[1] : Math.Sin(20 * p[0]) + p[1], 2, [[-1, 1], [0, 1]],
+            p => p[0] < 0 ? p[1] : Math.Sin(20 * p[0]) + p[1], [[-1, 1], [0, 1]],
             nNodes: [null, 3], knots: [[0], []], errorThreshold: 1e-6);
         Assert.Throws<InvalidOperationException>(() => spline.GetUsedNs());
         Assert.Contains("Nodes:       [auto, 3] per piece", spline.ToString());
 
-        spline.Build(verbose: false);
+        spline.Build();
 
         int[][] used = spline.GetUsedNs();
         Assert.Equal([[3, 3], [24, 3]], used);
@@ -76,48 +75,16 @@ public class SplineErgonomicsTests
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_returns_ctor_value()
+    public void MaxDerivativeOrder_returns_ctor_value()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() },
             maxDerivativeOrder: 4);
-        spline.Build(verbose: false);
-        Assert.Equal(4, spline.GetMaxDerivativeOrder());
-    }
-
-    [Fact]
-    public void AdditionalData_threaded_to_each_piece()
-    {
-        int callCount = 0;
-        string? receivedTag = null;
-        var spline = new ChebyshevSpline(
-            (p, data) =>
-            {
-                callCount++;
-                receivedTag = (string?)data;
-                return p[0];
-            },
-            numDimensions: 1,
-            domain: new[] { new[] { -1.0, 1.0 } },
-            nNodes: new[] { 5 },
-            knots: new[] { new[] { 0.0 } },
-            additionalData: "spline-context");
-        spline.Build(verbose: false);
-
-        Assert.Equal(10, callCount);  // 2 pieces × 5 nodes
-        Assert.Equal("spline-context", receivedTag);
-        Assert.Equal("spline-context", spline.GetAdditionalData());
-    }
-
-    [Fact]
-    public void AdditionalData_default_is_null()
-    {
-        var spline = BuildSimple();
-        Assert.Null(spline.GetAdditionalData());
+        spline.Build();
+        Assert.Equal(4, spline.MaxDerivativeOrder);
     }
 
     [Fact]
@@ -144,29 +111,27 @@ public class SplineErgonomicsTests
     }
 
     [Fact]
-    public void GetErrorThreshold_returns_ctor_value_when_set()
+    public void ErrorThreshold_returns_ctor_value_when_set()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => Math.Abs(p[0]),
-            numDimensions: 1,
+            p => Math.Abs(p[0]),
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
-        spline.Build(verbose: false);
-        Assert.Equal(1e-6, spline.GetErrorThreshold());
+        spline.Build();
+        Assert.Equal(1e-6, spline.ErrorThreshold);
     }
 
     [Fact]
     public void GetSpecialPoints_returns_knots_used_for_construction()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { -0.5, 0.5 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         double[][]? sp = spline.GetSpecialPoints();
         Assert.NotNull(sp);

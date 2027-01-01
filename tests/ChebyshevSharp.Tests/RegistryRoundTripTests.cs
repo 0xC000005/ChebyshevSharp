@@ -14,11 +14,10 @@ public class RegistryRoundTripTests
     public void Approx_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         int id = approx.GetDerivativeId(new[] { 1, 0 });
         string tmp = Path.GetTempFileName();
         try
@@ -40,10 +39,9 @@ public class RegistryRoundTripTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1] + p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         int id = tt.GetDerivativeId(new[] { 1, 0, 0 });
         string tmp = Path.GetTempFileName();
         try
@@ -63,12 +61,11 @@ public class RegistryRoundTripTests
     public void Spline_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         int id = spline.GetDerivativeId(new[] { 1, 0 });
         string tmp = System.IO.Path.GetTempFileName();
         try
@@ -87,13 +84,12 @@ public class RegistryRoundTripTests
     public void Slider_DerivativeIdRegistry_survives_Save_and_Load()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + p[1] + p[2],
-            numDimensions: 3,
+            p => p[0] + p[1] + p[2],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
             pivotPoint: new[] { 0.0, 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         int id = slider.GetDerivativeId(new[] { 1, 0, 0 });
         string tmp = System.IO.Path.GetTempFileName();
         try

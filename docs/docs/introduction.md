@@ -40,7 +40,7 @@ For multi-dimensional problems, the function values are stored as an N-dimension
 A common application is replacing slow pricing models with fast Chebyshev interpolants. For example, a 3D Black-Scholes pricer (spot, volatility, maturity) with 15 x 12 x 10 = 1,800 nodes:
 
 ```csharp
-double BsPrice(double[] x, object? data)
+double BsPrice(double[] x)
 {
     // Your Black-Scholes pricing model
     double S = x[0], sigma = x[1], T = x[2];
@@ -50,7 +50,6 @@ double BsPrice(double[] x, object? data)
 
 var cheb = new ChebyshevApproximation(
     function: BsPrice,
-    numDimensions: 3,
     domain: new[] {
         new[] { 80.0, 120.0 },   // spot
         new[] { 0.1, 0.5 },      // volatility
@@ -61,7 +60,7 @@ var cheb = new ChebyshevApproximation(
 cheb.Build();
 
 // Price, delta, and gamma in one call
-double[] results = cheb.VectorizedEvalMulti(
+double[] results = cheb.EvalMulti(
     new[] { 100.0, 0.2, 1.0 },
     new[] {
         new[] { 0, 0, 0 },  // price

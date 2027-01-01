@@ -31,13 +31,13 @@ This is useful for:
 ```csharp
 using ChebyshevSharp;
 
-double f(double[] x, object? data)
+double f(double[] x)
 {
     return Math.Sin(x[0]) * Math.Cos(x[1]);
 }
 
-var cheb = new ChebyshevApproximation(f, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
-cheb.Build(verbose: false);
+var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 15, 15 });
+cheb.Build();
 Console.WriteLine($"Error estimate: {cheb.ErrorEstimate():E2}");
 ```
 
@@ -124,16 +124,15 @@ For `ChebyshevSpline`, `ErrorEstimate()` returns the **maximum** error estimate 
 ```csharp
 using ChebyshevSharp;
 
-double absFunc(double[] x, object? data) => Math.Abs(x[0]);
+double absFunc(double[] x) => Math.Abs(x[0]);
 
 var spline = new ChebyshevSpline(
     function: absFunc,
-    numDimensions: 1,
     domain: new[] { new[] { -1.0, 1.0 } },
     nNodes: new[] { 15 },
     knots: new[] { new[] { 0.0 } }  // knot at the kink
 );
-spline.Build(verbose: false);
+spline.Build();
 Console.WriteLine($"Spline error estimate: {spline.ErrorEstimate():E2}");
 ```
 
@@ -146,14 +145,13 @@ Each piece is an independent `ChebyshevApproximation` on a smooth sub-interval. 
 ```csharp
 using ChebyshevSharp;
 
-double f(double[] x, object? data)
+double f(double[] x)
 {
     return Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
 }
 
 var slider = new ChebyshevSlider(
     function: f,
-    numDimensions: 3,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 11, 11, 11 },
     partition: new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -173,12 +171,12 @@ As the number of nodes increases, the error estimate should decrease -- rapidly 
 ```csharp
 using ChebyshevSharp;
 
-double f(double[] x, object? data) => Math.Sin(x[0]);
+double f(double[] x) => Math.Sin(x[0]);
 
 for (int n = 5; n <= 30; n += 5)
 {
-    var cheb = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { n });
-    cheb.Build(verbose: false);
+    var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { n });
+    cheb.Build();
     Console.WriteLine($"n={n,2}: ErrorEstimate = {cheb.ErrorEstimate():E2}");
 }
 ```
@@ -203,8 +201,6 @@ nodes it is `0.006`, while the true error is `0.038`.
 `ChebyshevTT` also supports `ErrorEstimate()`. For each dimension $k$ it takes the full tensor's coefficients at index $n_k - 1$ and at index $n_k - 2$, computes the root sum of squares of each set, and keeps the larger. The estimate is the sum over dimensions. It is computed from the cores without forming the full tensor, and it scales with the function.
 
 ```csharp
-// ChebyshevTT takes a single-argument delegate (Func<double[], double>),
-// unlike the (double[], object?) signature used by the other classes.
 double g(double[] x) =>
     Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]) + Math.Sin(x[3]) + Math.Sin(x[4]);
 
@@ -215,8 +211,8 @@ double[][] domain =
 };
 int[] nNodes = { 11, 11, 11, 11, 11 };
 
-var tt = new ChebyshevTT(g, 5, domain, nNodes, maxRank: 15);
-tt.Build(verbose: false, seed: 42);
+var tt = new ChebyshevTT(g, domain, nNodes, maxRank: 15);
+tt.Build(seed: 42);
 Console.WriteLine($"TT error estimate: {tt.ErrorEstimate():E2}");
 ```
 

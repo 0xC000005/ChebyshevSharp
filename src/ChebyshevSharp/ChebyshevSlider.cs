@@ -31,7 +31,7 @@ public class ChebyshevSlider
     /// Function used by <see cref="Build"/>. Null for objects restored from saved
     /// numerical state or created by transformation APIs.
     /// </summary>
-    public Func<double[], object?, double>? Function { get; internal set; }
+    public Func<double[], double>? Function { get; internal set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -103,14 +103,14 @@ public class ChebyshevSlider
     /// <summary>Whether Build() has been called.</summary>
     public bool Built { get; internal set; }
 
+    /// <summary>Free text about the model. It is saved, cloned and shown by <see cref="ToString"/>.</summary>
+    public string? Descriptor { get; set; }
+
     /// <summary>Wall-clock time (seconds) for the most recent Build() call.</summary>
     public double BuildTime { get; internal set; }
 
     private double? _cachedErrorEstimate;
-    private string? _descriptor;
     private string _constructorType = "function";
-    private bool _isConstructionFinished;
-    private object? _additionalData;
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
@@ -120,39 +120,34 @@ public class ChebyshevSlider
     /// <summary>
     /// Create a new ChebyshevSlider.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point, data) → double.</param>
-    /// <param name="numDimensions">Total number of input dimensions.</param>
+    /// <param name="function">Function to approximate: f(point) → double.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="partition">Grouping of dimension indices into slides. Each dimension must appear exactly once.</param>
     /// <param name="pivotPoint">Reference point z around which slides are built.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
-    /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives the number of slide evaluations made so far in this build. The pivot evaluation is not counted.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSlider(
-        Func<double[], object?, double> function,
-        int numDimensions,
+        Func<double[], double> function,
         double[][] domain,
         int[] nNodes,
         int[][] partition,
         double[] pivotPoint,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateConstructionArguments(numDimensions, domain, nNodes, partition, pivotPoint);
+        ValidateConstructionArguments(domain, nNodes, partition, pivotPoint);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
         Function = function;
-        NumDimensions = numDimensions;
+        NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
         _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         _partition = partition.Select(g => (int[])g.Clone()).ToArray();
@@ -170,27 +165,19 @@ public class ChebyshevSlider
     // ------------------------------------------------------------------
 
     private static void ValidateConstructionArguments(
-        int numDimensions,
         double[][] domain,
         int[] nNodes,
         int[][] partition,
         double[] pivotPoint)
     {
-        if (numDimensions <= 0)
-            throw new ArgumentOutOfRangeException(
-                nameof(numDimensions),
-                numDimensions,
-                "numDimensions must be positive.");
-
         ArgumentNullException.ThrowIfNull(domain);
         ArgumentNullException.ThrowIfNull(nNodes);
         ArgumentNullException.ThrowIfNull(partition);
         ArgumentNullException.ThrowIfNull(pivotPoint);
 
-        if (domain.Length != numDimensions)
-            throw new ArgumentException(
-                $"domain has {domain.Length} entries but numDimensions={numDimensions}.",
-                nameof(domain));
+        int numDimensions = domain.Length;
+        if (numDimensions == 0)
+            throw new ArgumentException("domain must have at least one dimension.", nameof(domain));
         if (nNodes.Length != numDimensions)
             throw new ArgumentException(
                 $"nNodes has {nNodes.Length} entries but numDimensions={numDimensions}.",
@@ -283,10 +270,9 @@ public class ChebyshevSlider
     /// Build all slides by evaluating the function at slide-specific grids.
     /// For each slide, dimensions outside the group are fixed at pivot values.
     /// </summary>
-    /// <param name="verbose">If true, print build progress.</param>
     /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at the pivot or a slide grid point.</exception>
-    public void Build(bool verbose = true)
+    public void Build()
     {
         if (Function == null)
             throw new InvalidOperationException("Function is null. Cannot build.");
@@ -294,19 +280,8 @@ public class ChebyshevSlider
         var sw = Stopwatch.StartNew();
 
         // Evaluate pivot value
-        double pivotValue = Function((double[])_pivotPoint.Clone(), _additionalData);
+        double pivotValue = Function((double[])_pivotPoint.Clone());
         ValidateFinitePivotValue(pivotValue);
-
-        int totalEvals = TotalBuildEvals;
-        string fullTensor = FormatFullTensorEvalCount(_nNodes);
-
-        if (verbose)
-        {
-            Console.WriteLine(
-                $"Building {NumDimensions}D Chebyshev Slider " +
-                $"({_partition.Length} slides, {totalEvals:N0} slide-grid evaluations " +
-                $"vs {fullTensor:N0} for full tensor)...");
-        }
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
         var progress = RunningTotal.Of(_progress);
@@ -327,30 +302,21 @@ public class ChebyshevSlider
             var pvt = _pivotPoint;
             var func = Function;
             int ndim = NumDimensions;
-            Func<double[], object?, double> slideFunc = (subPoint, data) =>
+            Func<double[], double> slideFunc = subPoint =>
             {
                 var fullPoint = new double[ndim];
                 Array.Copy(pvt, fullPoint, ndim);
                 for (int i = 0; i < grp.Length; i++)
                     fullPoint[grp[i]] = subPoint[i];
-                return func(fullPoint, data);
+                return func(fullPoint);
             };
 
             var slide = new ChebyshevApproximation(
-                slideFunc, slideDim, slideDomain, slideNNodes,
+                slideFunc, slideDomain, slideNNodes,
                 maxDerivativeOrder: MaxDerivativeOrder,
-                additionalData: _additionalData,
                 nWorkers: _nWorkers, progress: progress);
-            slide.Build(verbose: false);
+            slide.Build();
             builtSlides[slideIdx] = slide;
-
-            if (verbose)
-            {
-                int slideEvals = TensorShape.Length(slideNNodes, nameof(Build));
-                Console.WriteLine(
-                    $"  Slide {slideIdx + 1}/{_partition.Length}: " +
-                    $"dims [{string.Join(", ", group)}], {slideEvals:N0} slide-grid evals");
-            }
         }
 
         sw.Stop();
@@ -358,11 +324,7 @@ public class ChebyshevSlider
         PivotValue = pivotValue;
         BuildTime = sw.Elapsed.TotalSeconds;
         Built = true;
-        _isConstructionFinished = true;
         _cachedErrorEstimate = null;
-
-        if (verbose)
-            Console.WriteLine($"Build complete in {BuildTime:F3}s");
     }
 
     private static void ValidateFinitePivotValue(double value)
@@ -443,7 +405,7 @@ public class ChebyshevSlider
                 subPoint[i] = point[group[i]];
                 subDeriv[i] = derivativeOrder[group[i]];
             }
-            return Slides[activeSlide].VectorizedEval(subPoint, subDeriv);
+            return Slides[activeSlide].Eval(subPoint, subDeriv);
         }
         else
         {
@@ -459,11 +421,28 @@ public class ChebyshevSlider
                     subPoint[i] = point[group[i]];
                     // subDeriv[i] already 0
                 }
-                double slideVal = Slides[slideIdx].VectorizedEval(subPoint, subDeriv);
+                double slideVal = Slides[slideIdx].Eval(subPoint, subDeriv);
                 result += slideVal - PivotValue;
             }
             return result;
         }
+    }
+
+    /// <summary>Evaluate at multiple points. Takes as long as calling <c>Eval</c> in a loop.</summary>
+    /// <param name="points">Evaluation points inside the declared domain, one row per point.</param>
+    /// <param name="derivativeOrder">Derivative order for each dimension. Omit it for values.</param>
+    /// <returns>One result per point.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If a point row or <paramref name="derivativeOrder"/> has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
+    {
+        if (!Built)
+            throw new InvalidOperationException("Call Build() before EvalBatch().");
+        derivativeOrder ??= new int[NumDimensions];
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return points.Select(point => Eval(point, derivativeOrder)).ToArray();
     }
 
     /// <summary>
@@ -515,230 +494,97 @@ public class ChebyshevSlider
     // Integration
     // ------------------------------------------------------------------
 
+    /// <summary>Integrate over every dimension.</summary>
+    /// <returns>The integral over the whole domain.</returns>
+    public double Integrate() => IntegrateAll(Calculus.AllRanges(NumDimensions));
+
+    /// <summary>Integrate over a box inside the domain.</summary>
+    /// <param name="bounds">One pair per dimension, in dimension order.</param>
+    public double Integrate((double lo, double hi)[] bounds) =>
+        IntegrateAll(Calculus.AllRanges(bounds, _domain));
+
+    /// <summary>Integrate out some dimensions over their whole domain.</summary>
+    /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
+    /// <returns>A slider over the remaining dimensions.</returns>
+    public ChebyshevSlider IntegrateOut(params int[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, NumDimensions));
+
+    /// <summary>Integrate out some dimensions, each over a range inside its domain.</summary>
+    /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
+    /// <returns>A slider over the remaining dimensions.</returns>
+    public ChebyshevSlider IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, _domain));
+
+    private double IntegrateAll(SortedDictionary<int, (double Lo, double Hi)?> ranges) => IntegratePivot(ranges).Value;
+
+    private double Volume(IEnumerable<int> dims, SortedDictionary<int, (double Lo, double Hi)?> ranges) =>
+        dims.Aggregate(1.0, (volume, d) =>
+            volume * (ranges[d] is var (lo, hi) ? hi - lo : _domain[d][1] - _domain[d][0]));
+
     /// <summary>
-    /// Integrate the slider approximation over one or more dimensions.
-    /// Uses the closed-form decomposition of the sliding sum:
-    ///   f(x) ≈ pv + Σ_i [s_i(x_{G_i}) - pv]
-    /// Each slide's integral is computed via <see cref="ChebyshevApproximation.Integrate"/>.
+    /// The pivot value of the integral of pv + Σ_i [s_i - pv]: its constant part, and the slides
+    /// that lose every dimension. <c>Error</c> bounds its rounding error.
     /// </summary>
-    /// <param name="dims">Dimensions to integrate out. Null = all (full integration → scalar).</param>
-    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
-    /// <returns>A boxed <c>double</c> when every dim is integrated; otherwise a new <see cref="ChebyshevSlider"/> over surviving dims.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If <paramref name="dims"/> contains out-of-range indices, or <paramref name="bounds"/> are invalid. Duplicate <paramref name="dims"/> entries are silently deduplicated (matches <see cref="ChebyshevApproximation.Integrate"/>).</exception>
-    public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
+    private (double Value, double Error) IntegratePivot(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
         if (!Built)
-            throw new InvalidOperationException("Call Build() before Integrate().");
+            throw new InvalidOperationException("Call Build() before integrating.");
 
-        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
-
-        foreach (int d in sortedDims)
+        double value = PivotValue * Volume(ranges.Keys, ranges);
+        double error = ExtrudeSlice.RoundingLevel * Math.Abs(value);
+        for (int i = 0; i < _partition.Length; i++)
         {
-            if (d < 0 || d >= NumDimensions)
-                throw new ArgumentException(
-                    $"dim {d} out-of-range [0, {NumDimensions - 1}]");
+            int[] group = _partition[i];
+            if (!group.All(ranges.ContainsKey))
+                continue;
+
+            double integral = group.All(d => ranges[d] is null)
+                ? Slides[i].Integrate()
+                : Slides[i].Integrate(group.Select(d => ranges[d] ?? (_domain[d][0], _domain[d][1])).ToArray());
+            double outside = Volume(ranges.Keys.Except(group), ranges);
+            double inside = Volume(group, ranges);
+            value += outside * (integral - PivotValue * inside);
+            double size = inside * Slides[i].TensorValuesStorage!.Max(Math.Abs);
+            error += ExtrudeSlice.RoundingLevel * outside * size;
         }
+        return (value, error);
+    }
 
-        var perDimBounds = Internal.Calculus.NormalizeBounds(sortedDims, bounds, _domain);
-        var dimToIdx = new Dictionary<int, int>();
-        for (int i = 0; i < sortedDims.Length; i++)
-            dimToIdx[sortedDims[i]] = i;
+    private ChebyshevSlider IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
+    {
+        var (pvNew, error) = IntegratePivot(ranges);
+        double shift = pvNew - PivotValue * Volume(ranges.Keys, ranges);
 
-        // Per-dim integration widths.
-        var widths = new Dictionary<int, double>();
-        var boundsForDim = new Dictionary<int, (double lo, double hi)?>();
-        foreach (int d in sortedDims)
-        {
-            var bd = perDimBounds[dimToIdx[d]];
-            double a = _domain[d][0], b = _domain[d][1];
-            if (bd == null)
-            {
-                widths[d] = b - a;
-                boundsForDim[d] = null;
-            }
-            else
-            {
-                widths[d] = bd.Value.hi - bd.Value.lo;
-                boundsForDim[d] = bd;
-            }
-        }
-
-        double volT = 1.0;
-        foreach (int d in sortedDims) volT *= widths[d];
-
-        // Per-slide classification.
-        var slideKinds = new (string kind, int[] kept)[_partition.Length];
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
-        {
-            slideKinds[slideIdx] = Internal.Calculus.SliderPartitionIntersect(
-                _partition[slideIdx], sortedDims);
-        }
-
-        // pv_new accumulator: starts as pv * vol_T (the first term of the sum).
-        double pvNew = PivotValue * volT;
-        double shiftError = ExtrudeSlice.RoundingLevel * Math.Abs(pvNew);
-
-        // For each "full" slide: integrate over its full group with the
-        // appropriate sub-interval bounds, then add contribution to pv_new.
-        // Contribution = vol(T \ G_i) * (I_i - pv * vol(G_i ∩ T))
-        // For "full" slides, vol(G_i ∩ T) is the product of widths over G_i.
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
-        {
-            var (kind, _) = slideKinds[slideIdx];
-            if (kind != "full") continue;
-
-            var slide = Slides[slideIdx];
-            var group = _partition[slideIdx];
-
-            // Local-dim list (always all dims of the slide) with corresponding bounds.
-            int[] localDims = Enumerable.Range(0, group.Length).ToArray();
-            var localBoundsList = new List<(double lo, double hi)>(group.Length);
-            bool allFullDomain = true;
-            for (int gi = 0; gi < group.Length; gi++)
-            {
-                var bd = boundsForDim[group[gi]];
-                if (bd == null)
-                {
-                    // Use full slide-domain for this local dim
-                    localBoundsList.Add((slide.DomainStorage[gi][0], slide.DomainStorage[gi][1]));
-                }
-                else
-                {
-                    localBoundsList.Add(bd.Value);
-                    allFullDomain = false;
-                }
-            }
-
-            double Ii;
-            if (allFullDomain)
-                Ii = (double)slide.Integrate(dims: localDims);
-            else
-                Ii = (double)slide.Integrate(dims: localDims, bounds: localBoundsList.ToArray());
-
-            // vol(T \ G_i) — widths over dims in T but NOT in G_i.
-            double volOutside = 1.0;
-            var groupSet = new HashSet<int>(group);
-            foreach (int d in sortedDims)
-                if (!groupSet.Contains(d)) volOutside *= widths[d];
-
-            // vol(G_i ∩ T) for "full" slides equals product of widths over G_i.
-            double volGroup = 1.0;
-            foreach (int d in group) volGroup *= widths[d];
-
-            pvNew += volOutside * (Ii - PivotValue * volGroup);
-            double size = volGroup * slide.TensorValuesStorage!.Max(Math.Abs);
-            shiftError += ExtrudeSlice.RoundingLevel * volOutside * size;
-        }
-
-        // Full integration: every group classified "full", return scalar.
-        if (sortedDims.Length == NumDimensions)
-            return pvNew;
-
-        // Partial integration: build new slider over surviving dims.
-        // Surviving global dim indices, sorted.
-        int[] survive = Enumerable.Range(0, NumDimensions)
-            .Where(d => !dimToIdx.ContainsKey(d))
-            .ToArray();
-        // global -> new index map
-        var oldToNew = new Dictionary<int, int>();
-        for (int newIdx = 0; newIdx < survive.Length; newIdx++)
-            oldToNew[survive[newIdx]] = newIdx;
-
+        int[] survive = Enumerable.Range(0, NumDimensions).Where(d => !ranges.ContainsKey(d)).ToArray();
         var newPartition = new List<int[]>();
         var newSlides = new List<ChebyshevApproximation>();
-
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
+        for (int i = 0; i < _partition.Length; i++)
         {
-            var (kind, kept) = slideKinds[slideIdx];
-            if (kind == "full") continue; // absorbed into pv_new
+            int[] group = _partition[i];
+            int[] kept = group.Where(d => !ranges.ContainsKey(d)).ToArray();
+            if (kept.Length == 0)
+                continue; // already in the pivot value
 
-            var group = _partition[slideIdx];
-            var slide = Slides[slideIdx];
-
-            ChebyshevApproximation newSlide;
-            int[] newGroup;
-
-            if (kind == "none")
-            {
-                // The slide passes through. Apply the partition-of-unity shift:
-                //   new_tensor = vol_T * tensor + (pv_new - pv * vol_T)
-                double shift = pvNew - PivotValue * volT;
-                var tv = slide.TensorValuesStorage!;
-                var newTensor = new double[tv.Length];
-                for (int j = 0; j < tv.Length; j++)
-                    newTensor[j] = volT * tv[j] + shift;
-                newSlide = ChebyshevApproximation.FromGrid(slide, newTensor);
-                newGroup = group.Select(d => oldToNew[d]).ToArray();
-            }
-            else
-            {
-                // "partial": integrate the group's intersection with T.
-                // Build local indices (within slide) for dims to integrate.
-                var localDimsList = new List<int>();
-                var localBoundsList = new List<(double lo, double hi)>();
-                bool sawAnyExplicitBounds = false;
-                for (int localI = 0; localI < group.Length; localI++)
+            var slide = Slides[i];
+            int[] local = Enumerable.Range(0, group.Length).Where(k => ranges.ContainsKey(group[k])).ToArray();
+            if (local.Any(k => ranges[group[k]] is not null))
+                slide = slide.IntegrateOut(local.Select(k =>
                 {
-                    int gd = group[localI];
-                    if (dimToIdx.ContainsKey(gd))
-                    {
-                        localDimsList.Add(localI);
-                        var bd = boundsForDim[gd];
-                        if (bd == null)
-                        {
-                            // Local-dim full domain.
-                            localBoundsList.Add(
-                                (slide.DomainStorage[localI][0], slide.DomainStorage[localI][1]));
-                        }
-                        else
-                        {
-                            localBoundsList.Add(bd.Value);
-                            sawAnyExplicitBounds = true;
-                        }
-                    }
-                }
+                    var (lo, hi) = ranges[group[k]] ?? (_domain[group[k]][0], _domain[group[k]][1]);
+                    return (k, lo, hi);
+                }).ToArray());
+            else if (local.Length > 0)
+                slide = slide.IntegrateOut(local);
 
-                ChebyshevApproximation reduced;
-                if (!sawAnyExplicitBounds)
-                    reduced = (ChebyshevApproximation)slide.Integrate(
-                        dims: localDimsList.ToArray());
-                else
-                    reduced = (ChebyshevApproximation)slide.Integrate(
-                        dims: localDimsList.ToArray(),
-                        bounds: localBoundsList.ToArray());
-
-                // vol(T \ G_i) — widths over dims in T but NOT in this group.
-                double volOutside = 1.0;
-                var groupSet = new HashSet<int>(group);
-                foreach (int d in sortedDims)
-                    if (!groupSet.Contains(d)) volOutside *= widths[d];
-
-                // Apply unified rule:
-                //   new_tensor = vol_outside * reduced.tensor + (pv_new - pv * vol_T)
-                double shift = pvNew - PivotValue * volT;
-                var rtv = reduced.TensorValuesStorage!;
-                var newTensor = new double[rtv.Length];
-                for (int j = 0; j < rtv.Length; j++)
-                    newTensor[j] = volOutside * rtv[j] + shift;
-                newSlide = ChebyshevApproximation.FromGrid(reduced, newTensor);
-                newGroup = kept.Select(d => oldToNew[d]).ToArray();
-            }
-
-            newPartition.Add(newGroup);
-            newSlides.Add(newSlide);
+            // Every remaining slide must equal the new pivot value at the pivot.
+            double outside = Volume(ranges.Keys.Except(group), ranges);
+            newSlides.Add(ChebyshevApproximation.FromGrid(
+                slide, Array.ConvertAll(slide.TensorValuesStorage!, v => outside * v + shift)));
+            newPartition.Add(kept.Select(d => Array.IndexOf(survive, d)).ToArray());
         }
 
-        pvNew = ClearRounding(newSlides, pvNew, shiftError);
+        pvNew = ClearRounding(newSlides, pvNew, error);
 
-        // Reconstruct slider metadata for surviving dims.
-        // The decomposition is now:
-        //   g(y) = pv_new + Σ_j [tilde_s_j(y_{G'_j}) - pv_new]
-        // We constructed each tilde_s_j so that its tensor satisfies:
-        //   tilde_s_j(y) = scale * source(y) + (pv_new - pv * vol_T)
-        // for "none" (scale = vol_T) and "partial" (scale = vol_outside) slides.
-        // Subtracting pv_new from tilde_s_j gives scale * source(y) - pv * vol_T,
-        // the required contribution of the slide.
         var newDomain = survive.Select(d => (double[])_domain[d].Clone()).ToArray();
         var newNNodes = survive.Select(d => _nNodes[d]).ToArray();
         var newPivotPoint = survive.Select(d => _pivotPoint[d]).ToArray();
@@ -757,28 +603,12 @@ public class ChebyshevSlider
         result.DimToSlide = BuildDimToSlide(newPartitionArr);
         result.Built = true;
         result.BuildTime = 0.0;
-        // Inherit ergonomics fields (descriptor + additionalData
-        // pass through; derivative-id registry is intentionally NOT copied).
-        SliderInheritErgonomics(result);
+        result._constructorType = _constructorType;
         return result;
     }
 
     /// <summary>
-    /// Copy descriptor, additionalData, _maxDerivativeOrder (already done via property),
-    /// and _constructorType from this Slider to <paramref name="target"/>.
-    /// The derivative-id registry is intentionally NOT copied — partial-integrate
-    /// results have a different dimension space.
-    /// </summary>
-    private void SliderInheritErgonomics(ChebyshevSlider target)
-    {
-        target._descriptor = _descriptor;
-        target._additionalData = _additionalData;
-        target._isConstructionFinished = true;
-        target._constructorType = _constructorType;
-    }
-
-    /// <summary>
-    /// Total slide-grid evaluations used during build. <see cref="Build(bool)"/>
+    /// Total slide-grid evaluations used during build. <see cref="Build"/>
     /// also evaluates the pivot once.
     /// </summary>
     public int TotalBuildEvals
@@ -828,7 +658,7 @@ public class ChebyshevSlider
                 BuildTime = s.BuildTime,
                 NEvaluations = s.NEvaluations,
             }).ToArray(),
-            Descriptor = _descriptor,
+            Descriptor = Descriptor,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.ToArray()
                 : null,
@@ -848,7 +678,7 @@ public class ChebyshevSlider
                 throw new ArgumentException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
 
             ValidateConstructionArguments(
-                state.NumDimensions, state.Domain, state.NNodes, state.Partition, state.PivotPoint);
+                state.Domain, state.NNodes, state.Partition, state.PivotPoint);
             if (!double.IsFinite(state.PivotValue))
                 throw new ArgumentException("PivotValue must be finite.");
             if (state.Slides?.Length != state.Partition.Length || state.Slides.Any(s => s is null))
@@ -858,7 +688,7 @@ public class ChebyshevSlider
             var slides = state.Partition.Zip(state.Slides, (group, saved) =>
             {
                 var slide = ChebyshevApproximation.FromValues(
-                    saved.TensorValues, group.Length,
+                    saved.TensorValues,
                     group.Select(d => state.Domain[d]).ToArray(),
                     group.Select(d => state.NNodes[d]).ToArray(),
                     state.MaxDerivativeOrder);
@@ -880,9 +710,8 @@ public class ChebyshevSlider
                 DimToSlide = BuildDimToSlide(state.Partition),
                 Built = true,
                 BuildTime = state.BuildTime,
-                _descriptor = state.Descriptor,
+                Descriptor = state.Descriptor,
                 _constructorType = "load",
-                _isConstructionFinished = true,
             };
             Internal.ModelFile.RestoreDerivatives(
                 state.RegisteredDerivativeOrders, state.NumDimensions, state.MaxDerivativeOrder,
@@ -915,7 +744,6 @@ public class ChebyshevSlider
             DimToSlide = new Dictionary<int, int>(source.DimToSlide),
             Built = true,
             BuildTime = 0.0,
-            _isConstructionFinished = true,
         };
     }
 
@@ -962,7 +790,6 @@ public class ChebyshevSlider
 
             var newSlide = ChebyshevApproximation.FromValues(
                 newTensor,
-                numDimensions: 1,
                 domain: new[] { new[] { lo, hi } },
                 nNodes: new[] { n },
                 maxDerivativeOrder: MaxDerivativeOrder);
@@ -993,7 +820,6 @@ public class ChebyshevSlider
             PivotValue = PivotValue,
             DimToSlide = BuildDimToSlide(newPartition),
             Built = true,
-            _isConstructionFinished = true,
         };
     }
 
@@ -1007,16 +833,7 @@ public class ChebyshevSlider
         if (!Built)
             throw new InvalidOperationException("Call Build() first.");
 
-        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, NumDimensions);
-
-        // Validate values within domain
-        foreach (var (dimIdx, value) in sorted)
-        {
-            double lo = _domain[dimIdx][0], hi = _domain[dimIdx][1];
-            if (value < lo || value > hi)
-                throw new ArgumentException(
-                    $"Slice value {value} for dim {dimIdx} is outside domain [{lo}, {hi}]");
-        }
+        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, _domain);
 
         var domain = _domain.Select(d => (double[])d.Clone()).ToList();
         var nNodes = _nNodes.ToList();
@@ -1111,7 +928,6 @@ public class ChebyshevSlider
             PivotValue = pivotValue,
             DimToSlide = BuildDimToSlide(newPartition),
             Built = true,
-            _isConstructionFinished = true,
         };
     }
 
@@ -1408,6 +1224,8 @@ public class ChebyshevSlider
             }
         }
 
+        if (!string.IsNullOrEmpty(Descriptor))
+            lines.Add($"  Descriptor: {Descriptor}");
         return string.Join("\n", lines);
     }
 
@@ -1422,33 +1240,11 @@ public class ChebyshevSlider
     // Ergonomics accessors
     // ------------------------------------------------------------------
 
-    /// <summary>Set a free-form descriptor string for this slider.</summary>
-    public void SetDescriptor(string descriptor) => _descriptor = descriptor;
-
-    /// <summary>Get the descriptor previously set via <see cref="SetDescriptor"/>; null if unset.</summary>
-    public string? GetDescriptor() => _descriptor;
-
-    /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
-    public bool IsConstructionFinished() => _isConstructionFinished;
-
     /// <summary>
     /// How this slider was made: "load", "clone", or "function" for everything else.
-    /// <see cref="Integrate"/> over some of the axes keeps the label of its source.
+    /// <see cref="IntegrateOut(int[])"/> keeps the label of its source.
     /// </summary>
     public string GetConstructorType() => _constructorType;
-
-    /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
-    public int[] GetUsedNs() => (int[])_nNodes.Clone();
-
-    /// <summary>Maximum derivative order this slider supports.</summary>
-    public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
-
-    /// <summary>
-    /// Returns the user-supplied <c>additionalData</c> object passed to the constructor,
-    /// or null if none was provided. Same value is threaded through every <c>f(point, data)</c>
-    /// call during <see cref="Build"/>.
-    /// </summary>
-    public object? GetAdditionalData() => _additionalData;
 
     /// <summary>
     /// Total number of evaluation points across all slides.
@@ -1560,9 +1356,7 @@ public class ChebyshevSlider
         copy.MaxDerivativeOrder = MaxDerivativeOrder;
         copy.Built = Built;
         copy.BuildTime = BuildTime;
-        copy._descriptor = _descriptor;
-        copy._additionalData = _additionalData;
-        copy._isConstructionFinished = _isConstructionFinished;
+        copy.Descriptor = Descriptor;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;
         copy.DimToSlide = new System.Collections.Generic.Dictionary<int, int>(DimToSlide);

@@ -2,7 +2,6 @@ using ChebyshevSharp.Tests.Helpers;
 
 namespace ChebyshevSharp.Tests;
 
-[Collection("ConsoleCapture")]
 public class TestErrorEstimateConsumers
 {
     [Fact]
@@ -26,7 +25,7 @@ public class TestErrorEstimateConsumers
                 + 0.03 * idx[0] * idx[2];
         }
 
-        var approx = ChebyshevApproximation.FromValues(values, 3, domain, shape);
+        var approx = ChebyshevApproximation.FromValues(values, domain, shape);
         double[] actual = approx.ErrorEstimatePerDim();
         double[] expected = DirectErrorEstimatePerDim(values, shape);
 
@@ -37,17 +36,16 @@ public class TestErrorEstimateConsumers
     [Fact]
     public void AutoN_RefinesDimensionWithLargestEstimatedTail()
     {
-        static double F(double[] x, object? _) => 0.0001 * x[0] + Math.Sin(7.0 * x[1]);
+        static double F(double[] x) => 0.0001 * x[0] + Math.Sin(7.0 * x[1]);
 
         var approx = new ChebyshevApproximation(
             F,
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6,
             maxN: 48);
 
-        approx.Build(verbose: false);
+        approx.Build();
 
         Assert.Equal(3, approx.NNodes[0]);
         Assert.True(approx.NNodes[1] > approx.NNodes[0],
@@ -64,43 +62,13 @@ public class TestErrorEstimateConsumers
             {
                 double y = -1.0 + 2.0 * j / 20.0;
                 double[] point = { x, y };
-                double diff = Math.Abs(F(point, null) - approx.VectorizedEval(point, new[] { 0, 0 }));
+                double diff = Math.Abs(F(point) - approx.Eval(point, new[] { 0, 0 }));
                 maxActualError = Math.Max(maxActualError, diff);
             }
         }
 
         Assert.True(maxActualError < 1e-4,
             $"Auto-N accepted grid [{string.Join(", ", approx.NNodes)}] with empirical error {maxActualError:E2}");
-    }
-
-    [Fact]
-    public void AutoN_VerboseBuildReportsValidationError()
-    {
-        static double F(double[] x, object? _) => 0.0001 * x[0] + Math.Sin(7.0 * x[1]);
-
-        var approx = new ChebyshevApproximation(
-            F,
-            2,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            nNodes: null,
-            errorThreshold: 1e-6,
-            maxN: 48);
-
-        TextWriter originalOut = Console.Out;
-        using var output = new StringWriter();
-        try
-        {
-            Console.SetOut(output);
-            approx.Build(verbose: true);
-        }
-        finally
-        {
-            Console.SetOut(originalOut);
-        }
-
-        string text = output.ToString();
-        Assert.Contains("[auto-N] nNodes=", text);
-        Assert.Contains("[auto-N] validation error=", text);
     }
 
     private static double[] DirectErrorEstimatePerDim(double[] values, int[] shape)

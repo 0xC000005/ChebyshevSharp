@@ -40,7 +40,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) + AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Add failed at [{p[0]}, {p[1]}]: {approx} vs {exact}");
         }
@@ -53,7 +53,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.DF_DX0(p) + AlgebraHelpers.DG_DX0(p);
-            double approx = c.VectorizedEval(p, new[] { 1, 0 });
+            double approx = c.Eval(p, new[] { 1, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-8,
                 $"Add deriv failed at [{p[0]}, {p[1]}]");
         }
@@ -66,7 +66,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.D2F_DX0(p) + AlgebraHelpers.D2G_DX0(p);
-            double approx = c.VectorizedEval(p, new[] { 2, 0 });
+            double approx = c.Eval(p, new[] { 2, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-6,
                 $"Add 2nd deriv failed at [{p[0]}, {p[1]}]");
         }
@@ -79,7 +79,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) - AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Sub failed at [{p[0]}, {p[1]}]");
         }
@@ -91,7 +91,7 @@ public class TestApproxArithmetic
         var c = F - F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double val = c.VectorizedEval(p, new[] { 0, 0 });
+            double val = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(val) < 1e-14,
                 $"f-f not zero at [{p[0]}, {p[1]}]: {val}");
         }
@@ -104,7 +104,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 3.0 * AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-9,
                 $"Scalar mul failed at [{p[0]}, {p[1]}]");
         }
@@ -117,8 +117,8 @@ public class TestApproxArithmetic
         var c2 = F * 3.0;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = c1.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c2.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = c1.Eval(p, new[] { 0, 0 });
+            double v2 = c2.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15,
                 $"rmul != mul at [{p[0]}, {p[1]}]");
         }
@@ -131,7 +131,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) / 2.0;
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Div failed at [{p[0]}, {p[1]}]");
         }
@@ -144,7 +144,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = -AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"Neg failed at [{p[0]}, {p[1]}]");
         }
@@ -159,7 +159,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) + AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"iadd failed at [{p[0]}, {p[1]}]");
         }
@@ -173,7 +173,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) - AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"isub failed at [{p[0]}, {p[1]}]");
         }
@@ -187,7 +187,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 2.0 * AlgebraHelpers.F2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"imul failed at [{p[0]}, {p[1]}]");
         }
@@ -201,7 +201,7 @@ public class TestApproxArithmetic
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = AlgebraHelpers.F2D(p) / 2.0;
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10,
                 $"itruediv failed at [{p[0]}, {p[1]}]");
         }
@@ -232,8 +232,8 @@ public class TestApproxArithmetic
             var loaded = ChebyshevApproximation.Load(path);
             foreach (var p in AlgebraHelpers.TestPoints2D.Take(2))
             {
-                double vOrig = c.VectorizedEval(p, new[] { 0, 0 });
-                double vLoaded = loaded.VectorizedEval(p, new[] { 0, 0 });
+                double vOrig = c.Eval(p, new[] { 0, 0 });
+                double vLoaded = loaded.Eval(p, new[] { 0, 0 });
                 Assert.True(Math.Abs(vOrig - vLoaded) < 1e-15);
             }
         }
@@ -258,10 +258,10 @@ public class TestApproxBatchAndMulti
     {
         var c = F + G;
         var pts = AlgebraHelpers.TestPoints2D;
-        double[] batchVals = c.VectorizedEvalBatch(pts, new[] { 0, 0 });
+        double[] batchVals = c.EvalBatch(pts, new[] { 0, 0 });
         for (int i = 0; i < pts.Length; i++)
         {
-            double single = c.VectorizedEval(pts[i], new[] { 0, 0 });
+            double single = c.Eval(pts[i], new[] { 0, 0 });
             Assert.True(Math.Abs(batchVals[i] - single) < 1e-14);
         }
     }
@@ -272,10 +272,10 @@ public class TestApproxBatchAndMulti
         var c = F + G;
         double[] p = { 0.5, 0.3 };
         int[][] derivs = { new[] { 0, 0 }, new[] { 1, 0 }, new[] { 0, 1 } };
-        double[] results = c.VectorizedEvalMulti(p, derivs);
+        double[] results = c.EvalMulti(p, derivs);
         for (int i = 0; i < derivs.Length; i++)
         {
-            double single = c.VectorizedEval(p, derivs[i]);
+            double single = c.Eval(p, derivs[i]);
             Assert.True(Math.Abs(results[i] - single) < 1e-14);
         }
     }
@@ -285,8 +285,8 @@ public class TestApproxBatchAndMulti
     {
         var c = 3.0 * F;
         var pts = AlgebraHelpers.TestPoints2D;
-        double[] batchC = c.VectorizedEvalBatch(pts, new[] { 0, 0 });
-        double[] batchF = F.VectorizedEvalBatch(pts, new[] { 0, 0 });
+        double[] batchC = c.EvalBatch(pts, new[] { 0, 0 });
+        double[] batchF = F.EvalBatch(pts, new[] { 0, 0 });
         for (int i = 0; i < pts.Length; i++)
         {
             Assert.True(Math.Abs(batchC[i] - 3.0 * batchF[i]) < 1e-14);
@@ -301,7 +301,7 @@ public class TestApproxBatchAndMulti
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
             double exact = 0.3 * AlgebraHelpers.F2D(p) + 0.3 * AlgebraHelpers.G2D(p);
-            double approx = c.VectorizedEval(p, new[] { 0, 0 });
+            double approx = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - exact) < 1e-10);
         }
     }
@@ -323,7 +323,7 @@ public class TestEdgeCases
         var c = 2.0 * F;
         double[] p = { 0.5, 0.3 };
         double exact = 2.0 * AlgebraHelpers.F2D(p);
-        double approx = c.VectorizedEval(p, new[] { 0, 0 });
+        double approx = c.Eval(p, new[] { 0, 0 });
         Assert.True(Math.Abs(approx - exact) < 1e-10);
     }
 
@@ -333,7 +333,7 @@ public class TestEdgeCases
         var c = 0.0 * F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            Assert.True(Math.Abs(c.VectorizedEval(p, new[] { 0, 0 })) < 1e-15);
+            Assert.True(Math.Abs(c.Eval(p, new[] { 0, 0 })) < 1e-15);
         }
     }
 
@@ -343,8 +343,8 @@ public class TestEdgeCases
         var c = 1.0 * F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -355,8 +355,8 @@ public class TestEdgeCases
         var c = -(-F);
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -367,8 +367,8 @@ public class TestEdgeCases
         var c = F / 1.0;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double v1 = F.VectorizedEval(p, new[] { 0, 0 });
-            double v2 = c.VectorizedEval(p, new[] { 0, 0 });
+            double v1 = F.Eval(p, new[] { 0, 0 });
+            double v2 = c.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(v1 - v2) < 1e-15);
         }
     }
@@ -411,11 +411,11 @@ public class TestCompatibility
     [Fact]
     public void DifferentNNodesRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        var b = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Nn]ode", ex.Message);
     }
@@ -423,11 +423,11 @@ public class TestCompatibility
     [Fact]
     public void DifferentDomainRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        var b = new ChebyshevApproximation(F, 1, new[] { new[] { -2.0, 2.0 } }, new[] { 11 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        var b = new ChebyshevApproximation(F, new[] { new[] { -2.0, 2.0 } }, new[] { 11 });
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Dd]omain", ex.Message);
     }
@@ -435,13 +435,13 @@ public class TestCompatibility
     [Fact]
     public void DifferentDimensionsRaises()
     {
-        double F1(double[] x, object? _) => Math.Sin(x[0]);
-        double F2(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]);
-        var a = new ChebyshevApproximation(F1, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        var b = new ChebyshevApproximation(F2, 2,
+        double F1(double[] x) => Math.Sin(x[0]);
+        double F2(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
+        var a = new ChebyshevApproximation(F1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        var b = new ChebyshevApproximation(F2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Dd]imension", ex.Message);
     }
@@ -449,11 +449,11 @@ public class TestCompatibility
     [Fact]
     public void DifferentMaxDerivativeOrderRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 2);
-        var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 3);
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 2);
+        var b = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 3);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Contains("max_derivative_order", ex.Message);
     }
@@ -461,10 +461,10 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltLeftRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        b.Build(verbose: false);
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        var b = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -472,10 +472,10 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltRightRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        a.Build(verbose: false);
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        var b = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        a.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -483,8 +483,8 @@ public class TestCompatibility
     [Fact]
     public void UnbuiltScalarOperatorsRaiseInvalidOperation()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]);
-        var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
+        double F(double[] x) => Math.Sin(x[0]);
+        var a = new ChebyshevApproximation(F, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
 
         Assert.Throws<InvalidOperationException>(() => { var _ = a * 2.0; });
         Assert.Throws<InvalidOperationException>(() => { var _ = 2.0 * a; });
@@ -495,10 +495,10 @@ public class TestCompatibility
     [Fact]
     public void ArithmeticResultGridArraysAreNotAliasedWithSource()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Cos(x[1]);
-        var source = new ChebyshevApproximation(F, 2,
+        double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]);
+        var source = new ChebyshevApproximation(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } }, new[] { 7, 5 });
-        source.Build(verbose: false);
+        source.Build();
 
         var result = source * 2.0;
 
@@ -524,19 +524,19 @@ public class TestPortfolioUseCase
     private static readonly Lazy<(ChebyshevApproximation call, ChebyshevApproximation put, ChebyshevApproximation straddle)>
         _instruments = new(() =>
         {
-            double CallLike(double[] x, object? _) => Math.Max(x[0] - 0.5, 0.0) * Math.Exp(-0.05 * x[1]);
-            double PutLike(double[] x, object? _) => Math.Max(0.5 - x[0], 0.0) * Math.Exp(-0.05 * x[1]);
-            double Straddle(double[] x, object? _) => Math.Abs(x[0] - 0.5) * Math.Exp(-0.05 * x[1]);
+            double CallLike(double[] x) => Math.Max(x[0] - 0.5, 0.0) * Math.Exp(-0.05 * x[1]);
+            double PutLike(double[] x) => Math.Max(0.5 - x[0], 0.0) * Math.Exp(-0.05 * x[1]);
+            double Straddle(double[] x) => Math.Abs(x[0] - 0.5) * Math.Exp(-0.05 * x[1]);
 
             var domain = new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } };
             int[] ns = { 20, 12 };
 
-            var c = new ChebyshevApproximation(CallLike, 2, domain, ns);
-            var p = new ChebyshevApproximation(PutLike, 2, domain, ns);
-            var s = new ChebyshevApproximation(Straddle, 2, domain, ns);
-            c.Build(verbose: false);
-            p.Build(verbose: false);
-            s.Build(verbose: false);
+            var c = new ChebyshevApproximation(CallLike, domain, ns);
+            var p = new ChebyshevApproximation(PutLike, domain, ns);
+            var s = new ChebyshevApproximation(Straddle, domain, ns);
+            c.Build();
+            p.Build();
+            s.Build();
             return (c, p, s);
         });
 
@@ -561,10 +561,10 @@ public class TestPortfolioUseCase
             // Compare portfolio eval to weighted sum of individual evals
             // This tests the algebra, not interpolation accuracy
             double weighted =
-                0.4 * call.VectorizedEval(p, new[] { 0, 0 })
-                + 0.3 * put.VectorizedEval(p, new[] { 0, 0 })
-                + 0.3 * straddle.VectorizedEval(p, new[] { 0, 0 });
-            double approx = portfolio.VectorizedEval(p, new[] { 0, 0 });
+                0.4 * call.Eval(p, new[] { 0, 0 })
+                + 0.3 * put.Eval(p, new[] { 0, 0 })
+                + 0.3 * straddle.Eval(p, new[] { 0, 0 });
+            double approx = portfolio.Eval(p, new[] { 0, 0 });
             Assert.True(Math.Abs(approx - weighted) < 1e-14,
                 $"Portfolio algebra failed at [{p[0]}, {p[1]}]");
         }
@@ -576,10 +576,10 @@ public class TestPortfolioUseCase
         var (call, put, straddle) = _instruments.Value;
         var portfolio = 0.4 * call + 0.3 * put + 0.3 * straddle;
 
-        double[] batch = portfolio.VectorizedEvalBatch(PortfolioTestPoints, new[] { 0, 0 });
+        double[] batch = portfolio.EvalBatch(PortfolioTestPoints, new[] { 0, 0 });
         for (int i = 0; i < PortfolioTestPoints.Length; i++)
         {
-            double single = portfolio.VectorizedEval(PortfolioTestPoints[i], new[] { 0, 0 });
+            double single = portfolio.Eval(PortfolioTestPoints[i], new[] { 0, 0 });
             Assert.True(Math.Abs(batch[i] - single) < 1e-14);
         }
     }
@@ -594,10 +594,10 @@ public class TestPortfolioUseCase
         double[][] itmPoints = { new[] { 0.7, 0.5 }, new[] { 0.3, 0.5 }, new[] { 0.8, 0.2 } };
         foreach (var p in itmPoints)
         {
-            double deltaPort = portfolio.VectorizedEval(p, new[] { 1, 0 });
-            double deltaCall = call.VectorizedEval(p, new[] { 1, 0 });
-            double deltaPut = put.VectorizedEval(p, new[] { 1, 0 });
-            double deltaStrad = straddle.VectorizedEval(p, new[] { 1, 0 });
+            double deltaPort = portfolio.Eval(p, new[] { 1, 0 });
+            double deltaCall = call.Eval(p, new[] { 1, 0 });
+            double deltaPut = put.Eval(p, new[] { 1, 0 });
+            double deltaStrad = straddle.Eval(p, new[] { 1, 0 });
             double weighted = 0.4 * deltaCall + 0.3 * deltaPut + 0.3 * deltaStrad;
             Assert.True(Math.Abs(deltaPort - weighted) < 1e-10,
                 $"Delta mismatch at [{p[0]}, {p[1]}]");
@@ -709,7 +709,7 @@ public class TestSplineArithmetic
     public void Spline_UnbuiltScalarOperatorsRaiseInvalidOperation()
     {
         var spline = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
@@ -763,10 +763,10 @@ public class TestSplineArithmetic
     {
         // Splines with different knots cannot be combined.
         var s2 = new ChebyshevSpline(
-            (x, _) => x[0] * x[0], 1,
+            x => x[0] * x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SF + s2; });
         Assert.Matches("[Kk]not", ex.Message);
     }
@@ -860,14 +860,14 @@ public class TestSplineCompatibility
     public void UnbuiltSplineRaises()
     {
         var a = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
         var b = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        b.Build(verbose: false);
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -887,16 +887,16 @@ public class TestSplineArithmeticCSharpEdgeCases
     {
         // Two splines on the same domain but with different knot positions.
         var s1 = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]), 1,
+            x => Math.Abs(x[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        s1.Build(verbose: false);
+        s1.Build();
 
         var s2 = new ChebyshevSpline(
-            (x, _) => x[0] * x[0], 1,
+            x => x[0] * x[0],
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
-        s2.Build(verbose: false);
+        s2.Build();
 
         var ex = Assert.Throws<ArgumentException>(() => { var _ = s1 + s2; });
         Assert.Matches("[Kk]not", ex.Message);
@@ -964,7 +964,7 @@ public class TestArithmeticEdgeCases
         var c = F - F;
         foreach (var p in AlgebraHelpers.TestPoints2D)
         {
-            double val = c.VectorizedEval(p, new[] { 0, 0 });
+            double val = c.Eval(p, new[] { 0, 0 });
             Assert.Equal(0.0, val);
         }
     }
@@ -1147,13 +1147,13 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_DifferentPartitionRaises()
     {
-        double H(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var s2 = new ChebyshevSlider(H, 3,
+        double H(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var s2 = new ChebyshevSlider(H,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SlF + s2; });
         Assert.Matches("[Pp]artition", ex.Message);
     }
@@ -1161,13 +1161,13 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_DifferentPivotRaises()
     {
-        double H(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var s2 = new ChebyshevSlider(H, 3,
+        double H(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var s2 = new ChebyshevSlider(H,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.5, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SlF + s2; });
         Assert.Matches("[Pp]ivot", ex.Message);
     }
@@ -1212,18 +1212,18 @@ public class TestSliderArithmetic
     [Fact]
     public void Slider_UnbuiltRaises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var a = new ChebyshevSlider(F, 3,
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var a = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        var b = new ChebyshevSlider(F, 3,
+        var b = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        b.Build(verbose: false);
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("built", ex.Message);
     }
@@ -1278,8 +1278,8 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_unbuilt_scalar_operators_raise_invalid_operation()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var slider = new ChebyshevSlider(F, 3,
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var slider = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
@@ -1307,13 +1307,13 @@ public class TestSliderArithmeticCSharpEdgeCases
     public void Test_slider_different_dim_count_raises()
     {
         // Sliders with different dimension counts cannot be combined.
-        double F2(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]);
-        var sl2d = new ChebyshevSlider(F2, 2,
+        double F2(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
+        var sl2d = new ChebyshevSlider(F2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
-        sl2d.Build(verbose: false);
+        sl2d.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + sl2d; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -1321,13 +1321,13 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_different_nNodes_raises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var s2 = new ChebyshevSlider(F, 3,
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var s2 = new ChebyshevSlider(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 }, // different from [8,8,8]
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + s2; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -1335,13 +1335,13 @@ public class TestSliderArithmeticCSharpEdgeCases
     [Fact]
     public void Test_slider_different_domain_raises()
     {
-        double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
-        var s2 = new ChebyshevSlider(F, 3,
+        double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]);
+        var s2 = new ChebyshevSlider(F,
             new[] { new[] { -2.0, 2.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, // different domain
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + s2; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }

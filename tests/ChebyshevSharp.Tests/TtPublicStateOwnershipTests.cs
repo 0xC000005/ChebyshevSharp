@@ -9,10 +9,9 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 });
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[][] first = tt.Domain;
         first[0][0] = double.NaN;
@@ -30,7 +29,6 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 7 });
 
@@ -47,11 +45,10 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double before = tt.Eval(new[] { 0.25, -0.5 });
         double[][] domain = tt.Domain;
@@ -68,16 +65,15 @@ public class TtPublicStateOwnershipTests
     {
         var source = new ChebyshevTT(
             p => p[0] + 2.0 * p[1],
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 6, 6 },
             maxRank: 4);
-        source.Build(verbose: false, method: "svd");
+        source.Build(method: "svd");
 
         double[] sourcePoint = [0.25, -0.4];
         double before = source.Eval(sourcePoint);
 
-        ChebyshevTT extruded = source.Extrude(dim: 1, newDomain: (0.0, 1.0), newN: 4);
+        ChebyshevTT extruded = source.Extrude((1, [0.0, 1.0], 4));
         extruded.ScalarMulInPlace(2.0);
 
         Assert.Equal(before, source.Eval(sourcePoint), precision: 12);
@@ -88,16 +84,15 @@ public class TtPublicStateOwnershipTests
     {
         var source = new ChebyshevTT(
             p => p[0] + 2.0 * p[1] - 0.5 * p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);
-        source.Build(verbose: false, method: "svd");
+        source.Build(method: "svd");
 
         double[] sourcePoint = [0.2, 0.1, -0.3];
         double before = source.Eval(sourcePoint);
 
-        ChebyshevTT sliced = source.Slice(dim: 1, value: 0.25);
+        ChebyshevTT sliced = source.Slice((1, 0.25));
         sliced.NegateInPlace();
 
         Assert.Equal(before, source.Eval(sourcePoint), precision: 12);
@@ -108,7 +103,7 @@ public class TtPublicStateOwnershipTests
     {
         var source = BuildThreeDimensionalTt();
 
-        ChebyshevTT sliced = source.Slice(dim: 0, value: 0.25);
+        ChebyshevTT sliced = source.Slice((0, 0.25));
 
         Assert.NotSame(source.GetCoreShape(2).Data, sliced.GetCoreShape(1).Data);
     }
@@ -118,7 +113,7 @@ public class TtPublicStateOwnershipTests
     {
         var source = BuildThreeDimensionalTt();
 
-        ChebyshevTT sliced = source.Slice(dim: 2, value: -0.25);
+        ChebyshevTT sliced = source.Slice((2, -0.25));
 
         Assert.NotSame(source.GetCoreShape(0).Data, sliced.GetCoreShape(0).Data);
     }
@@ -127,11 +122,10 @@ public class TtPublicStateOwnershipTests
     {
         var tt = new ChebyshevTT(
             p => p[0] + 2.0 * p[1] - 0.5 * p[2],
-            numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         return tt;
     }
 }

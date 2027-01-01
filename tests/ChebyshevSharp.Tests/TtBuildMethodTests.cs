@@ -10,8 +10,8 @@ public class TtBuildMethodTests
     [Fact]
     public void Test_invalid_method_raises()
     {
-        var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
-        var ex = Assert.Throws<ArgumentException>(() => tt.Build(verbose: false, method: "bogus"));
+        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
+        var ex = Assert.Throws<ArgumentException>(() => tt.Build(method: "bogus"));
         Assert.Contains("'cross' or 'svd'", ex.Message);
     }
 
@@ -34,9 +34,9 @@ public class TtBuildMethodTests
     [Fact]
     public void SaveAndLoadKeepMethodAndValues()
     {
-        var tt = new ChebyshevTT(p => Math.Sin(p[0]), 1,
+        var tt = new ChebyshevTT(p => Math.Sin(p[0]),
             new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        tt.Build(verbose: false, method: "cross");
+        tt.Build(method: "cross");
         string path = Path.GetTempFileName();
         try
         {

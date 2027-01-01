@@ -43,10 +43,11 @@ internal static class ExtrudeSlice
     /// Validate and normalize slicing parameters. Returns sorted descending by dimIndex.
     /// </summary>
     internal static (int dimIndex, double value)[] NormalizeSlicingParams(
-        (int dimIndex, double value)[] sliceParams, int ndim)
+        (int dimIndex, double value)[] sliceParams, double[][] domain)
     {
         ArgumentNullException.ThrowIfNull(sliceParams);
 
+        int ndim = domain.Length;
         if (sliceParams.Length >= ndim)
             throw new ArgumentException($"Cannot slice all {ndim} dimensions (would produce 0D result)");
 
@@ -59,6 +60,10 @@ internal static class ExtrudeSlice
                 throw new ArgumentException($"Duplicate dim_index {dimIdx}");
             if (!double.IsFinite(value))
                 throw new ArgumentException($"Slice value {value} for dim {dimIdx} must be finite");
+            double lo = domain[dimIdx][0], hi = domain[dimIdx][1];
+            if (value < lo || value > hi)
+                throw new ArgumentException(
+                    $"Slice value {value} for dim {dimIdx} is outside domain [{lo}, {hi}]");
         }
 
         return sliceParams.OrderByDescending(p => p.dimIndex).ToArray();

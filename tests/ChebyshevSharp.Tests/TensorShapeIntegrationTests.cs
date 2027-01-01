@@ -2,7 +2,6 @@ using ChebyshevSharp.Internal;
 
 namespace ChebyshevSharp.Tests;
 
-[Collection("ConsoleCapture")]
 public class TensorShapeIntegrationTests
 {
     private static readonly double[][] UnitSquare =
@@ -19,7 +18,6 @@ public class TensorShapeIntegrationTests
         var ex = Assert.Throws<OverflowException>(() =>
             ChebyshevApproximation.FromValues(
                 [0.0],
-                numDimensions: 2,
                 domain: UnitSquare,
                 nNodes: OverflowingGridShape));
 
@@ -31,8 +29,7 @@ public class TensorShapeIntegrationTests
     public void Approx_SetOriginalFunctionValues_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 2,
+            _ => 0.0,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             deferBuild: true);
@@ -48,8 +45,7 @@ public class TensorShapeIntegrationTests
     public void Approx_GetNumEvaluationPoints_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 2,
+            _ => 0.0,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             deferBuild: true);
@@ -66,7 +62,6 @@ public class TensorShapeIntegrationTests
         var ex = Assert.Throws<OverflowException>(() =>
             ChebyshevSpline.FromValues(
                 [[0.0]],
-                numDimensions: 2,
                 domain: UnitSquare,
                 nNodes: OverflowingGridShape,
                 knots: [[], []]));
@@ -79,8 +74,7 @@ public class TensorShapeIntegrationTests
     public void Spline_SetOriginalFunctionValues_Throws_Overflow_For_Deferred_Huge_Grid()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 2,
+            _ => 0.0,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             knots: [[], []]);
@@ -106,8 +100,7 @@ public class TensorShapeIntegrationTests
     public void Slider_TotalBuildEvals_Throws_Overflow_For_Huge_Slide_Group()
     {
         var slider = new ChebyshevSlider(
-            (_, _) => 0.0,
-            numDimensions: 2,
+            _ => 0.0,
             domain: UnitSquare,
             nNodes: OverflowingGridShape,
             partition: [[0, 1]],
@@ -128,34 +121,11 @@ public class TensorShapeIntegrationTests
         Assert.Equal(15449, slider.TotalBuildEvals);
         Assert.Contains($">{long.MaxValue:N0} full tensor", slider.ToString());
 
-        slider.Build(verbose: false);
+        slider.Build();
 
         Assert.Equal(0.0, slider.Eval(pivot, new int[35]), 12);
         Assert.Contains($"{15449:N0} slide-grid evals", slider.ToString());
         Assert.Contains($">{long.MaxValue:N0} full tensor", slider.ToString());
-    }
-
-    [Fact]
-    public void Slider_Build_Verbose_Allows_HighDimensional_Partitioned_Grid()
-    {
-        var slider = CreateHighDimensionalPartitionedSlider();
-        using var output = new StringWriter();
-        TextWriter original = Console.Out;
-
-        try
-        {
-            Console.SetOut(output);
-            slider.Build(verbose: true);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-
-        string log = output.ToString();
-        Assert.Contains($"{15449:N0} slide-grid evaluations", log);
-        Assert.Contains($">{long.MaxValue:N0} for full tensor", log);
-        Assert.True(slider.Built);
     }
 
     [Theory]
@@ -205,8 +175,7 @@ public class TensorShapeIntegrationTests
         ];
 
         return new ChebyshevSlider(
-            (x, _) => x.Sum(),
-            numDimensions,
+            x => x.Sum(),
             domain,
             nNodes,
             partition,

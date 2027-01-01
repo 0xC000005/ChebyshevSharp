@@ -14,8 +14,8 @@ public class Phase7CoverageGapTests
     [Fact]
     public void Test_slider_roots_dim_out_of_range_throws()
     {
-        Func<double[], object?, double> f = (p, _) => p[0] + p[1];
-        var slider = new ChebyshevSlider(f, 2,
+        Func<double[], double> f = p => p[0] + p[1];
+        var slider = new ChebyshevSlider(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -29,9 +29,9 @@ public class Phase7CoverageGapTests
     public void Test_tt_roots_dim_out_of_range_throws()
     {
         Func<double[], double> f = (p) => p[0] + p[1];
-        var tt = new ChebyshevTT(f, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         Assert.Throws<ArgumentException>(() => tt.Roots(dim: 5,
             fixedDims: new Dictionary<int, double> { { 1, 0.0 } }));
     }
@@ -41,9 +41,9 @@ public class Phase7CoverageGapTests
     {
         // 1-D edge case: SobolIndices on a 1-D TT.
         Func<double[], double> f = (p) => Math.Sin(p[0]);
-        var tt = new ChebyshevTT(f, 1, new[] { new[] { -1.0, 1.0 } },
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 } },
             new[] { 8 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = tt.SobolIndices();
         Assert.Single(result.FirstOrder);
         Assert.True(result.FirstOrder[0] > 0.99);  // single dim explains all variance
@@ -54,8 +54,8 @@ public class Phase7CoverageGapTests
     {
         // A slider with multi-dim group: ensure Minimize path works
         // when reducing through a multi-dim partition.
-        Func<double[], object?, double> f = (p, _) => p[0] * p[1] + p[2];
-        var slider = new ChebyshevSlider(f, 3,
+        Func<double[], double> f = p => p[0] * p[1] + p[2];
+        var slider = new ChebyshevSlider(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 },
             partition: new[] { new[] { 0, 1 }, new[] { 2 } },
@@ -70,9 +70,9 @@ public class Phase7CoverageGapTests
     public void Test_tt_inner_product_self_returns_positive()
     {
         Func<double[], double> f = (p) => p[0] + p[1];
-        var tt = new ChebyshevTT(f, 2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         double ip = tt.InnerProduct(tt);
         Assert.True(ip > 0);
     }
@@ -104,9 +104,9 @@ public class Phase7CoverageGapTests
     {
         // Custom domains: Roots should correctly validate against user-frame bounds.
         Func<double[], double> f = (p) => p[0] + p[1];
-        var tt = new ChebyshevTT(f, 2, new[] { new[] { -2.0, 3.0 }, new[] { 5.0, 7.0 } },
+        var tt = new ChebyshevTT(f, new[] { new[] { -2.0, 3.0 }, new[] { 5.0, 7.0 } },
             new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         // Verify Roots correctly validates against [5, 7] for dim 1:
         Assert.Throws<ArgumentException>(() => tt.Roots(dim: 0,
             fixedDims: new Dictionary<int, double> { { 1, 100.0 } }));  // 100 outside [5, 7]
@@ -116,8 +116,8 @@ public class Phase7CoverageGapTests
     public void Test_optimize_1d_with_small_order()
     {
         // Edge case: small n, minimize should still work.
-        Func<double[], object?, double> f = (p, _) => p[0] * p[0];
-        var approx = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        Func<double[], double> f = p => p[0] * p[0];
+        var approx = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         approx.Build();
         var (value, location) = approx.Minimize();
         Assert.Equal(0.0, value, precision: 4);
@@ -128,8 +128,8 @@ public class Phase7CoverageGapTests
     public void Test_optimize_1d_constant_function()
     {
         // Edge case: constant function. min == max == any node.
-        Func<double[], object?, double> f = (p, _) => 7.0;
-        var approx = new ChebyshevApproximation(f, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        Func<double[], double> f = p => 7.0;
+        var approx = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         approx.Build();
         var (minVal, _) = approx.Minimize();
         var (maxVal, _) = approx.Maximize();
@@ -142,13 +142,13 @@ public class Phase7CoverageGapTests
     {
         // bd.lo > bd.hi must throw with user-frame dim index. Exercises line 753.
         Func<double[], double> f = (p) => p[0] + p[1];
-        var tt = new ChebyshevTT(f, 2,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            tt.Integrate(dims: new[] { 0 }, bounds: new[] { (0.5, -0.5) }));
+            tt.IntegrateOut((0, 0.5, -0.5)));
         // The lo > hi check triggers first; message must mention "dim 0" or "lo=" or "hi="
         Assert.Contains("dim 0", ex.Message);
     }
@@ -156,16 +156,16 @@ public class Phase7CoverageGapTests
     [Fact]
     public void Test_integrate_bounds_length_mismatch_throws()
     {
-        // bounds.Length != dims.Length must throw before reaching domain validation.
+        // One pair of bounds per dimension is needed; it must throw before reaching domain validation.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
 
-        // 2 dims, 1 bound — should throw.
+        // 3 dims, 1 bound — should throw.
         var ex = Assert.Throws<ArgumentException>(() =>
-            tt.Integrate(dims: new[] { 0, 1 }, bounds: new[] { (-0.5, 0.5) }));
+            tt.Integrate(new[] { (-0.5, 0.5) }));
         Assert.Contains("bounds length", ex.Message);
     }
 
@@ -174,10 +174,10 @@ public class Phase7CoverageGapTests
     {
         // Use Reorder to force non-identity _dimOrder; exercises line 2014.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { 0.0, 1.0 }, new[] { 5.0, 7.0 }, new[] { 100.0, 200.0 } },
             new[] { 6, 6, 6 }, maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
 
         var reordered = tt.Reorder(new[] { 2, 0, 1 });
         // Confirm the dim order is non-identity (forces the permutation branch).

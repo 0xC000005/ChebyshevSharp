@@ -35,22 +35,6 @@ public class EvaluationArgumentsCoverageTests
     }
 
     [Fact]
-    public void Validate_point_batch_in_domain_rejects_low_and_high_coordinates()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            EvaluationArguments.ValidatePointBatchInDomain(
-                new double[,] { { 0.0, 0.0 }, { -1.1, 0.0 } },
-                2,
-                UnitSquare));
-
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            EvaluationArguments.ValidatePointBatchInDomain(
-                new double[,] { { 0.0, 0.0 }, { 0.0, 1.1 } },
-                2,
-                UnitSquare));
-    }
-
-    [Fact]
     public void Domain_validation_rejects_malformed_domains()
     {
         Assert.Throws<ArgumentNullException>(() =>

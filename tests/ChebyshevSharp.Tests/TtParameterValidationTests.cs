@@ -14,8 +14,8 @@ public class TtParameterValidationTests
 
     private static ChebyshevTT CreateBuiltTt()
     {
-        var tt = new ChebyshevTT(p => p[0] + p[1], 2, Domain, NNodes, maxRank: 3, tolerance: 1e-8);
-        tt.Build(verbose: false, seed: 0);
+        var tt = new ChebyshevTT(p => p[0] + p[1], Domain, NNodes, maxRank: 3, tolerance: 1e-8);
+        tt.Build(seed: 0);
         return tt;
     }
 
@@ -25,7 +25,7 @@ public class TtParameterValidationTests
     public void Constructor_rejects_non_positive_maxRank(int maxRank)
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ChebyshevTT(p => p[0], 2, Domain, NNodes, maxRank: maxRank));
+            new ChebyshevTT(p => p[0], Domain, NNodes, maxRank: maxRank));
 
         Assert.Equal("maxRank", ex.ParamName);
     }
@@ -39,7 +39,7 @@ public class TtParameterValidationTests
     public void Constructor_rejects_non_positive_or_non_finite_tolerance(double tolerance)
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ChebyshevTT(p => p[0], 2, Domain, NNodes, tolerance: tolerance));
+            new ChebyshevTT(p => p[0], Domain, NNodes, tolerance: tolerance));
 
         Assert.Equal("tolerance", ex.ParamName);
     }
@@ -50,7 +50,7 @@ public class TtParameterValidationTests
     public void Constructor_rejects_non_positive_maxSweeps(int maxSweeps)
     {
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new ChebyshevTT(p => p[0], 2, Domain, NNodes, maxSweeps: maxSweeps));
+            new ChebyshevTT(p => p[0], Domain, NNodes, maxSweeps: maxSweeps));
 
         Assert.Equal("maxSweeps", ex.ParamName);
     }
@@ -63,7 +63,7 @@ public class TtParameterValidationTests
         var values = new double[25];
 
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ChebyshevTT.FromValues(values, 2, Domain, NNodes, maxRank: maxRank));
+            ChebyshevTT.FromValues(values, Domain, NNodes, maxRank: maxRank));
 
         Assert.Equal("maxRank", ex.ParamName);
     }
@@ -78,7 +78,7 @@ public class TtParameterValidationTests
         var values = new double[25];
 
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            ChebyshevTT.FromValues(values, 2, Domain, NNodes, tolerance: tolerance));
+            ChebyshevTT.FromValues(values, Domain, NNodes, tolerance: tolerance));
 
         Assert.Equal("tolerance", ex.ParamName);
     }
@@ -88,7 +88,7 @@ public class TtParameterValidationTests
     {
         var values = Enumerable.Range(0, 25).Select(i => Math.Sin(i)).ToArray();
 
-        var tt = ChebyshevTT.FromValues(values, 2, Domain, NNodes, maxRank: 3, tolerance: 0.0);
+        var tt = ChebyshevTT.FromValues(values, Domain, NNodes, maxRank: 3, tolerance: 0.0);
 
         Assert.Equal(2, tt.NumDimensions);
     }
@@ -162,11 +162,9 @@ public class TtParameterValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 Domain,
                 NNodes,
-                maxSweeps: 0,
-                verbose: false));
+                maxSweeps: 0));
 
         Assert.Equal("maxSweeps", ex.ParamName);
     }
@@ -175,30 +173,26 @@ public class TtParameterValidationTests
     public void WithAutoOrder_rejects_malformed_public_arguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(null!, 2, Domain, NNodes, verbose: false));
+            ChebyshevTT.WithAutoOrder(null!, Domain, NNodes));
 
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, null!, NNodes, verbose: false));
+            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], null!, NNodes));
 
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, Domain, null!, verbose: false));
+            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], Domain, null!));
 
         var shortDomain = Assert.Throws<ArgumentException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 new[] { new[] { -1.0, 1.0 } },
-                NNodes,
-                verbose: false));
+                NNodes));
         Assert.Contains("domain", shortDomain.Message);
 
         var shortNNodes = Assert.Throws<ArgumentException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 Domain,
-                new[] { 5 },
-                verbose: false));
+                new[] { 5 }));
         Assert.Contains("nNodes", shortNNodes.Message);
     }
 
@@ -210,11 +204,9 @@ public class TtParameterValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 Domain,
                 NNodes,
-                maxRank: maxRank,
-                verbose: false));
+                maxRank: maxRank));
 
         Assert.Equal("maxRank", ex.ParamName);
     }
@@ -230,11 +222,9 @@ public class TtParameterValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 Domain,
                 NNodes,
-                tolerance: tolerance,
-                verbose: false));
+                tolerance: tolerance));
 
         Assert.Equal("tolerance", ex.ParamName);
     }
@@ -245,11 +235,9 @@ public class TtParameterValidationTests
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
-                2,
                 Domain,
                 NNodes,
-                nTrials: -1,
-                verbose: false));
+                nTrials: -1));
 
         Assert.Equal("nTrials", ex.ParamName);
     }

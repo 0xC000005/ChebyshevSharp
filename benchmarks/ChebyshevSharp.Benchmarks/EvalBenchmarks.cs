@@ -30,27 +30,27 @@ public class EvalBenchmarks
     {
         // 1D: sin, n=20
         _sin1D = new ChebyshevApproximation(
-            (x, _) => Math.Sin(x[0]), 1,
+            x => Math.Sin(x[0]),
             new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
-        _sin1D.Build(verbose: false);
+        _sin1D.Build();
 
         // 3D: Black-Scholes, n=[15,12,10]
         double K = 100.0, r = 0.05, q = 0.02;
         _bs3D = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(x[0], K, x[1], r, x[2], q), 3,
+            x => BlackScholes.BsCallPrice(x[0], K, x[1], r, x[2], q),
             new[] { new[] { 50.0, 150.0 }, new[] { 0.1, 2.0 }, new[] { 0.1, 0.5 } },
             new[] { 15, 12, 10 });
-        _bs3D.Build(verbose: false);
+        _bs3D.Build();
 
         // 5D: Black-Scholes, n=[11,11,11,11,11]
         _bs5D = new ChebyshevApproximation(
-            (x, _) => BlackScholes.BsCallPrice(x[0], x[1], x[2], x[4], x[3], q), 5,
+            x => BlackScholes.BsCallPrice(x[0], x[1], x[2], x[4], x[3], q),
             new[] {
                 new[] { 80.0, 120.0 }, new[] { 90.0, 110.0 }, new[] { 0.25, 1.0 },
                 new[] { 0.15, 0.35 }, new[] { 0.01, 0.08 }
             },
             new[] { 11, 11, 11, 11, 11 });
-        _bs5D.Build(verbose: false);
+        _bs5D.Build();
 
         // Points
         _point1D = new[] { 1.5 };
@@ -88,36 +88,36 @@ public class EvalBenchmarks
     // --- 1D Eval ---
 
     [Benchmark]
-    public double Eval_1D_Value() => _sin1D.VectorizedEval(_point1D, _noDerivs1D);
+    public double Eval_1D_Value() => _sin1D.Eval(_point1D, _noDerivs1D);
 
     [Benchmark]
-    public double Eval_1D_Deriv1() => _sin1D.VectorizedEval(_point1D, _deriv1_1D);
+    public double Eval_1D_Deriv1() => _sin1D.Eval(_point1D, _deriv1_1D);
 
     // --- 3D Eval ---
 
     [Benchmark]
-    public double Eval_3D_Value() => _bs3D.VectorizedEval(_point3D, _noDerivs3D);
+    public double Eval_3D_Value() => _bs3D.Eval(_point3D, _noDerivs3D);
 
     [Benchmark]
-    public double Eval_3D_Delta() => _bs3D.VectorizedEval(_point3D, _deriv1_3D);
+    public double Eval_3D_Delta() => _bs3D.Eval(_point3D, _deriv1_3D);
 
     // --- 5D Eval ---
 
     [Benchmark]
-    public double Eval_5D_Value() => _bs5D.VectorizedEval(_point5D, _noDerivs5D);
+    public double Eval_5D_Value() => _bs5D.Eval(_point5D, _noDerivs5D);
 
     [Benchmark]
-    public double Eval_5D_Delta() => _bs5D.VectorizedEval(_point5D, _deriv1_5D);
+    public double Eval_5D_Delta() => _bs5D.Eval(_point5D, _deriv1_5D);
 
     // --- Batch ---
 
     [Benchmark]
-    public double[] Batch_3D_100pts() => _bs3D.VectorizedEvalBatch(_batchPoints3D, _noDerivs3D);
+    public double[] Batch_3D_100pts() => _bs3D.EvalBatch(_batchPoints3D, _noDerivs3D);
 
     // --- Multi (price + delta + gamma) ---
 
     [Benchmark]
-    public double[] Multi_3D_Greeks() => _bs3D.VectorizedEvalMulti(_point3D, _multiDerivs3D);
+    public double[] Multi_3D_Greeks() => _bs3D.EvalMulti(_point3D, _multiDerivs3D);
 
     // --- Error Estimate ---
 
@@ -127,7 +127,6 @@ public class EvalBenchmarks
         // Must create fresh to avoid caching
         var cheb = ChebyshevApproximation.FromValues(
             _bs3D.TensorValues!,
-            3,
             new[] { new[] { 50.0, 150.0 }, new[] { 0.1, 2.0 }, new[] { 0.1, 0.5 } },
             new[] { 15, 12, 10 });
         return cheb.ErrorEstimate();

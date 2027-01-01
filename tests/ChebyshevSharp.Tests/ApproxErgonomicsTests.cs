@@ -9,11 +9,10 @@ public class ApproxErgonomicsTests
     private static ChebyshevApproximation BuildSimple()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
@@ -21,54 +20,54 @@ public class ApproxErgonomicsTests
     public void Descriptor_get_returns_null_when_unset()
     {
         var approx = BuildSimple();
-        Assert.Null(approx.GetDescriptor());
+        Assert.Null(approx.Descriptor);
     }
 
     [Fact]
     public void Descriptor_set_then_get_roundtrip()
     {
         var approx = BuildSimple();
-        approx.SetDescriptor("my approximation");
-        Assert.Equal("my approximation", approx.GetDescriptor());
+        approx.Descriptor = "my approximation";
+        Assert.Equal("my approximation", approx.Descriptor);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Build()
+    public void Built_true_after_Build()
     {
         var approx = BuildSimple();
-        Assert.True(approx.IsConstructionFinished());
+        Assert.True(approx.Built);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_arithmetic_result()
+    public void Built_true_after_arithmetic_result()
     {
         var approx = BuildSimple();
         var result = approx + approx;
-        Assert.True(result.IsConstructionFinished());
+        Assert.True(result.Built);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Extrude_result()
+    public void Built_true_after_Extrude_result()
     {
         var approx = BuildSimple();
         var result = approx.Extrude((2, new[] { -1.0, 1.0 }, 5));
-        Assert.True(result.IsConstructionFinished());
+        Assert.True(result.Built);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Slice_result()
+    public void Built_true_after_Slice_result()
     {
         var approx = BuildSimple();
         var result = approx.Slice((1, 0.25));
-        Assert.True(result.IsConstructionFinished());
+        Assert.True(result.Built);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_partial_Integrate_result()
+    public void Built_true_after_partial_Integrate_result()
     {
         var approx = BuildSimple();
-        var result = (ChebyshevApproximation)approx.Integrate(dims: new[] { 1 });
-        Assert.True(result.IsConstructionFinished());
+        var result = approx.IntegrateOut(1);
+        Assert.True(result.Built);
     }
 
     [Fact]
@@ -85,7 +84,6 @@ public class ApproxErgonomicsTests
         for (int i = 0; i < values.Length; i++) values[i] = i * 0.1;
         var approx = ChebyshevApproximation.FromValues(
             values,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         Assert.Equal("from_values", approx.GetConstructorType());
@@ -95,7 +93,7 @@ public class ApproxErgonomicsTests
     public void Unbuilt_automatic_model_says_that_its_node_counts_are_not_chosen()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1], 2, [[-1, 1], [0, 2]], errorThreshold: 1e-6);
+            p => p[0] + p[1], [[-1, 1], [0, 2]], errorThreshold: 1e-6);
         Assert.Contains("Nodes:       auto", approx.ToString());
         foreach (double[] values in new double[][] { [1.0], [1.0, 2.0] })
         {
@@ -105,53 +103,22 @@ public class ApproxErgonomicsTests
     }
 
     [Fact]
-    public void GetUsedNs_returns_resolved_node_counts()
+    public void NNodes_returns_resolved_node_counts()
     {
         var approx = BuildSimple();
-        Assert.Equal(new[] { 5, 5 }, approx.GetUsedNs());
+        Assert.Equal(new[] { 5, 5 }, approx.NNodes);
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_returns_ctor_value()
+    public void MaxDerivativeOrder_returns_ctor_value()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
-        approx.Build(verbose: false);
-        Assert.Equal(3, approx.GetMaxDerivativeOrder());
-    }
-
-    [Fact]
-    public void AdditionalData_threaded_through_Build()
-    {
-        int callCount = 0;
-        string? receivedTag = null;
-        var approx = new ChebyshevApproximation(
-            (p, data) =>
-            {
-                callCount++;
-                receivedTag = (string?)data;
-                return p[0];
-            },
-            numDimensions: 1,
-            domain: new[] { new[] { -1.0, 1.0 } },
-            nNodes: new[] { 5 },
-            additionalData: "context-tag");
-        approx.Build(verbose: false);
-
-        Assert.Equal(5, callCount);
-        Assert.Equal("context-tag", receivedTag);
-        Assert.Equal("context-tag", approx.GetAdditionalData());
-    }
-
-    [Fact]
-    public void AdditionalData_default_is_null()
-    {
-        var approx = BuildSimple();
-        Assert.Null(approx.GetAdditionalData());
+        approx.Build();
+        Assert.Equal(3, approx.MaxDerivativeOrder);
     }
 
     [Fact]
@@ -185,23 +152,22 @@ public class ApproxErgonomicsTests
     }
 
     [Fact]
-    public void GetErrorThreshold_returns_ctor_value_when_set()
+    public void ErrorThreshold_returns_ctor_value_when_set()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => Math.Sin(p[0]),
-            numDimensions: 1,
+            p => Math.Sin(p[0]),
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             errorThreshold: 1e-6);
-        approx.Build(verbose: false);
-        Assert.Equal(1e-6, approx.GetErrorThreshold());
+        approx.Build();
+        Assert.Equal(1e-6, approx.ErrorThreshold);
     }
 
     [Fact]
-    public void GetErrorThreshold_returns_null_when_not_set()
+    public void ErrorThreshold_returns_null_when_not_set()
     {
         var approx = BuildSimple();
-        Assert.Null(approx.GetErrorThreshold());
+        Assert.Null(approx.ErrorThreshold);
     }
 
     [Fact]

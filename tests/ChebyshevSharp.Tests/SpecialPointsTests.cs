@@ -14,16 +14,16 @@ public class SpecialPointsTests
 
 public class WithSpecialPointsTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_factory_returns_spline_with_kink_as_knot()
     {
         var spl = ChebyshevSpline.WithSpecialPoints(
-            Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+            Abs1D, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
-        spl.Build(verbose: false);
+        spl.Build();
         Assert.Equal(new[] { new[] { 0.0 } }, spl.Knots);
         Assert.Equal(2, spl.Pieces.Length);
     }
@@ -32,10 +32,10 @@ public class WithSpecialPointsTests
     public void Test_abs_kink_reaches_machine_precision()
     {
         var spl = ChebyshevSpline.WithSpecialPoints(
-            Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+            Abs1D, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
-        spl.Build(verbose: false);
+        spl.Build();
         for (double x = -0.95; x <= 0.95; x += 0.05)
         {
             if (Math.Abs(x) < 1e-8) continue;
@@ -49,7 +49,7 @@ public class WithSpecialPointsTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.WithSpecialPoints(
-                Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+                Abs1D, new[] { new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.5, -0.5 } },
                 nNodesNested: new[] { new[] { 11, 11, 11 } }));
         Assert.Contains("must be sorted", ex.Message);
@@ -60,7 +60,7 @@ public class WithSpecialPointsTests
     {
         Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.WithSpecialPoints(
-                Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+                Abs1D, new[] { new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 1.0 } },
                 nNodesNested: new[] { new[] { 11, 11 } }));
     }
@@ -70,8 +70,8 @@ public class WithSpecialPointsTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSpline.WithSpecialPoints(
-                (x, _) => Math.Abs(x[0]) + Math.Abs(x[1]),
-                2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+                x => Math.Abs(x[0]) + Math.Abs(x[1]),
+                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.0 } },  // missing dim 1
                 nNodesNested: new[] { new[] { 11, 11 }, new[] { 13 } }));
         Assert.Contains("must have 2 entries", ex.Message);
@@ -81,10 +81,10 @@ public class WithSpecialPointsTests
     public void Test_factory_with_error_threshold()
     {
         var spl = ChebyshevSpline.WithSpecialPoints(
-            Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+            Abs1D, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             errorThreshold: 1e-10);
-        spl.Build(verbose: false);
+        spl.Build();
         TestFixtures.AssertClose(0.5, spl.Eval(new[] { 0.5 }, new[] { 0 }), atol: 1e-10);
     }
 }
@@ -94,22 +94,22 @@ public class NestedNNodesTests
     private static ChebyshevSpline BuildNested1D(int leftNodes, int rightNodes)
     {
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            x => Math.Abs(x[0]),
+            new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { leftNodes, rightNodes } },
             knots: new[] { new[] { 0.0 } });
-        spl.Build(verbose: false);
+        spl.Build();
         return spl;
     }
 
     private static ChebyshevSpline BuildNested2D()
     {
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]) + x[1] * x[1],
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
+            x => Math.Abs(x[0]) + x[1] * x[1],
+            new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodesNested: new[] { new[] { 7, 9 }, new[] { 5 } },
             knots: new[] { new[] { 0.0 }, Array.Empty<double>() });
-        spl.Build(verbose: false);
+        spl.Build();
         return spl;
     }
 
@@ -118,11 +118,11 @@ public class NestedNNodesTests
     {
         // 1D abs(x) with knot at 0; left piece uses 11 nodes, right piece 13.
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]),
-            1, new[] { new[] { -1.0, 1.0 } },
+            x => Math.Abs(x[0]),
+            new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 11, 13 } },
             knots: new[] { new[] { 0.0 } });
-        spl.Build(verbose: false);
+        spl.Build();
         Assert.Equal(2, spl.Pieces.Length);
         Assert.Equal(new[] { 11 }, spl.Pieces[0]!.NNodes);
         Assert.Equal(new[] { 13 }, spl.Pieces[1]!.NNodes);
@@ -133,11 +133,11 @@ public class NestedNNodesTests
     {
         // 2D: dim 0 has knot at 0.2 (2 pieces with 7,9 nodes), dim 1 has no knot (1 piece, 11 nodes)
         var spl = new ChebyshevSpline(
-            (x, _) => Math.Abs(x[0]) + x[1] * x[1] * x[1] * x[1],
-            2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            x => Math.Abs(x[0]) + x[1] * x[1] * x[1] * x[1],
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 7, 9 }, new[] { 11 } },
             knots: new[] { new[] { 0.2 }, Array.Empty<double>() });
-        spl.Build(verbose: false);
+        spl.Build();
         Assert.Equal(2, spl.Pieces.Length);
         Assert.Equal(new[] { 7, 11 }, spl.Pieces[0]!.NNodes);
         Assert.Equal(new[] { 9, 11 }, spl.Pieces[1]!.NNodes);
@@ -216,7 +216,7 @@ public class NestedNNodesTests
     {
         var spl = BuildNested2D();
 
-        var integrated = (ChebyshevSpline)spl.Integrate(dims: new[] { 1 });
+        var integrated = spl.IntegrateOut(1);
 
         Assert.Equal(new[] { new[] { 7, 9 } }, integrated.NestedNNodes);
         Assert.Equal(new[] { 7 }, integrated.Pieces[0]!.NNodes);
@@ -228,8 +228,8 @@ public class NestedNNodesTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                (x, _) => Math.Abs(x[0]) + Math.Abs(x[1]),
-                2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+                x => Math.Abs(x[0]) + Math.Abs(x[1]),
+                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 nNodesNested: new[] { new[] { 11, 11 } },  // only 1 entry, should be 2
                 knots: new[] { new[] { 0.0 }, Array.Empty<double>() }));
         Assert.Contains("must have 2 entries", ex.Message);
@@ -240,8 +240,8 @@ public class NestedNNodesTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             new ChebyshevSpline(
-                (x, _) => Math.Abs(x[0]),
-                1, new[] { new[] { -1.0, 1.0 } },
+                x => Math.Abs(x[0]),
+                new[] { new[] { -1.0, 1.0 } },
                 nNodesNested: new[] { new[] { 11 } },  // 1 entry, should be 2 (since knots has 1 knot)
                 knots: new[] { new[] { 0.0 } }));
         Assert.Contains("must have 2 entries", ex.Message);
@@ -250,7 +250,7 @@ public class NestedNNodesTests
 
 public class CrossFeatureTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_save_load_roundtrip()
@@ -259,10 +259,10 @@ public class CrossFeatureTests
         try
         {
             var spl = ChebyshevSpline.WithSpecialPoints(
-                Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+                Abs1D, new[] { new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.0 } },
                 nNodesNested: new[] { new[] { 11, 11 } });
-            spl.Build(verbose: false);
+            spl.Build();
             spl.Save(path);
 
             var loaded = ChebyshevSpline.Load(path);
@@ -280,15 +280,15 @@ public class CrossFeatureTests
     public void Test_algebra_with_sibling()
     {
         var a = ChebyshevSpline.WithSpecialPoints(
-            Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+            Abs1D, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
-        a.Build(verbose: false);
+        a.Build();
         var b = ChebyshevSpline.WithSpecialPoints(
-            (x, _) => x[0] * x[0], 1, new[] { new[] { -1.0, 1.0 } },
+            x => x[0] * x[0], new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
-        b.Build(verbose: false);
+        b.Build();
 
         var c = a + b;
         foreach (double x in new[] { -0.5, 0.3, 0.7 })
@@ -302,19 +302,19 @@ public class CrossFeatureTests
     public void Test_integrate()
     {
         var spl = ChebyshevSpline.WithSpecialPoints(
-            Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+            Abs1D, new[] { new[] { -1.0, 1.0 } },
             specialPoints: new[] { new[] { 0.0 } },
             nNodesNested: new[] { new[] { 11, 11 } });
-        spl.Build(verbose: false);
+        spl.Build();
         // Integral of |x| over [-1, 1] is 1.0 exactly.
-        var result = (double)spl.Integrate();
+        var result = spl.Integrate();
         TestFixtures.AssertClose(1.0, result, atol: 1e-12);
     }
 }
 
 public class SplineSerializationMetadataTests
 {
-    private static readonly Func<double[], object?, double> Abs1D = (x, _) => Math.Abs(x[0]);
+    private static readonly Func<double[], double> Abs1D = x => Math.Abs(x[0]);
 
     [Fact]
     public void Test_save_load_preserves_error_threshold()
@@ -323,12 +323,12 @@ public class SplineSerializationMetadataTests
         try
         {
             var spl = new ChebyshevSpline(
-                Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+                Abs1D, new[] { new[] { -1.0, 1.0 } },
                 nNodes: new int?[] { null },
                 knots: new[] { new[] { 0.0 } },
                 errorThreshold: 1e-6,
                 maxN: 32);
-            spl.Build(verbose: false);
+            spl.Build();
             spl.Save(path);
 
             var loaded = ChebyshevSpline.Load(path);
@@ -336,7 +336,7 @@ public class SplineSerializationMetadataTests
             Assert.Equal(32, loaded.MaxN);
             Assert.Single(loaded.OriginalNNodes);
             Assert.Null(loaded.OriginalNNodes[0]);
-            Assert.Equal(spl.GetErrorThreshold(), loaded.GetErrorThreshold());
+            Assert.Equal(spl.ErrorThreshold, loaded.ErrorThreshold);
         }
         finally
         {
@@ -351,10 +351,10 @@ public class SplineSerializationMetadataTests
         try
         {
             var spl = ChebyshevSpline.WithSpecialPoints(
-                Abs1D, 1, new[] { new[] { -1.0, 1.0 } },
+                Abs1D, new[] { new[] { -1.0, 1.0 } },
                 specialPoints: new[] { new[] { 0.0 } },
                 nNodesNested: new[] { new[] { 11, 13 } });
-            spl.Build(verbose: false);
+            spl.Build();
             spl.Save(path);
 
             var loaded = ChebyshevSpline.Load(path);

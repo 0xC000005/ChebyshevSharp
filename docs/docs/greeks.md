@@ -30,7 +30,7 @@ $\partial^2 V / \partial S \, \partial \sigma$ would be `[1, 0, 0, 1, 0]`:
 
 ```csharp
 // Vanna: d²V / dS dsigma
-double vanna = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
+double vanna = cheb.Eval(point, new[] { 1, 0, 0, 1, 0 });
 ```
 
 ## Example: Black-Scholes Greeks
@@ -38,7 +38,7 @@ double vanna = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
 ```csharp
 using ChebyshevSharp;
 
-double BlackScholesCall(double[] x, object? data)
+double BlackScholesCall(double[] x)
 {
     double S = x[0], K = x[1], T = x[2], sigma = x[3], r = x[4];
     // ... your pricing function here
@@ -47,7 +47,6 @@ double BlackScholesCall(double[] x, object? data)
 
 var cheb = new ChebyshevApproximation(
     function: BlackScholesCall,
-    numDimensions: 5,
     domain: new[]
     {
         new[] { 80.0, 120.0 },   // Spot
@@ -63,7 +62,7 @@ cheb.Build();
 double[] point = { 100.0, 100.0, 1.0, 0.25, 0.05 };
 
 // All Greeks at once (most efficient)
-double[] results = cheb.VectorizedEvalMulti(point, new[]
+double[] results = cheb.EvalMulti(point, new[]
 {
     new[] { 0, 0, 0, 0, 0 },  // Price
     new[] { 1, 0, 0, 0, 0 },  // Delta
@@ -79,9 +78,9 @@ double vega  = results[3];
 double rho   = results[4];
 ```
 
-`VectorizedEvalMulti` computes the interpolation weights once for all requested orders. On
+`EvalMulti` computes the interpolation weights once for all requested orders. On
 small grids that saves some time. On this 5-D grid it takes as long as five separate
-`VectorizedEval` calls, so use whichever is clearer.
+`Eval` calls, so use whichever is clearer.
 
 ## How It Works
 
@@ -117,8 +116,7 @@ derivatives, set it to 3:
 
 ```csharp
 var cubic = new ChebyshevApproximation(
-    function: (x, _) => Math.Sin(x[0] + x[1] * x[2]),
-    numDimensions: 3,
+    function: x => Math.Sin(x[0] + x[1] * x[2]),
     domain: new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
     nNodes: new[] { 15, 15, 15 },
     maxDerivativeOrder: 3
@@ -126,7 +124,7 @@ var cubic = new ChebyshevApproximation(
 cubic.Build();
 
 // Third derivative along the first input
-double d3f = cubic.VectorizedEval(new[] { 0.5, 0.5, 0.5 }, new[] { 3, 0, 0 });
+double d3f = cubic.Eval(new[] { 0.5, 0.5, 0.5 }, new[] { 3, 0, 0 });
 ```
 
 Higher derivative orders require more nodes for accurate results. A practical

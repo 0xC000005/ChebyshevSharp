@@ -257,7 +257,6 @@ internal static class TensorTrainKernel
         int maxRank,
         double tol,
         int maxSweeps,
-        bool verbose,
         int? seed,
         IProgress<int>? sweepProgress = null)
     {
@@ -520,14 +519,6 @@ internal static class TensorTrainKernel
             // Half-sweep convergence check
             double relErrorLR = CheckError(cores, selection, out _);
 
-            if (verbose)
-            {
-                var ranksStr = "1";
-                for (int i = 0; i < d; i++) ranksStr += $", {cores[i].RRight}";
-                Console.WriteLine($"    Sweep {sweep + 1} L->R: rel error = {relErrorLR:E2}, " +
-                                  $"unique evals = {cache.Count:N0}, ranks = [{ranksStr}]");
-            }
-
             if (Consider(cores, relErrorLR, last: false))
             {
                 sweepProgress?.Report(sweep + 1);
@@ -616,12 +607,6 @@ internal static class TensorTrainKernel
             // Full convergence check after R→L
             double relError = CheckError(cores, selection, out _);
 
-            if (verbose)
-            {
-                Console.WriteLine($"    Sweep {sweep + 1} R->L: rel error = {relError:E2}, " +
-                                  $"unique evals = {cache.Count:N0}");
-            }
-
             if (Consider(cores, relError, last: sweep + 1 == maxSweeps))
             {
                 sweepProgress?.Report(sweep + 1);
@@ -665,7 +650,6 @@ internal static class TensorTrainKernel
         }
         var diagnostics = new CrossDiagnostics(reason, bestError, selection.Count,
             verificationError, verification.Count);
-        if (verbose) Console.WriteLine($"    TT-Cross: {diagnostics}");
         return (bestCores!, cache.Count, diagnostics);
     }
 
@@ -730,17 +714,13 @@ internal static class TensorTrainKernel
         Func<double[], double> func,
         double[][] grids,
         int maxRank,
-        double tol,
-        bool verbose)
+        double tol)
     {
         int d = grids.Length;
         int[] n = new int[d];
         for (int i = 0; i < d; i++) n[i] = grids[i].Length;
 
         long fullSize = FullGridSizeAsLong(n, "TT-SVD");
-
-        if (verbose)
-            Console.WriteLine($"  Building full tensor ({fullSize:N0} evaluations)...");
 
         // Build full tensor as flat array (row-major, dimensions ordered 0..d-1)
         double[] T = new double[fullSize];
@@ -766,13 +746,6 @@ internal static class TensorTrainKernel
         }
 
         var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
-
-        if (verbose)
-        {
-            var ranksStr = "1";
-            for (int i = 0; i < d; i++) ranksStr += $", {cores[i].RRight}";
-            Console.WriteLine($"  TT-SVD ranks: [{ranksStr}]");
-        }
 
         return (cores, totalEvals, capped);
     }

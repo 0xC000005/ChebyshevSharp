@@ -7,12 +7,11 @@ public class SplinePublicStateOwnershipTests
     private static ChebyshevSpline BuildSpline()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0] * p[0],
-            numDimensions: 1,
+            p => p[0] * p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
@@ -53,7 +52,7 @@ public class SplinePublicStateOwnershipTests
     {
         bool failDuringRebuild = false;
         var spline = new ChebyshevSpline(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0];
@@ -62,18 +61,17 @@ public class SplinePublicStateOwnershipTests
                     ? 100.0 + p[0]
                     : double.NaN;
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
         double leftBefore = spline.Eval(new[] { -0.5 }, new[] { 0 });
         double rightBefore = spline.Eval(new[] { 0.5 }, new[] { 0 });
 
         failDuringRebuild = true;
-        Assert.Throws<ArgumentException>(() => spline.Build(verbose: false));
+        Assert.Throws<ArgumentException>(() => spline.Build());
 
-        Assert.True(spline.IsConstructionFinished());
+        Assert.True(spline.Built);
         Assert.Equal(leftBefore, spline.Eval(new[] { -0.5 }, new[] { 0 }), precision: 12);
         Assert.Equal(rightBefore, spline.Eval(new[] { 0.5 }, new[] { 0 }), precision: 12);
     }
@@ -128,8 +126,7 @@ public class SplinePublicStateOwnershipTests
     public void TotalBuildEvals_handles_unresolved_auto_n_placeholders()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             knots: new[] { Array.Empty<double>() },
@@ -180,8 +177,7 @@ public class SplinePublicStateOwnershipTests
     public void SetOriginalFunctionValues_uses_flat_node_storage()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
             knots: new[] { new[] { 0.0 } });
@@ -197,8 +193,7 @@ public class SplinePublicStateOwnershipTests
     public void SetOriginalFunctionValues_uses_nested_node_storage()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 4 } },
             knots: new[] { new[] { 0.0 } });
@@ -214,12 +209,11 @@ public class SplinePublicStateOwnershipTests
     public void Roots_handles_spline_without_knots()
     {
         var spline = new ChebyshevSpline(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
 
         double root = Assert.Single(spline.Roots());
         Assert.Equal(0.0, root, precision: 12);

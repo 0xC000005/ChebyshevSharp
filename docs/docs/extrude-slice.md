@@ -139,17 +139,17 @@ $\sum_j v \cdot \ell_j(x^*) = v \cdot 1 = v$.
 ```csharp
 using ChebyshevSharp;
 
-double F(double[] x, object? _) => Math.Sin(x[0]) + x[1];
-double G(double[] x, object? _) => Math.Cos(x[0]) * x[1];
+double F(double[] x) => Math.Sin(x[0]) + x[1];
+double G(double[] x) => Math.Cos(x[0]) * x[1];
 
 // Trade A depends on (spot, rate)
-var tradeA = new ChebyshevApproximation(F, 2,
+var tradeA = new ChebyshevApproximation(F,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.01, 0.08 } },
     new[] { 11, 11 });
 tradeA.Build();
 
 // Trade B depends on (spot, vol)
-var tradeB = new ChebyshevApproximation(G, 2,
+var tradeB = new ChebyshevApproximation(G,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.15, 0.35 } },
     new[] { 11, 11 });
 tradeB.Build();
@@ -160,8 +160,8 @@ var tradeB3d = tradeB.Extrude((1, new[] { 0.01, 0.08 }, 11));  // add rate dim
 
 // Combine into portfolio
 var portfolio = tradeA3d + tradeB3d;
-double price = portfolio.VectorizedEval(
-    new[] { 100.0, 0.05, 0.25 }, new[] { 0, 0, 0 });
+double price = portfolio.Eval(
+    new[] { 100.0, 0.05, 0.25 });
 ```
 
 ## Supported Operations
@@ -192,9 +192,6 @@ var result = cheb.Extrude((2, new[] { 0.0, 1.0 }, 10));   // one or more tuples
 **Returns**: A new interpolant of the same type, already built, with
 `Function = null`.
 
-For `ChebyshevTT`, the API is `tt.Extrude(int dim, (double Lo, double Hi)
-newDomain, int newN)`.
-
 **Errors**:
 
 - `InvalidOperationException` if the interpolant has not been built
@@ -205,9 +202,9 @@ newDomain, int newN)`.
 ### Multi-Extrude: 1D to 3D
 
 ```csharp
-double F(double[] x, object? _) => Math.Sin(x[0]);
+double F(double[] x) => Math.Sin(x[0]);
 
-var cheb1d = new ChebyshevApproximation(F, 1,
+var cheb1d = new ChebyshevApproximation(F,
     new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 cheb1d.Build();
 
@@ -242,15 +239,13 @@ var result = cheb.Slice((1, 0.25));   // one or more tuples
 - `ArgumentNullException` if the array of tuples is null
 - `ArgumentException` if `value` is non-finite or outside the domain,
   `dimIndex` is out of range, duplicated, or if slicing all dimensions
-- `ChebyshevTT.Slice` uses `ArgumentOutOfRangeException` for invalid `dim` or
-  `value`, and rejects slicing a 1D TT because that would produce a 0D object
 
 ### Slice 3D to 1D
 
 ```csharp
-double F(double[] x, object? _) => Math.Sin(x[0]) * Math.Cos(x[1]) + x[2];
+double F(double[] x) => Math.Sin(x[0]) * Math.Cos(x[1]) + x[2];
 
-var cheb3d = new ChebyshevApproximation(F, 3,
+var cheb3d = new ChebyshevApproximation(F,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 11, 11, 11 });
 cheb3d.Build();
@@ -271,10 +266,10 @@ extruding two CTs to a common grid, all standard operators work:
 
 ```csharp
 // Different risk factors
-var ctA = new ChebyshevApproximation(F, 2,
+var ctA = new ChebyshevApproximation(F,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.01, 0.08 } },
     new[] { 11, 11 });
-var ctB = new ChebyshevApproximation(G, 2,
+var ctB = new ChebyshevApproximation(G,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.15, 0.35 } },
     new[] { 11, 11 });
 ctA.Build();
@@ -305,18 +300,18 @@ $\mathcal{D}_k \cdot [c, c, \ldots, c]^T = \mathbf{0}$.
 **Slicing**: Derivatives in the remaining dimensions are preserved for the
 represented interpolant. The sliced CT has valid spectral differentiation
 matrices for all surviving dimensions. `ChebyshevTT` differentiates its
-Chebyshev basis instead, through `EvalMulti`.
+Chebyshev basis instead.
 
 ```csharp
 // Extrude: derivative w.r.t. new dim is zero
 var ct3d = ct2d.Extrude((2, new[] { 0.0, 1.0 }, 11));
-double dNew = ct3d.VectorizedEval(
+double dNew = ct3d.Eval(
     new[] { 0.5, 0.3, 0.7 }, new[] { 0, 0, 1 });
 // dNew is zero up to floating-point rounding.
 
 // Slice: derivative in remaining dim preserved
 var ct1d = ct2d.Slice((1, 0.5));
-double dDx = ct1d.VectorizedEval(new[] { 0.3 }, new[] { 1 });
+double dDx = ct1d.Eval(new[] { 0.3 }, new[] { 1 });
 ```
 
 ## Serialization
@@ -329,8 +324,8 @@ var ct3d = ct2d.Extrude((2, new[] { 0.0, 1.0 }, 11));
 ct3d.Save("extruded.json");
 
 var loaded = ChebyshevApproximation.Load("extruded.json");
-loaded.VectorizedEval(
-    new[] { 0.5, 0.3, 0.7 }, new[] { 0, 0, 0 });  // works identically
+loaded.Eval(
+    new[] { 0.5, 0.3, 0.7 });  // works identically
 ```
 
 See [Serialization & Construction](serialization.md) for details.
@@ -375,15 +370,16 @@ See [Sliding Technique](slider.md) for details.
 
 ### ChebyshevTT
 
-`ChebyshevTT.Extrude(dim, newDomain, newN)` inserts a constant coefficient core
-for the new dimension, preserving the represented function while expanding the
-domain. `ChebyshevTT.Slice(dim, value)` converts the target core to value space,
-evaluates the barycentric basis at `value`, and absorbs the resulting matrix into
-the adjacent core. Both operations avoid materializing the original dense grid.
+`ChebyshevTT.Extrude` inserts a constant coefficient core
+for each new dimension, preserving the represented function while expanding the
+domain. `ChebyshevTT.Slice` converts the target core to value space,
+evaluates the barycentric basis at the slice value, and absorbs the resulting matrix into
+the adjacent core. Both operations avoid materializing the original dense grid. Dimension
+indices are yours, also after `Reorder()`.
 
 ```csharp
-var tt3d = tt2d.Extrude(2, (0.0, 1.0), 9);
-var tt1d = tt3d.Slice(1, 0.25);
+var tt3d = tt2d.Extrude((2, new[] { 0.0, 1.0 }, 9));
+var tt1d = tt3d.Slice((1, 0.25), (2, 0.5));
 ```
 
 See [Tensor Train Interpolation](tensor-train.md) for details.

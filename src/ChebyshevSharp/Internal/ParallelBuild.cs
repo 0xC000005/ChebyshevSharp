@@ -51,14 +51,12 @@ internal static class ParallelBuild
     /// </summary>
     /// <param name="function">Picklable-equivalent in Python; here, must be thread-safe when <paramref name="effectiveWorkers"/> is non-null.</param>
     /// <param name="points">Flat array of input points.</param>
-    /// <param name="additionalData">User context threaded as the second arg of <paramref name="function"/>.</param>
     /// <param name="effectiveWorkers">Already normalized via <see cref="NormalizeNWorkers"/>; null = sequential.</param>
     /// <param name="progress">Optional running total; receives one report per evaluation.</param>
     /// <returns>Result array of length <c>points.Length</c>.</returns>
     internal static double[] EvaluateInParallel(
-        Func<double[], object?, double> function,
+        Func<double[], double> function,
         double[][] points,
-        object? additionalData,
         int? effectiveWorkers,
         RunningTotal? progress)
     {
@@ -67,7 +65,7 @@ internal static class ParallelBuild
         {
             for (int i = 0; i < points.Length; i++)
             {
-                results[i] = function(points[i], additionalData);
+                results[i] = function(points[i]);
                 progress?.Report(1);
             }
             return results;
@@ -81,7 +79,7 @@ internal static class ParallelBuild
         {
             System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
             {
-                results[i] = function(points[i], additionalData);
+                results[i] = function(points[i]);
                 progress?.Report(1);
             });
         }

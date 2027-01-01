@@ -23,21 +23,16 @@ using ChebyshevSharp;
 
 // Auto-N: every dim resolves automatically.
 var cheb = new ChebyshevApproximation(
-    function: (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
-    numDimensions: 2,
+    function: x => Math.Sin(x[0]) + Math.Cos(x[1]),
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: null,
     errorThreshold: 1e-8);
-cheb.Build(verbose: true);  // [auto-N] nNodes=[3, 3], error=...
-                            // [auto-N] nNodes=[3, 6], error=...
-                            // [auto-N] validation error=...
-                            // [auto-N] nNodes=[6, 6], error=...
-                            // ... and stops at [12, 12]
+cheb.Build();  // starts at [3, 3] and stops at [12, 12]
+Console.WriteLine(string.Join(", ", cheb.NNodes));  // 12, 12
 
 // Mixed: fix dim 1 at 15, auto-size dim 0 against the threshold.
 var mixed = new ChebyshevApproximation(
-    function: (x, _) => Math.Sin(8 * x[0]) + Math.Cos(x[1]),
-    numDimensions: 2,
+    function: x => Math.Sin(8 * x[0]) + Math.Cos(x[1]),
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new int?[] { null, 15 },
     errorThreshold: 1e-6);
@@ -50,7 +45,7 @@ dimension:
 
 ```csharp
 int n = ChebyshevApproximation.GetOptimalN1(
-    function: (x, _) => Math.Sin(x[0]),
+    function: x => Math.Sin(x[0]),
     domain: (-1.0, 1.0),
     errorThreshold: 1e-8);
 // n is the first doubling-loop candidate that satisfies the threshold,
@@ -97,8 +92,7 @@ refine more than smooth ones automatically:
 
 ```csharp
 var spl = new ChebyshevSpline(
-    function: (x, _) => Math.Abs(x[0]),
-    numDimensions: 1,
+    function: x => Math.Abs(x[0]),
     domain: new[] { new[] { -1.0, 1.0 } },
     nNodes: null,
     knots: new[] { new[] { 0.0 } },
@@ -116,8 +110,7 @@ or relax the threshold.
 
 ```csharp
 var cheb = new ChebyshevApproximation(
-    function: (x, _) => Math.Sin(50 * x[0]),
-    numDimensions: 1,
+    function: x => Math.Sin(50 * x[0]),
     domain: new[] { new[] { -1.0, 1.0 } },
     nNodes: null,
     errorThreshold: 1e-12,

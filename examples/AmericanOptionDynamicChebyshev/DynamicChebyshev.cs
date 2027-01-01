@@ -171,12 +171,11 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         Func<double, double> continuation)
     {
         var approximation = new ChebyshevApproximation(
-            (point, _) => continuation(point[0]),
-            numDimensions: 1,
+            point => continuation(point[0]),
             domain: [[settings.SpotLower, settings.SpotUpper]],
             nNodes: [settings.SpotNodeCount],
             maxDerivativeOrder: 2);
-        approximation.Build(verbose: false);
+        approximation.Build();
         return approximation;
     }
 
@@ -224,7 +223,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         int derivativeOrder)
     {
         double clamped = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
-        return approximation.VectorizedEval([clamped], [derivativeOrder]);
+        return approximation.Eval([clamped], [derivativeOrder]);
     }
 
     /// <summary>

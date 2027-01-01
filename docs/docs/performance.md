@@ -4,7 +4,7 @@ ChebyshevSharp evaluates models with managed, vectorized arithmetic. It needs no
 
 ## How evaluation works
 
-`VectorizedEval` contracts an N-dimensional tensor one axis at a time until one number is left.
+`Eval` contracts an N-dimensional tensor one axis at a time until one number is left.
 
 - **Vectorized arithmetic.** Each contraction adds scaled rows of the tensor with [System.Numerics.Tensors](https://www.nuget.org/packages/System.Numerics.Tensors), starting with the first axis. Rows are processed in blocks that fit in the processor cache.
 - **Cheap derivatives.** A derivative changes the interpolation weights for its axis, not the whole tensor. A derivative therefore costs about the same as a value.
@@ -35,7 +35,7 @@ Chebyshev coefficient extraction for `ErrorEstimate()` uses an O(n log n) DCT-II
 
 ## ChebyshevSpline Performance
 
-`ChebyshevSpline` evaluation adds a thin routing layer on top of `ChebyshevApproximation`. The overhead consists of one `Array.BinarySearch` per dimension (O(log k) where k is the number of knots) followed by a standard `VectorizedEval` on the selected piece.
+`ChebyshevSpline` evaluation adds a thin routing layer on top of `ChebyshevApproximation`. The overhead consists of one `Array.BinarySearch` per dimension (O(log k) where k is the number of knots) followed by a standard `Eval` on the selected piece.
 
 Since each piece has fewer nodes than a global interpolant of equivalent accuracy, each evaluation does less work. The trade-off is more function evaluations at build time (one full tensor grid per piece) and slightly higher per-eval overhead from piece routing.
 
@@ -57,7 +57,7 @@ For example, a 6D function with 10 nodes per dimension and partition `[[0,1],[2,
 - Full tensor grid: $10^6 = 1{,}000{,}000$ evaluations
 - Slider (three 2D groups): $3 \times 10^2 = 300$ slide-grid evaluations, plus one pivot evaluation
 
-Evaluation involves summing the contributions of each slide (one `VectorizedEval` per group) plus the pivot value. For k groups, each eval is approximately k times the cost of evaluating a single low-dimensional `ChebyshevApproximation`. The additive overhead is usually small compared with the build cost savings, but benchmark it if the partition has many groups or the model is used in a latency-sensitive path.
+Evaluation involves summing the contributions of each slide (one `Eval` per group) plus the pivot value. For k groups, each eval is approximately k times the cost of evaluating a single low-dimensional `ChebyshevApproximation`. The additive overhead is usually small compared with the build cost savings, but benchmark it if the partition has many groups or the model is used in a latency-sensitive path.
 
 **When to expect good accuracy:** Functions that are additively separable or nearly so — where cross-group interactions are weak relative to within-group effects. The error estimate (`ErrorEstimate()`) reports the sum of per-slide interpolation diagnostics.
 

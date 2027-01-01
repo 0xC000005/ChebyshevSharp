@@ -8,9 +8,9 @@ public class KernelReferenceTests
     public void MixedPartialsUseBothPhysicalStepSizes()
     {
         // For f = x²y + 3xy² the mixed partials are 2x + 6y, 2 and 6.
-        var fit = new ChebyshevTT(p => p[0] * p[1] * (p[0] + 3 * p[1]), 2,
+        var fit = new ChebyshevTT(p => p[0] * p[1] * (p[0] + 3 * p[1]),
             [[-2, 2], [-1, 1]], [4, 4]);
-        fit.Build(false, method: "svd");
+        fit.Build(method: "svd");
         var derivatives = fit.EvalMulti([0.25, -0.25], [[1, 1], [2, 1], [1, 2]]);
         Assert.Equal(-1, derivatives[0], tolerance: 1e-6);
         // The nested third differences amplify roundoff by 1 / (hx² hy) or 1 / (hx hy²).
@@ -69,15 +69,15 @@ public class KernelReferenceTests
     {
         Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(2, [0, 1], 3)], 1));
         Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(1, [1, 1], 3)], 1));
-        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(2, 0)], 2));
-        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(0, 0), (0, 1)], 3));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(2, 0)], [[-1, 1], [-1, 1]]));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(0, 0), (0, 1)], [[-1, 1], [-1, 1], [-1, 1]]));
     }
 
     [Fact]
     public void CalculusRejectsAmbiguousOrNonfiniteCoordinates()
     {
         double[][] domain = [[0, 1], [0, 1]];
-        Assert.Throws<ArgumentException>(() => Calculus.NormalizeBounds([0, 1], [(0, 1)], domain));
+        Assert.Throws<ArgumentException>(() => Calculus.AllRanges([(0, 1)], domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(2, 2, null, domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(2, 0, new() { [1] = double.NaN }, domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(1, 0, new() { [0] = 0 }, [[0, 1]]));
@@ -107,7 +107,7 @@ public class KernelReferenceTests
         // On the two-point grid the constant and xy modes are orthogonal,
         // with singular values 2 * scale and 0.0002 * scale.
         var (cores, _, _) = TensorTrainKernel.TtSvd(
-            p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3, false);
+            p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3);
         Assert.Equal(1, cores[0].RRight);
         foreach (double v in TensorTrainKernel.ReconstructDense(cores, [2, 2]))
             Assert.Equal(1, v / scale, 12);
@@ -116,9 +116,9 @@ public class KernelReferenceTests
     [Fact]
     public void IndependentVerificationAcceptsAnExactRankOneFit()
     {
-        var fit = new ChebyshevTT(p => (1 + p[0]) * (2 + p[1]), 2,
+        var fit = new ChebyshevTT(p => (1 + p[0]) * (2 + p[1]),
             [[-1, 1], [-1, 1]], [9, 9], maxRank: 1);
-        fit.Build(false, seed: 0);
+        fit.Build(seed: 0);
         var report = Assert.IsType<CrossDiagnostics>(fit.CrossDiagnostics);
         Assert.Equal("tolerance", report.StopReason);
         Assert.True(report.VerificationError < 1e-12);
@@ -144,8 +144,8 @@ public class KernelReferenceTests
             {
                 points.Add((p[0], p[1]));
                 return (1 + p[0]) * (2 + p[1]);
-            }, 2, [[-1, 1], [-1, 1]], [17, 19], maxRank: 1);
-            fit.Build(false, seed: 42);
+            }, [[-1, 1], [-1, 1]], [17, 19], maxRank: 1);
+            fit.Build(seed: 42);
             return points;
         }
         var first = Sample();
@@ -158,7 +158,7 @@ public class KernelReferenceTests
     {
         // Grouping (x,z) and (y,w) makes the middle unfolding an outer product.
         static double F(double[] p) => (1 + p[0] * p[2]) * (1 + p[1] * p[3]);
-        var fit = ChebyshevTT.WithAutoOrder(F, 4, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]],
+        var fit = ChebyshevTT.WithAutoOrder(F, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]],
             [4, 4, 4, 4], maxRank: 4, seed: 42);
         Assert.Equal(1, fit.TtRanks[2]);
         double[] point = [0.2, 0.3, 0.4, 0.5];
@@ -169,12 +169,12 @@ public class KernelReferenceTests
     public void CappedValidationInterlacesRootsOnTranslatedIntervals()
     {
         var samples = new List<double>();
-        var fit = new ChebyshevApproximation((p, _) =>
+        var fit = new ChebyshevApproximation(p =>
         {
             samples.Add(p[0]);
             return p[0];
-        }, 1, [[2, 6]], errorThreshold: 1e-6, maxN: 3);
-        fit.Build(false);
+        }, [[2, 6]], errorThreshold: 1e-6, maxN: 3);
+        fit.Build();
         // Roots are 4 - sqrt(3), 4, 4 + sqrt(3). Probe every gap once,
         // before the two irregular points.
         double[] edges = [2, 4 - Math.Sqrt(3), 4, 4 + Math.Sqrt(3), 6];

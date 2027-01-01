@@ -9,8 +9,8 @@ public class SliderOptimizeTests
 {
     private static ChebyshevSlider Build1DSlider(Func<double, double> f, int n = 16, double a = -1.0, double b = 1.0)
     {
-        Func<double[], object?, double> wrapper = (p, _) => f(p[0]);
-        var slider = new ChebyshevSlider(wrapper, 1,
+        Func<double[], double> wrapper = p => f(p[0]);
+        var slider = new ChebyshevSlider(wrapper,
             new[] { new[] { a, b } },
             new[] { n },
             partition: new[] { new[] { 0 } },
@@ -21,8 +21,8 @@ public class SliderOptimizeTests
 
     private static ChebyshevSlider Build2DSlider(Func<double, double, double> f, int n = 16)
     {
-        Func<double[], object?, double> wrapper = (p, _) => f(p[0], p[1]);
-        var slider = new ChebyshevSlider(wrapper, 2,
+        Func<double[], double> wrapper = p => f(p[0], p[1]);
+        var slider = new ChebyshevSlider(wrapper,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { n, n },
             partition: new[] { new[] { 0 }, new[] { 1 } },
@@ -96,8 +96,8 @@ public class SliderOptimizeTests
     [Fact]
     public void Test_min_max_unbuilt_throws()
     {
-        Func<double[], object?, double> f = (p, _) => p[0];
-        var slider = new ChebyshevSlider(f, 1, new[] { new[] { -1.0, 1.0 } },
+        Func<double[], double> f = p => p[0];
+        var slider = new ChebyshevSlider(f, new[] { new[] { -1.0, 1.0 } },
             new[] { 16 }, partition: new[] { new[] { 0 } }, pivotPoint: new[] { 0.0 });
         // No Build() call
 

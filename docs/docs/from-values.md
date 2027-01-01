@@ -33,7 +33,6 @@ using ChebyshevSharp;
 
 // Step 1: Get nodes (no function needed)
 NodeInfo info = ChebyshevApproximation.Nodes(
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
     nNodes: new[] { 15, 11 }
 );
@@ -51,15 +50,14 @@ for (int i = 0; i < info.FullGrid.Length; i++)
 // Step 3: Build from values
 var cheb = ChebyshevApproximation.FromValues(
     values,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
     nNodes: new[] { 15, 11 }
 );
 
 // Now use it like any other interpolant
-double price    = cheb.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 0, 0 });
-double delta    = cheb.VectorizedEval(new[] { 0.5, 1.0 }, new[] { 1, 0 });
-double integral = (double)cheb.Integrate();
+double price    = cheb.Eval(new[] { 0.5, 1.0 });
+double delta    = cheb.Eval(new[] { 0.5, 1.0 }, new[] { 1, 0 });
+double integral = cheb.Integrate();
 ```
 
 ### ChebyshevSpline
@@ -71,7 +69,6 @@ using ChebyshevSharp;
 
 // Step 1: Get per-piece nodes
 SplineNodeInfo info = ChebyshevSpline.Nodes(
-    numDimensions: 1,
     domain: new[] { new[] { -1.0, 1.0 } },
     nNodes: new[] { 15 },
     knots: new[] { new[] { 0.0 } }
@@ -93,7 +90,6 @@ for (int p = 0; p < info.NumPieces; p++)
 // Step 3: Build
 var spline = ChebyshevSpline.FromValues(
     pieceValues,
-    numDimensions: 1,
     domain: new[] { new[] { -1.0, 1.0 } },
     nNodes: new[] { 15 },
     knots: new[] { new[] { 0.0 } }
@@ -110,8 +106,7 @@ array must still contain every row-major grid value.
 ```csharp
 using ChebyshevSharp;
 
-var (nodes, shape) = ChebyshevTT.Nodes(2,
-    new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+var (nodes, shape) = ChebyshevTT.Nodes(new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 8, 8 });
 
 double[] values = new double[shape[0] * shape[1]];
@@ -121,7 +116,6 @@ for (int i = 0; i < shape[0]; i++)
 
 var tt = ChebyshevTT.FromValues(
     values,
-    numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: shape,
     maxRank: 6,
@@ -189,18 +183,17 @@ same node formula as `Build()`, evaluation and derivative results match a
 ```csharp
 using ChebyshevSharp;
 
-NodeInfo info = ChebyshevApproximation.Nodes(1,
-    new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
+NodeInfo info = ChebyshevApproximation.Nodes(new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
 double[] values = new double[info.FullGrid.Length];
 for (int i = 0; i < info.FullGrid.Length; i++)
     values[i] = Math.Sin(info.FullGrid[i][0]);
 
-var cheb = ChebyshevApproximation.FromValues(values, 1,
+var cheb = ChebyshevApproximation.FromValues(values,
     new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
 // Integral of sin(x) on [0, pi] ~ 2.0
-double integral = (double)cheb.Integrate();
+double integral = cheb.Integrate();
 Console.WriteLine(integral);  // 1.9999999...
 ```
 
@@ -209,9 +202,9 @@ Console.WriteLine(integral);  // 1.9999999...
 ```csharp
 // Two proxies built externally
 var chebA = ChebyshevApproximation.FromValues(
-    valsA, 2, domain, nNodes);
+    valsA, domain, nNodes);
 var chebB = ChebyshevApproximation.FromValues(
-    valsB, 2, domain, nNodes);
+    valsB, domain, nNodes);
 
 // Portfolio-level proxy
 var portfolio = 0.6 * chebA + 0.4 * chebB;
@@ -230,7 +223,7 @@ var loaded = ChebyshevApproximation.Load("my_proxy.json");
 |-------|-------------|
 | `ArgumentException` (shape) | `tensorValues.Length` does not equal the product of `nNodes` |
 | `ArgumentException` (NaN/Inf) | `tensorValues` contains non-finite values |
-| `ArgumentException` (dimensions) | `domain.Length != numDimensions` or `nNodes.Length != numDimensions` |
+| `ArgumentException` (dimensions) | `nNodes.Length != domain.Length` |
 | `ArgumentException` (domain) | `lo >= hi` for any dimension |
 | `InvalidOperationException` (build) | Calling `Build()` on a `FromValues` object (`Function` is null) |
 
@@ -246,10 +239,8 @@ var loaded = ChebyshevApproximation.Load("my_proxy.json");
 Objects created via `FromValues()` support the stored-interpolant operations for
 their class:
 
-- **Evaluation & derivatives** -- for example `VectorizedEval()` /
-  `VectorizedEvalMulti()` on dense interpolants, or `Eval()` / `EvalMulti()` on
-  `ChebyshevTT`
-- **Calculus** -- `Integrate()`, `Roots()`, `Minimize()`, `Maximize()`
+- **Evaluation & derivatives** -- `Eval()`, `EvalBatch()`, `EvalMulti()`
+- **Calculus** -- `Integrate()`, `IntegrateOut()`, `Roots()`, `Minimize()`, `Maximize()`
 - **Algebra** -- `+`, `-`, `*`, `/` (including with `Build()`-based objects)
 - **Extrusion & slicing** -- `Extrude()`, `Slice()`
 - **Serialization** -- `Save()`, `Load()`
@@ -272,7 +263,6 @@ not available on `FromValues()` results.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension (`new[] { lo, hi }` each) |
 | `nNodes` | `int[]` | Nodes per dimension |
 
@@ -289,7 +279,6 @@ not available on `FromValues()` results.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `tensorValues` | `double[]` | Function values, flat array of length `Product(nNodes)` |
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension |
 | `maxDerivativeOrder` | `int` (default 2) | Maximum derivative order |
@@ -300,7 +289,6 @@ not available on `FromValues()` results.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension per piece |
 | `knots` | `double[][]` | Knot positions per dimension |
@@ -328,7 +316,6 @@ Each `SplinePieceNodeInfo` contains:
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `pieceValues` | `double[][]` | Per-piece values in row-major order |
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension per piece |
 | `knots` | `double[][]` | Knot positions per dimension |
@@ -340,7 +327,6 @@ Each `SplinePieceNodeInfo` contains:
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension |
 
@@ -351,7 +337,6 @@ Each `SplinePieceNodeInfo` contains:
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `tensorValues` | `double[]` | Dense row-major values, length `Product(nNodes)` |
-| `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension |
 | `maxRank` | `int?` (default: the largest node count, but at least 10) | Maximum TT rank |

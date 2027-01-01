@@ -29,11 +29,11 @@ public class TensorTrainCorrectnessTests
         // Build a 2D polynomial that TT-SVD can recover exactly
         Func<double[], double> f = x => x[0] * x[0] + 2.0 * x[1];
         int n0 = 7, n1 = 7;
-        var tt = new ChebyshevTT(f, 2,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { n0, n1 },
             maxRank: 10);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         // Generate Chebyshev Type I nodes for both dimensions
         double[] nodes0 = MakeChebyshevNodes(-1, 1, n0);
@@ -63,11 +63,11 @@ public class TensorTrainCorrectnessTests
     public void SVD_Constant_Function_Yields_Rank1()
     {
         var tt = new ChebyshevTT(
-            x => 42.0, 3,
+            x => 42.0,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         int[] ranks = tt.TtRanks;
         _out.WriteLine($"Ranks: [{string.Join(", ", ranks)}]");
@@ -95,11 +95,11 @@ public class TensorTrainCorrectnessTests
     public void Cross_2D_Minimal_Dimensions()
     {
         Func<double[], double> f = x => Math.Sin(x[0]) + Math.Cos(x[1]);
-        var tt = new ChebyshevTT(f, 2,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { 0.0, Math.PI }, new[] { 0.0, Math.PI } },
             new[] { 11, 11 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
         double[] pt = { 1.0, 0.5 };
         double exact = Math.Sin(1.0) + Math.Cos(0.5);
@@ -112,17 +112,17 @@ public class TensorTrainCorrectnessTests
     public void SVD_2D_Matches_Cross()
     {
         Func<double[], double> f = x => Math.Sin(x[0]) + Math.Cos(x[1]);
-        var ttSvd = new ChebyshevTT(f, 2,
+        var ttSvd = new ChebyshevTT(f,
             new[] { new[] { 0.0, Math.PI }, new[] { 0.0, Math.PI } },
             new[] { 11, 11 },
             maxRank: 5);
-        ttSvd.Build(verbose: false, method: "svd");
+        ttSvd.Build(method: "svd");
 
-        var ttCross = new ChebyshevTT(f, 2,
+        var ttCross = new ChebyshevTT(f,
             new[] { new[] { 0.0, Math.PI }, new[] { 0.0, Math.PI } },
             new[] { 11, 11 },
             maxRank: 5);
-        ttCross.Build(verbose: false, method: "cross", seed: 42);
+        ttCross.Build(method: "cross", seed: 42);
 
         var rng = new Random(77);
         for (int i = 0; i < 10; i++)
@@ -146,11 +146,11 @@ public class TensorTrainCorrectnessTests
     {
         // Different domain ranges AND different node counts
         Func<double[], double> f = x => x[0] * x[0] + 3.0 * x[1] - x[2];
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { 0.0, 10.0 }, new[] { -5.0, 5.0 }, new[] { 100.0, 200.0 } },
             new[] { 5, 9, 7 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[][] pts = {
             new[] { 3.0, 1.0, 150.0 },
@@ -175,11 +175,11 @@ public class TensorTrainCorrectnessTests
     public void Eval_At_Domain_Boundaries()
     {
         Func<double[], double> f = x => x[0] * x[0] + x[1];
-        var tt = new ChebyshevTT(f, 2,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -2.0, 3.0 }, new[] { 0.0, 5.0 } },
             new[] { 9, 9 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         // All four corners
         double[][] corners = {
@@ -208,11 +208,11 @@ public class TensorTrainCorrectnessTests
         // 7D separable function with small node count — tests high-dim code paths
         Func<double[], double> f = x =>
             x[0] + x[1] + x[2] + x[3] + x[4] + x[5] + x[6];
-        var tt = new ChebyshevTT(f, 7,
+        var tt = new ChebyshevTT(f,
             Enumerable.Range(0, 7).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(3, 7).ToArray(),
             maxRank: 3);
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
         double[] pt = { 0.5, -0.3, 0.1, 0.7, -0.9, 0.2, -0.4 };
         double exact = pt.Sum();
@@ -229,16 +229,15 @@ public class TensorTrainCorrectnessTests
         Func<double[], double> f = x => x.Sum();
         var tt = new ChebyshevTT(
             f,
-            dim,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(7, dim).ToArray(),
             maxRank: 12,
             tolerance: 1e-5,
             maxSweeps: 1);
 
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
-        Assert.True(tt.IsConstructionFinished());
+        Assert.True(tt.Built);
         Assert.True(tt.TotalBuildEvals > 0);
         Assert.True(tt.CompressionRatio > 0);
 
@@ -255,13 +254,12 @@ public class TensorTrainCorrectnessTests
     {
         var tt = new ChebyshevTT(
             x => x.Sum(),
-            3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 3, 3, 3 },
             maxRank: 1,
             maxSweeps: 1);
 
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
         Assert.All(tt.TtRanks, rank => Assert.Equal(1, rank));
     }
@@ -272,7 +270,6 @@ public class TensorTrainCorrectnessTests
         const int dim = 35;
         var tt = new ChebyshevTT(
             x => x.Sum(),
-            dim,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(7, dim).ToArray(),
             maxRank: 12,
@@ -291,13 +288,12 @@ public class TensorTrainCorrectnessTests
     {
         var tt = new ChebyshevTT(
             x => x.Sum(),
-            2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 50_000, 50_000 },
             maxRank: 2,
             maxSweeps: 1);
 
-        var ex = Assert.Throws<OverflowException>(() => tt.Build(verbose: false, method: method));
+        var ex = Assert.Throws<OverflowException>(() => tt.Build(method: method));
         Assert.Contains(caller, ex.Message);
         Assert.Contains("exceeding int.MaxValue", ex.Message);
     }
@@ -309,13 +305,12 @@ public class TensorTrainCorrectnessTests
         const int dim = 5;
         var tt = new ChebyshevTT(
             x => x.Sum(),
-            dim,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(50_000, dim).ToArray(),
             maxRank: 2,
             maxSweeps: 1);
 
-        var ex = Assert.Throws<OverflowException>(() => tt.Build(verbose: false, method: method));
+        var ex = Assert.Throws<OverflowException>(() => tt.Build(method: method));
         Assert.Contains(caller, ex.Message);
         Assert.Contains("grid is too large", ex.Message);
     }
@@ -328,8 +323,7 @@ public class TensorTrainCorrectnessTests
                 _ => 0.0,
                 new[] { Array.Empty<double>() },
                 maxRank: 1,
-                tol: 1e-6,
-                verbose: false));
+                tol: 1e-6));
 
         Assert.Contains("Node counts must be positive", ex.Message);
     }
@@ -344,7 +338,6 @@ public class TensorTrainCorrectnessTests
                 maxRank: 1,
                 tol: 1e-6,
                 maxSweeps: 1,
-                verbose: false,
                 seed: 42));
 
         Assert.Contains("Node counts must be positive", ex.Message);
@@ -358,11 +351,11 @@ public class TensorTrainCorrectnessTests
     public void Serialization_Preserves_All_Metadata()
     {
         var tt = new ChebyshevTT(
-            x => x[0] * x[0] + x[1], 2,
+            x => x[0] * x[0] + x[1],
             new[] { new[] { -2.0, 3.0 }, new[] { 0.0, 5.0 } },
             new[] { 7, 9 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         string path = Path.GetTempFileName();
         try
@@ -421,11 +414,11 @@ public class TensorTrainCorrectnessTests
         for (int idx = 0; idx < 3; idx++)
         {
             int nk = nodeCounts[idx];
-            var tt = new ChebyshevTT(f, 2,
+            var tt = new ChebyshevTT(f,
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { nk, nk },
                 maxRank: 5);
-            tt.Build(verbose: false, method: "svd");
+            tt.Build(method: "svd");
             errors[idx] = tt.ErrorEstimate();
             _out.WriteLine($"  n={nk}: error estimate = {errors[idx]:E4}");
         }
@@ -449,7 +442,7 @@ public class TensorTrainCorrectnessTests
             tt.Save(path);
             var loaded = ChebyshevTT.Load(path);
 
-            var ex = Assert.Throws<InvalidOperationException>(() => loaded.Build(verbose: false));
+            var ex = Assert.Throws<InvalidOperationException>(() => loaded.Build());
             Assert.Contains("Function", ex.Message);
         }
         finally
@@ -468,11 +461,11 @@ public class TensorTrainCorrectnessTests
         // 3D with n=2 per dim. Max possible rank is min(prod_left, prod_right).
         // For mode 1: left=n[0]=2, right=n[1]*n[2]=4 → cap=min(maxRank, 2)
         var tt = new ChebyshevTT(
-            x => x[0] + x[1] + x[2], 3,
+            x => x[0] + x[1] + x[2],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 2, 2, 2 },
             maxRank: 100);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         int[] ranks = tt.TtRanks;
         _out.WriteLine($"Ranks with n=2: [{string.Join(", ", ranks)}]");
@@ -492,11 +485,11 @@ public class TensorTrainCorrectnessTests
     {
         // f(x,y,z) = 3x + 2y - z. All first derivatives are exact constants.
         var tt = new ChebyshevTT(
-            x => 3 * x[0] + 2 * x[1] - x[2], 3,
+            x => 3 * x[0] + 2 * x[1] - x[2],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 3);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[] pt = { 0.3, -0.5, 0.7 };
         var results = tt.EvalMulti(pt, new[] {
@@ -528,11 +521,11 @@ public class TensorTrainCorrectnessTests
         Func<double[], double> f = x =>
             Math.Exp(-(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]) * 5.0);
 
-        var tt = new ChebyshevTT(f, 3,
+        var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 15, 15, 15 },
             maxRank: 10, maxSweeps: 5);
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
         // Peaked function is hardest at the peak
         double[] peak = { 0.0, 0.0, 0.0 };
@@ -564,11 +557,11 @@ public class TensorTrainCorrectnessTests
             Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]) +
             Math.Sin(x[3]) + Math.Sin(x[4]) + Math.Sin(x[5]);
 
-        var tt = new ChebyshevTT(f, 6,
+        var tt = new ChebyshevTT(f,
             Enumerable.Range(0, 6).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(5, 6).ToArray(),
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         int[] ranks = tt.TtRanks;
         _out.WriteLine($"6D SVD ranks: [{string.Join(", ", ranks)}]");
@@ -605,11 +598,11 @@ public class TensorTrainCorrectnessTests
     {
         // f(x,y,z) = exp(x) * exp(y) * exp(z) = exp(x+y+z) — has exact TT rank 1
         var tt = new ChebyshevTT(
-            x => Math.Exp(x[0]) * Math.Exp(x[1]) * Math.Exp(x[2]), 3,
+            x => Math.Exp(x[0]) * Math.Exp(x[1]) * Math.Exp(x[2]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 9, 9, 9 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         int[] ranks = tt.TtRanks;
         _out.WriteLine($"Multiplicative separable ranks: [{string.Join(", ", ranks)}]");
@@ -634,19 +627,19 @@ public class TensorTrainCorrectnessTests
     public void Rebuild_Resets_Cached_State()
     {
         var tt = new ChebyshevTT(
-            x => Math.Sin(x[0]) + Math.Sin(x[1]), 2,
+            x => Math.Sin(x[0]) + Math.Sin(x[1]),
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 },
             maxRank: 3);
 
         // First build
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         double err1 = tt.ErrorEstimate();
         int[] ranks1 = tt.TtRanks;
         double eval1 = tt.Eval(new[] { 0.5, 0.3 });
 
         // Rebuild with same parameters — should produce identical results
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         double err2 = tt.ErrorEstimate();
         int[] ranks2 = tt.TtRanks;
         double eval2 = tt.Eval(new[] { 0.5, 0.3 });

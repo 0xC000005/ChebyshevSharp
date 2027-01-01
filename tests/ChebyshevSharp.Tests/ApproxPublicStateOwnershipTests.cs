@@ -8,11 +8,10 @@ public class ApproxPublicStateOwnershipTests
     private static ChebyshevApproximation BuildApproximation()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] * p[0] + 2.0 * p[1],
-            numDimensions: 2,
+            p => p[0] * p[0] + 2.0 * p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
@@ -145,8 +144,7 @@ public class ApproxPublicStateOwnershipTests
     public void Nullable_nnodes_constructor_with_explicit_counts_initializes_private_storage()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0] + p[1],
-            numDimensions: 2,
+            p => p[0] + p[1],
             domain: new[] { new[] { -2.0, 2.0 }, new[] { 0.0, 1.0 } },
             nNodes: new int?[] { 4, 5 });
 
@@ -159,17 +157,16 @@ public class ApproxPublicStateOwnershipTests
     }
 
     [Fact]
-    public void VectorizedEvalBatch_requires_built_interpolant()
+    public void EvalBatch_requires_built_interpolant()
     {
         var approx = new ChebyshevApproximation(
-            (p, _) => p[0],
-            numDimensions: 1,
+            p => p[0],
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
             deferBuild: true);
 
         Assert.Throws<InvalidOperationException>(
-            () => approx.VectorizedEvalBatch(new[] { new[] { 0.0 } }, new[] { 0 }));
+            () => approx.EvalBatch(new[] { new[] { 0.0 } }, new[] { 0 }));
     }
 
     [Fact]
@@ -178,7 +175,7 @@ public class ApproxPublicStateOwnershipTests
         bool failDuringRebuild = false;
         int rebuildCalls = 0;
         var approx = new ChebyshevApproximation(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0];
@@ -189,18 +186,17 @@ public class ApproxPublicStateOwnershipTests
 
                 throw new InvalidOperationException("validation failed");
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6);
-        approx.Build(verbose: false);
+        approx.Build();
         double valueBefore = approx.Eval(new[] { 0.25 }, new[] { 0 });
         int[] nNodesBefore = approx.NNodes;
 
         failDuringRebuild = true;
-        Assert.Throws<InvalidOperationException>(() => approx.Build(verbose: false));
+        Assert.Throws<InvalidOperationException>(() => approx.Build());
 
-        Assert.True(approx.IsConstructionFinished());
+        Assert.True(approx.Built);
         Assert.Equal(nNodesBefore, approx.NNodes);
         Assert.Equal(valueBefore, approx.Eval(new[] { 0.25 }, new[] { 0 }), precision: 12);
     }
@@ -210,20 +206,19 @@ public class ApproxPublicStateOwnershipTests
     {
         int calls = 0;
         var approx = new ChebyshevApproximation(
-            (p, _) =>
+            p =>
             {
                 calls++;
                 return calls <= 3 ? p[0] : double.NaN;
             },
-            numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6);
 
-        var ex = Assert.Throws<ArgumentException>(() => approx.Build(verbose: false));
+        var ex = Assert.Throws<ArgumentException>(() => approx.Build());
 
         Assert.Contains("non-finite", ex.Message);
-        Assert.False(approx.IsConstructionFinished());
+        Assert.False(approx.Built);
         Assert.Null(approx.TensorValues);
     }
 

@@ -59,22 +59,21 @@ public class EvaluationKernelTests
     public void AllEvaluationMethodsAgree()
     {
         var model = new ChebyshevApproximation(
-            (x, _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1] + x[2]), 3,
+            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1] + x[2]),
             [[-1, 1], [0, 2], [-2, 1]], [9, 11, 12]);
-        model.Build(verbose: false);
+        model.Build();
         double node = model.NodeArrays[1][4];
         double[][] points = [[0.2, 0.7, -0.4], [-1, node, 1]];
         int[][] orders = [[0, 0, 0], [1, 0, 0], [0, 2, 0], [1, 0, 1]];
 
         foreach (int[] order in orders)
         {
-            double[] batch = model.VectorizedEvalBatch(points, order);
+            double[] batch = model.EvalBatch(points, order);
             for (int i = 0; i < points.Length; i++)
             {
-                double value = model.VectorizedEval(points[i], order);
-                Assert.Equal(value, model.Eval(points[i], order));
+                double value = model.Eval(points[i], order);
                 Assert.Equal(value, batch[i]);
-                Assert.Equal(value, model.VectorizedEvalMulti(points[i], [order])[0]);
+                Assert.Equal(value, model.EvalMulti(points[i], [order])[0]);
             }
         }
     }
@@ -82,18 +81,18 @@ public class EvaluationKernelTests
     [Fact]
     public void OneDimensionalMethodsAgree()
     {
-        var model = new ChebyshevApproximation((x, _) => Math.Exp(x[0]), 1, [[-1, 1]], [16]);
-        model.Build(verbose: false);
+        var model = new ChebyshevApproximation(x => Math.Exp(x[0]), [[-1, 1]], [16]);
+        model.Build();
         double[][] points = [[0.3], [model.NodeArrays[0][5]]];
 
         for (int order = 0; order <= 2; order++)
         {
-            double[] batch = model.VectorizedEvalBatch(points, [order]);
+            double[] batch = model.EvalBatch(points, [order]);
             for (int i = 0; i < points.Length; i++)
             {
                 Assert.Equal(Math.Exp(points[i][0]), batch[i], 1e-10);
-                Assert.Equal(batch[i], model.VectorizedEval(points[i], [order]));
-                Assert.Equal(batch[i], model.VectorizedEvalMulti(points[i], [[order]])[0], 1e-10);
+                Assert.Equal(batch[i], model.Eval(points[i], [order]));
+                Assert.Equal(batch[i], model.EvalMulti(points[i], [[order]])[0], 1e-10);
             }
         }
     }
@@ -105,15 +104,15 @@ public class EvaluationKernelTests
     public void LargeDerivativeBatchesMatchSinglePoints(int order0, int order1)
     {
         var model = new ChebyshevApproximation(
-            (x, _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), 2, [[-1, 1], [0, 2]], [8, 9]);
-        model.Build(verbose: false);
+            x => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), [[-1, 1], [0, 2]], [8, 9]);
+        model.Build();
         // Enough points that the grid is differentiated once instead of the weights.
         double[][] points = Enumerable.Range(0, 40)
             .Select(i => new[] { Math.Sin(i), 1 + Math.Cos(i) }).ToArray();
 
-        double[] batch = model.VectorizedEvalBatch(points, [order0, order1]);
+        double[] batch = model.EvalBatch(points, [order0, order1]);
 
         for (int i = 0; i < points.Length; i++)
-            Assert.Equal(model.VectorizedEval(points[i], [order0, order1]), batch[i], 1e-11);
+            Assert.Equal(model.Eval(points[i], [order0, order1]), batch[i], 1e-11);
     }
 }

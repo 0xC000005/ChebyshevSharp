@@ -84,33 +84,32 @@ Wiley Finance.
 using ChebyshevSharp;
 
 // Two functions on the same grid
-double F(double[] x, object? data) => Math.Sin(x[0]) + Math.Sin(x[1]);
-double G(double[] x, object? data) => Math.Cos(x[0]) * Math.Cos(x[1]);
+double F(double[] x) => Math.Sin(x[0]) + Math.Sin(x[1]);
+double G(double[] x) => Math.Cos(x[0]) * Math.Cos(x[1]);
 
-var a = new ChebyshevApproximation(F, 2,
+var a = new ChebyshevApproximation(F,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 11, 11 });
 
-var b = new ChebyshevApproximation(G, 2,
+var b = new ChebyshevApproximation(G,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 11, 11 });
 
-a.Build(verbose: false);
-b.Build(verbose: false);
+a.Build();
+b.Build();
 
 // Combine into a portfolio proxy
 var portfolio = 0.6 * a + 0.4 * b;
 
 // Evaluate price and Greeks at any point
 double[] point = { 0.5, 0.3 };
-double price = portfolio.VectorizedEval(point, new[] { 0, 0 });
-double delta = portfolio.VectorizedEval(point, new[] { 1, 0 });
-double gamma = portfolio.VectorizedEval(point, new[] { 2, 0 });
+double price = portfolio.Eval(point);
+double delta = portfolio.Eval(point, new[] { 1, 0 });
+double gamma = portfolio.Eval(point, new[] { 2, 0 });
 ```
 
 The combined `portfolio` is a regular `ChebyshevApproximation` -- all existing
-evaluation methods (`Eval`, `VectorizedEval`, `VectorizedEvalMulti`,
-`VectorizedEvalBatch`) work unchanged.
+evaluation methods (`Eval`, `EvalBatch`, `EvalMulti`) work unchanged.
 
 ## Supported Operations
 
@@ -162,16 +161,16 @@ Adding two different classes, such as a `ChebyshevApproximation` and a `Chebyshe
 does not compile.
 
 ```csharp
-var a = new ChebyshevApproximation(F, 2,
+var a = new ChebyshevApproximation(F,
     new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
     new[] { 10, 10 });
 
-var b = new ChebyshevApproximation(G, 2,
+var b = new ChebyshevApproximation(G,
     new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 2.0 } },  // different domain
     new[] { 10, 10 });
 
-a.Build(verbose: false);
-b.Build(verbose: false);
+a.Build();
+b.Build();
 
 var c = a + b;  // throws ArgumentException: domain mismatch
 ```
@@ -185,17 +184,17 @@ no re-computation is needed:
 
 ```csharp
 // Build two interpolants for call and put
-call.Build(verbose: false);
-put.Build(verbose: false);
+call.Build();
+put.Build();
 
 // Combine
 var portfolio = 0.6 * call + 0.4 * put;
 
 // Delta of the portfolio = 0.6 * delta_call + 0.4 * delta_put
-double delta = portfolio.VectorizedEval(point, new[] { 1, 0, 0 });
+double delta = portfolio.Eval(point, new[] { 1, 0, 0 });
 
 // Gamma works too
-double gamma = portfolio.VectorizedEval(point, new[] { 2, 0, 0 });
+double gamma = portfolio.Eval(point, new[] { 2, 0, 0 });
 ```
 
 This follows directly from the linearity corollary: the spectral differentiation
@@ -234,7 +233,7 @@ var portfolio = 0.6 * call + 0.4 * put;
 portfolio.Save("portfolio.json");
 
 var loaded = ChebyshevApproximation.Load("portfolio.json");
-double value = loaded.VectorizedEval(point, new[] { 0, 0 });  // works identically
+double value = loaded.Eval(point);  // works identically
 ```
 
 See [Serialization & Construction](serialization.md) for the full save/load API.
@@ -247,24 +246,24 @@ Two splines with the **same knots** can be combined:
 
 ```csharp
 var splineA = new ChebyshevSpline(
-    F, 2,
+    F,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
     new[] { 15, 15 },
     knots: new[] { new[] { 100.0 }, Array.Empty<double>() }
 );
 
 var splineB = new ChebyshevSpline(
-    G, 2,
+    G,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
     new[] { 15, 15 },
     knots: new[] { new[] { 100.0 }, Array.Empty<double>() }
 );
 
-splineA.Build(verbose: false);
-splineB.Build(verbose: false);
+splineA.Build();
+splineB.Build();
 
 var combined = splineA + splineB;
-double price = combined.Eval(new[] { 110.0, 0.5 }, new[] { 0, 0 });
+double price = combined.Eval(new[] { 110.0, 0.5 });
 ```
 
 Each piece is combined independently -- the combined spline has the same knot
@@ -276,22 +275,22 @@ Two sliders with the **same partition and pivot point** can be combined:
 
 ```csharp
 var sliderA = new ChebyshevSlider(
-    F, 5, domain, new[] { 11, 11, 11, 11, 11 },
+    F, domain, new[] { 11, 11, 11, 11, 11 },
     partition: new[] { new[] { 0, 1 }, new[] { 2, 3, 4 } },
     pivotPoint: new double[] { 0.0, 0.0, 0.0, 0.0, 0.0 }
 );
 
 var sliderB = new ChebyshevSlider(
-    G, 5, domain, new[] { 11, 11, 11, 11, 11 },
+    G, domain, new[] { 11, 11, 11, 11, 11 },
     partition: new[] { new[] { 0, 1 }, new[] { 2, 3, 4 } },
     pivotPoint: new double[] { 0.0, 0.0, 0.0, 0.0, 0.0 }
 );
 
-sliderA.Build(verbose: false);
-sliderB.Build(verbose: false);
+sliderA.Build();
+sliderB.Build();
 
 var combined = sliderA + sliderB;
-double val = combined.Eval(new[] { 0.5, 0.5, 0.5, 0.5, 0.5 }, new[] { 0, 0, 0, 0, 0 });
+double val = combined.Eval(new[] { 0.5, 0.5, 0.5, 0.5, 0.5 });
 ```
 
 Each slide is combined independently, preserving the additive decomposition structure.
@@ -320,7 +319,7 @@ arithmetic operators.
 
 > **Workaround for products.**
 > If you need to approximate $f \cdot g$, build a single Chebyshev interpolant
-> for the product function directly: define `h(x, data) => f(x) * g(x)`, build
+> for the product function directly: define `h(x) => f(x) * g(x)`, build
 > it on the desired domain and node grid, and then evaluate that interpolant.
 
 ## Limitations

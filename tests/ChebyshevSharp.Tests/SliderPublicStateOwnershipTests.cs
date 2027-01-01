@@ -7,13 +7,12 @@ public class SliderPublicStateOwnershipTests
     private static ChebyshevSlider BuildSlider()
     {
         var slider = new ChebyshevSlider(
-            (p, _) => p[0] + 2.0 * p[1],
-            numDimensions: 2,
+            p => p[0] + 2.0 * p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     }
 
@@ -60,7 +59,7 @@ public class SliderPublicStateOwnershipTests
     {
         bool failDuringRebuild = false;
         var slider = new ChebyshevSlider(
-            (p, _) =>
+            p =>
             {
                 if (!failDuringRebuild)
                     return p[0] + 2.0 * p[1];
@@ -70,18 +69,17 @@ public class SliderPublicStateOwnershipTests
 
                 return double.NaN;
             },
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         double valueBefore = slider.Eval(new[] { -0.5, 0.25 }, new[] { 0, 0 });
 
         failDuringRebuild = true;
-        Assert.Throws<ArgumentException>(() => slider.Build(verbose: false));
+        Assert.Throws<ArgumentException>(() => slider.Build());
 
-        Assert.True(slider.IsConstructionFinished());
+        Assert.True(slider.Built);
         Assert.Equal(valueBefore, slider.Eval(new[] { -0.5, 0.25 }, new[] { 0, 0 }), precision: 12);
     }
 
@@ -169,13 +167,12 @@ public class SliderPublicStateOwnershipTests
     {
         var left = BuildSlider();
         var right = new ChebyshevSlider(
-            (p, _) => p[0] + 2.0 * p[1],
-            numDimensions: 2,
+            p => p[0] + 2.0 * p[1],
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } },
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 1 }, new[] { 0 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        right.Build(verbose: false);
+        right.Build();
 
         Assert.Throws<ArgumentException>(() => { var _ = left + right; });
     }

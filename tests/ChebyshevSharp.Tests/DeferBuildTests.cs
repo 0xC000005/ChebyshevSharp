@@ -12,19 +12,17 @@ public class DeferBuildTests
         for (int i = 0; i < 25; i++) values[i] = i * 0.1;
         var fromValues = ChebyshevApproximation.FromValues(
             values,
-            numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
 
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 2,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             deferBuild: true);
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
         deferred.SetOriginalFunctionValues(values);
-        Assert.True(deferred.IsConstructionFinished());
+        Assert.True(deferred.Built);
 
         double[] pt = { 0.3, 0.5 };
         Assert.Equal(fromValues.Eval(pt), deferred.Eval(pt), precision: 12);
@@ -35,8 +33,7 @@ public class DeferBuildTests
     public void Approx_DeferBuild_Eval_before_SetValues_throws()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -47,14 +44,13 @@ public class DeferBuildTests
     public void Approx_SetValues_null_throws_argument_null()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
 
         Assert.Throws<ArgumentNullException>(() => deferred.SetOriginalFunctionValues(null!));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Theory]
@@ -64,37 +60,34 @@ public class DeferBuildTests
     public void Approx_SetValues_non_finite_throws_and_remains_deferred(double badValue)
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
         double[] values = [0.0, 1.0, badValue, 3.0, 4.0];
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues(values));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
     public void Approx_SetValues_wrong_length_throws_and_remains_deferred()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues([0.0, 1.0]));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
     public void Approx_SetValues_after_construction_throws_invalid_operation()
     {
         var deferred = new ChebyshevApproximation(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             deferBuild: true);
@@ -110,22 +103,20 @@ public class DeferBuildTests
         var values = new double[5];
         for (int i = 0; i < 5; i++) values[i] = i * 0.1;
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
         deferred.SetOriginalFunctionValues(values);
-        Assert.True(deferred.IsConstructionFinished());
+        Assert.True(deferred.Built);
     }
 
     [Fact]
     public void Spline_DeferBuild_Save_before_SetValues_throws()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
@@ -144,51 +135,47 @@ public class DeferBuildTests
     public void Spline_SetValues_null_throws_argument_null()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
 
         Assert.Throws<ArgumentNullException>(() => deferred.SetOriginalFunctionValues(null!));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
     public void Spline_SetValues_non_finite_failure_does_not_partially_construct_pieces()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
         double[] values = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, double.NaN, 7.0, 8.0, 9.0];
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues(values));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
     public void Spline_SetValues_wrong_length_throws_and_remains_deferred()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues([0.0, 1.0]));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
     public void Spline_SetValues_after_construction_throws_invalid_operation()
     {
         var deferred = new ChebyshevSpline(
-            (_, _) => 0.0,
-            numDimensions: 1,
+            _ => 0.0,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });

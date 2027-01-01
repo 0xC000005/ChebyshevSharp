@@ -58,13 +58,12 @@ public sealed class DynamicChebyshevCallablePricer
             double nextKink = kink;
 
             var approximation = new ChebyshevApproximation(
-                (point, _) => Continuation(request, current, next, point[0], nextContinuation, nextKink),
-                numDimensions: 1,
+                point => Continuation(request, current, next, point[0], nextContinuation, nextKink),
                 domain: [[-halfWidth, halfWidth]],
                 nNodes: [_stateNodes]);
-            approximation.Build(verbose: false);
+            approximation.Build();
 
-            continuation = x => approximation.VectorizedEval([Math.Clamp(x, -halfWidth, halfWidth)], [0]);
+            continuation = x => approximation.Eval([Math.Clamp(x, -halfWidth, halfWidth)], [0]);
             kink = current.IsCallable
                 ? CallBoundary(continuation, request.CallPrice, halfWidth)
                 : double.NegativeInfinity;

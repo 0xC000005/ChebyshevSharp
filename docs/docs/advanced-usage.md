@@ -6,7 +6,7 @@ title: Evaluation Methods
 
 ## Batch Evaluation
 
-Evaluate the interpolant at multiple points in a single call. Supported by `ChebyshevApproximation` (`VectorizedEvalBatch`), `ChebyshevSpline` (`EvalBatch`), and `ChebyshevTT` (`EvalBatch`). `ChebyshevSlider` does not support batch evaluation.
+`EvalBatch` evaluates a model at many points in one call:
 
 ```csharp
 double[][] points = new[]
@@ -16,31 +16,30 @@ double[][] points = new[]
     new[] { 95.0,  0.15, 1.5 }
 };
 
-double[] values = cheb.VectorizedEvalBatch(points, new[] { 0, 0, 0 });
+double[] values = cheb.EvalBatch(points);
+double[] deltas = cheb.EvalBatch(points, new[] { 1, 0, 0 });
 ```
 
-`VectorizedEvalBatch` loops over the points. For a derivative at many points it differentiates
-the grid once and reuses it. That is much faster than your own loop in one dimension and can
+`EvalBatch` loops over the points. For a derivative at many points, dense models and splines
+differentiate the grid once and reuse it. That is much faster than your own loop in one dimension and can
 help in two. In three or more dimensions it takes about as long as your own loop.
 
 ## Which Method
 
-`ChebyshevApproximation` provides several evaluation methods for different use cases:
+All four classes have the same three methods:
 
 | Method | Use case |
 |--------|----------|
-| `VectorizedEval` | Single point, single derivative order. Recommended for most uses. |
-| `Eval` | Same as `VectorizedEval`. |
-| `VectorizedEvalBatch` | Multiple points, same derivative order. Loops over the points. |
-| `VectorizedEvalMulti` | Single point, multiple derivative orders (e.g., price plus selected Greeks). Shares barycentric weight computation across outputs. |
+| `Eval` | One point: the value, or one derivative. Recommended for most uses. |
+| `EvalBatch` | Many points: the values, or the same derivative at each. |
+| `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
 
-`ChebyshevSpline` and `ChebyshevSlider` provide `Eval` and `EvalMulti` with the same signatures. `ChebyshevSpline` also supports `EvalBatch`.
-
-`ChebyshevTT` provides `Eval`, `EvalBatch`, and `EvalMulti`. Note that `EvalMulti` differentiates the Chebyshev basis analytically, supporting derivative orders 0, 1, and 2 per dimension. See [Tensor Train Interpolation](tensor-train.md) for details.
+Without derivative orders, `Eval` and `EvalBatch` return values. `ChebyshevTT` supports derivatives
+up to order 2 per dimension. The other classes go up to `maxDerivativeOrder`.
 
 ## Multi-Output Evaluation
 
-Compute the function value and multiple derivatives at the same point in a single call using `VectorizedEvalMulti`. This shares intermediate barycentric weight computation across all requested outputs:
+Compute the function value and multiple derivatives at the same point in a single call using `EvalMulti`. Dense models and splines compute the interpolation weights once for all of them:
 
 ```csharp
 // Black-Scholes 3D: (spot, volatility, maturity)
@@ -54,7 +53,7 @@ int[][] derivativeOrders = new[]
     new[] { 0, 0, 1 },  // df/dT for time to maturity T
 };
 
-double[] results = cheb.VectorizedEvalMulti(
+double[] results = cheb.EvalMulti(
     new[] { 100.0, 0.2, 1.0 },
     derivativeOrders
 );
