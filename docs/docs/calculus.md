@@ -79,7 +79,7 @@ For `ChebyshevSpline`, integration sums across pieces with automatic bound clipp
 
 ## Root-Finding
 
-Find all roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [2]:
+Find the roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [2]:
 
 ```csharp
 // For a 1D interpolant
@@ -102,6 +102,9 @@ Roots are returned as an array of values within the domain bounds, sorted in asc
 2. Constructs the colleague matrix (a tridiagonal-plus-rank-1 matrix)
 3. Computes all eigenvalues
 4. Filters to real eigenvalues within the domain bounds
+
+Roots where the curve only touches zero, without crossing it, can be missed or returned as two
+close values; use `Minimize()` or `Maximize()` to check for them.
 
 This finds candidate roots simultaneously and needs no initial guess. It is a
 polynomial root problem, so difficult high-degree or ill-conditioned examples
