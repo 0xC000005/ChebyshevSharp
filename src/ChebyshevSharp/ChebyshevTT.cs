@@ -612,8 +612,11 @@ public class ChebyshevTT
 
     private ChebyshevTT IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
-        // Highest position first, so that the lower positions stay valid.
         var weights = StorageWeights(ranges);
+        if (weights.Count == 0)
+            return Clone();
+
+        // Highest position first, so that the lower positions stay valid.
         var newCores = _coeffCores!;
         foreach (var (k, w) in weights.Reverse())
             newCores = TensorTrainExtrude.ContractCore(newCores, k, w);

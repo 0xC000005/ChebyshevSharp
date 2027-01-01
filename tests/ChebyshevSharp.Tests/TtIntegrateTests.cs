@@ -203,6 +203,18 @@ public class TestTtPartialIntegrate
     }
 
     [Fact]
+    public void IntegratingOutNothingGivesAnIndependentModel()
+    {
+        var tt = new ChebyshevTT(x => x[0] + x[1], [[-1, 1], [-1, 1]], [3, 3]);
+        tt.Build();
+        double before = tt.Eval([0.5, 0.25]);
+        var result = tt.IntegrateOut(Array.Empty<int>());
+        result.ScalarMulInPlace(3);
+        Assert.Equal(before, tt.Eval([0.5, 0.25]));
+        Assert.Equal(2.25, result.Eval([0.5, 0.25]), 12);
+    }
+
+    [Fact]
     public void Test_descriptor_preserved_on_partial_result()
     {
         static double F(double[] x) => x[0] * x[1];
