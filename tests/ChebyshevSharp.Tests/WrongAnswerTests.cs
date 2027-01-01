@@ -238,69 +238,131 @@ public class WrongAnswerTests
 
     [Theory]
     [MemberData(nameof(ZeroSlices))]
-    public void A_slice_that_is_zero_up_to_rounding_has_no_roots(string kind, double size)
+    public void Slices_and_integrals_that_are_zero_up_to_rounding_have_no_roots(string kind, double size)
     {
         for (int i = 1; i < 20; i++)
         {
             double c = 0.097 * i - 0.95;
             double F(double[] x) => size * (x[1] - c) * Math.Cos(2 * x[0] + 1);
+            double Odd(double[] x) => size * x[1] * Math.Cos(2 * x[0] + 0.3 * i);
             var at = new Dictionary<int, double> { [1] = c };
-            double[] direct, sliced;
+            double[][] roots;
             switch (kind)
             {
                 case "dense":
-                    var dense = new ChebyshevApproximation((x, _) => F(x), 2, Cube(2), [20, 9]);
-                    dense.Build(verbose: false);
-                    (direct, sliced) = (dense.Roots(0, at), dense.Slice((1, c)).Clone().Roots());
+                    ChebyshevApproximation Dense(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevApproximation((x, _) => f(x), 2, Cube(2), [20, 9]);
+                        model.Build(verbose: false);
+                        return model;
+                    }
+                    var dense = Dense(F).Slice((1, c));
+                    roots = [Dense(F).Roots(0, at), dense.Clone().Roots(), (-dense).Roots(), (dense + 2 * dense).Roots(),
+                        Reload(path => dense.Save(path), path => ChebyshevApproximation.Load(path)).Roots(),
+                        ((ChebyshevApproximation)Dense(Odd).Integrate([1])).Roots()];
                     break;
                 case "spline":
-                    var spline = new ChebyshevSpline((x, _) => F(x), 2, Cube(2), [20, 9], [[0.1], [0.2]]);
-                    spline.Build(verbose: false);
-                    (direct, sliced) = (spline.Roots(0, at), spline.Slice((1, c)).Roots());
+                    ChebyshevSpline Spline(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevSpline((x, _) => f(x), 2, Cube(2), [20, 9], [[0.1], [-0.2, 0.3]]);
+                        model.Build(verbose: false);
+                        return model;
+                    }
+                    var spline = Spline(F).Slice((1, c));
+                    roots = [Spline(F).Roots(0, at), spline.Roots(), (-spline).Roots(), (spline + 2 * spline).Roots(),
+                        Reload(path => spline.Save(path), path => ChebyshevSpline.Load(path)).Roots(),
+                        ((ChebyshevSpline)Spline(Odd).Integrate([1])).Roots()];
                     break;
                 case "tt":
-                    var tt = new ChebyshevTT(F, 2, Cube(2), [20, 9]);
-                    tt.Build(verbose: false);
-                    (direct, sliced) = (tt.Roots(0, at), tt.Slice(1, c).Clone().Roots());
+                    ChebyshevTT Train(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevTT(f, 2, Cube(2), [20, 9]);
+                        model.Build(verbose: false);
+                        return model;
+                    }
+                    var tt = Train(F).Slice(1, c);
+                    roots = [Train(F).Roots(0, at), tt.Clone().Roots(), (-tt).Roots(), (tt + 2 * tt).Roots(),
+                        Reload(path => tt.Save(path), ChebyshevTT.Load).Roots(),
+                        ((ChebyshevTT)Train(Odd).Integrate([1])).Roots()];
                     break;
                 default:
-                    var slider = new ChebyshevSlider(
-                        (x, _) => size * (Math.Cos(x[1]) - Math.Cos(c)), 2, Cube(2), [20, 9], [[0], [1]], [0.1, 0.2]);
-                    slider.Build(verbose: false);
-                    (direct, sliced) = (slider.Roots(0, at), slider.Slice((1, c)).Roots());
+                    ChebyshevSlider Slider(Func<double[], double> f, params int[][] groups)
+                    {
+                        var model = new ChebyshevSlider((x, _) => f(x), 2, Cube(2), [20, 9], groups, [0.1, 0.2]);
+                        model.Build(verbose: false);
+                        return model;
+                    }
+                    double Separate(double[] x) => size * (Math.Cos(x[1]) - Math.Cos(c));
+                    var slider = Slider(Separate, [0], [1]).Slice((1, c));
+                    roots = [Slider(Separate, [0], [1]).Roots(0, at), Slider(F, [0, 1]).Roots(0, at),
+                        slider.Roots(), (-slider).Roots(), (slider + 2 * slider).Roots(),
+                        Reload(path => slider.Save(path), ChebyshevSlider.Load).Roots(),
+                        ((ChebyshevSlider)Slider(Odd, [0, 1]).Integrate([1])).Roots(),
+                        ((ChebyshevSlider)Slider(x => size * x[1], [0], [1]).Integrate([1])).Roots()];
                     break;
             }
-            Assert.Empty(direct);
-            Assert.Empty(sliced);
+            Assert.All(roots, Assert.Empty);
         }
     }
 
-    private static double Peak(double[] x) => 1 / (1 + 25 * Math.Pow(x[0] - x[1], 2));
-
-    private static double[] Sample(Func<double[], double> f, params int[] counts) =>
-        ChebyshevApproximation.Nodes(counts.Length, Cube(counts.Length), counts).FullGrid.Select(f).ToArray();
-
-    private static double GridError(ChebyshevTT tt, double[] exact) =>
-        tt.ToDense().Zip(exact, (a, b) => Math.Abs(a - b)).Max();
-
-    [Fact]
-    public void FromValues_keeps_the_ranks_that_the_tolerance_needs()
+    private static T Reload<T>(Action<string> save, Func<string, T> load)
     {
-        double[] values = Sample(Peak, 30, 30);
-        var tt = ChebyshevTT.FromValues(values, 2, Cube(2), [30, 30]);
-        Assert.Equal(30, tt.MaxRank);
-        Assert.InRange(GridError(tt, values), 0, 1e-5);
+        string path = Path.GetTempFileName();
+        try
+        {
+            save(path);
+            return load(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
-    [Theory]
-    [InlineData(10, true)]
-    [InlineData(30, false)]
-    public void Svd_warns_when_the_rank_cap_cuts_above_the_tolerance(int maxRank, bool warns)
+    [Fact]
+    public void A_piece_with_large_values_does_not_hide_the_roots_and_minima_of_the_others()
     {
-        var built = new ChebyshevTT(Peak, 2, Cube(2), [30, 30], maxRank: maxRank);
-        built.Build(verbose: false, method: "svd");
-        var loaded = ChebyshevTT.FromValues(Sample(Peak, 30, 30), 2, Cube(2), [30, 30], maxRank);
-        Assert.Equal(warns, built.BuildWarning != null);
-        Assert.Equal(warns, loaded.BuildWarning != null);
+        var knots = new List<double>();
+        for (double knot = 0.05 * 1.5; knot < 3; knot *= 1.5)
+            knots.Add(knot);
+        var potential = new ChebyshevSpline(
+            (x, _) => 4 * (Math.Pow(x[0], -12) - Math.Pow(x[0], -6)), 1, [[0.05, 3]], [20], [knots.ToArray()]);
+        potential.Build(verbose: false);
+
+        Assert.Equal(1, Assert.Single(potential.Roots()), 1e-10);
+        var (value, location) = potential.Minimize();
+        Assert.Equal(-1, value, 1e-10);
+        Assert.Equal(Math.Pow(2, 1.0 / 6), location, 1e-7);
+    }
+
+    [Fact]
+    public void A_slice_at_a_node_keeps_its_values_and_root_however_small_they_are()
+    {
+        var model = new ChebyshevApproximation((x, _) => Math.Exp(30 * x[1]) * (x[0] - 0.3), 2, Cube(2), [8, 33]);
+        model.Build(verbose: false);
+        double y = model.NodeArrays[1][0];
+        var slice = model.Slice((1, y));
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
+        Assert.Equal(1, slice.Eval([0.8]) / (0.5 * Math.Exp(30 * y)), 1e-13);
+    }
+
+    [Fact]
+    public void A_slice_scaled_in_place_keeps_its_root()
+    {
+        var tt = new ChebyshevTT(x => (x[0] - 0.3) * (2 + x[1]), 2, Cube(2), [8, 7]);
+        tt.Build(verbose: false);
+        var slice = tt.Slice(1, 0.37);
+        slice.ScalarMulInPlace(1e-20);
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
+    }
+
+    [Fact]
+    public void Successive_slices_of_a_slider_cancel_to_exact_zeros()
+    {
+        var slider = new ChebyshevSlider((x, _) => Math.Exp(x[1]) - Math.Exp(0.37) + Math.Sin(x[2]), 3,
+            Cube(3), [9, 20, 20], [[0], [1], [2]], [0.1, 0.2, 0.3]);
+        slider.Build(verbose: false);
+        Assert.Empty(slider.Slice((1, 0.37)).Slice((1, 0)).Roots());
+        Assert.Equal(0, slider.Slice((1, 0.37), (2, 0)).Eval([0.5]));
     }
 }

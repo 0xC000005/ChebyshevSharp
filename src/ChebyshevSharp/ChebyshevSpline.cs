@@ -1619,6 +1619,7 @@ public class ChebyshevSpline
         int[] counts = Enumerable.Range(0, pieces[0].NumDimensions)
             .Select(d => pieces.Max(p => p.NNodes[d])).ToArray();
         ChebyshevApproximation? sum = null;
+        double[] errors = new double[TensorShape.Length(counts, nameof(Integrate))];
         foreach (var piece in pieces)
         {
             var moved = piece;
@@ -1632,8 +1633,12 @@ public class ChebyshevSpline
                     values, counts.Length, piece.DomainStorage, counts, piece.MaxDerivativeOrder);
             }
             sum = sum is null ? moved : sum + moved;
+            double[] added = ExtrudeSlice.RoundingErrors(moved.TensorValuesStorage!);
+            for (int i = 0; i < errors.Length; i++)
+                errors[i] += 10 * added[i];  // Each piece is already a rounded sum.
         }
-        return sum!;
+        ExtrudeSlice.ClearRounding(sum!.TensorValuesStorage!, errors);
+        return sum;
     }
 
     private static double[] ResampleAxis(double[] values, ChebyshevApproximation piece, int axis, int count)
@@ -1674,17 +1679,16 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         // Find roots in each piece
         var allRoots = new List<double>();
         foreach (var piece in sliced.Pieces)
         {
-            double[] pieceRoots = Calculus.Roots1D(piece!, scale);
+            double[] pieceRoots = Calculus.Roots1D(piece!);
             allRoots.AddRange(pieceRoots);
         }
 
-        AddKnotJumpRoots(sliced, allRoots, 1e-15 * scale);
+        AddKnotJumpRoots(sliced, allRoots);
 
         if (allRoots.Count == 0)
             return Array.Empty<double>();
@@ -1707,7 +1711,7 @@ public class ChebyshevSpline
         return allRoots.ToArray();
     }
 
-    private static void AddKnotJumpRoots(ChebyshevSpline sliced, List<double> roots, double noise)
+    private static void AddKnotJumpRoots(ChebyshevSpline sliced, List<double> roots)
     {
         if (sliced._knots.Length == 0 || sliced._knots[0].Length == 0)
             return;
@@ -1720,15 +1724,15 @@ public class ChebyshevSpline
             double leftLimit = leftPiece.Eval(new[] { knot });
             double rightLimit = rightPiece.Eval(new[] { knot });
 
-            if (IsZeroCrossingAtJump(leftLimit, rightLimit, noise))
+            if (IsZeroCrossingAtJump(leftLimit, rightLimit))
                 roots.Add(knot);
         }
     }
 
-    private static bool IsZeroCrossingAtJump(double leftLimit, double rightLimit, double noise)
+    private static bool IsZeroCrossingAtJump(double leftLimit, double rightLimit)
     {
-        return leftLimit < -noise && rightLimit > noise
-            || leftLimit > noise && rightLimit < -noise;
+        return leftLimit < 0.0 && rightLimit > 0.0
+            || leftLimit > 0.0 && rightLimit < 0.0;
     }
 
     /// <summary>
@@ -1746,13 +1750,12 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         double bestVal = double.PositiveInfinity;
         double bestLoc = 0.0;
         foreach (var piece in sliced.Pieces)
         {
-            var (val, loc) = Calculus.Optimize1D(piece!, scale, "min");
+            var (val, loc) = Calculus.Optimize1D(piece!, "min");
             if (val < bestVal)
             {
                 bestVal = val;
@@ -1778,13 +1781,12 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         double bestVal = double.NegativeInfinity;
         double bestLoc = 0.0;
         foreach (var piece in sliced.Pieces)
         {
-            var (val, loc) = Calculus.Optimize1D(piece!, scale, "max");
+            var (val, loc) = Calculus.Optimize1D(piece!, "max");
             if (val > bestVal)
             {
                 bestVal = val;

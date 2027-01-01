@@ -1,3 +1,5 @@
+using System.Numerics.Tensors;
+
 namespace ChebyshevSharp.Internal;
 
 /// <summary>
@@ -76,15 +78,47 @@ internal static class ExtrudeSlice
         return result;
     }
 
+    /// <summary>Rounding error of a value, relative to its size.</summary>
+    internal const double RoundingLevel = 1e-15;
+
+    /// <summary>
+    /// Weights that turn the rounding errors of the terms into a generous bound for the weighted sum.
+    /// Every term counts as much as the largest, because small ones can carry hidden cancellation.
+    /// </summary>
+    internal static double[] ErrorWeights(double[] weights) =>
+        Enumerable.Repeat(weights.Max(Math.Abs), weights.Length).ToArray();
+
+    internal static double[] RoundingErrors(double[] values)
+    {
+        var errors = new double[values.Length];
+        TensorPrimitives.Abs<double>(values, errors);
+        TensorPrimitives.Multiply<double>(errors, RoundingLevel, errors);
+        return errors;
+    }
+
     /// <summary>
     /// Contract tensor along axis at the given value via barycentric interpolation.
     /// </summary>
-    internal static double[] SliceTensor(double[] data, int[] shape, int axis,
-        double[] nodes, double[] weights, double value)
+    /// <returns>The values and their rounding errors, from those of <paramref name="data"/>.</returns>
+    internal static (double[] Values, double[] Errors) SliceTensor(
+        double[] data, double[] errors, int[] shape, int axis, double[] nodes, double[] weights, double value)
     {
         var (exactIndex, basis) = BarycentricKernel.InterpolationBasis(value, nodes, weights);
-        return exactIndex >= 0
-            ? BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIndex)
-            : BarycentricKernel.TensordotVector(data, shape, axis, basis!);
+        if (basis is null)
+            return (BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIndex),
+                BarycentricKernel.TakeAlongAxis(errors, shape, axis, exactIndex));
+        return (BarycentricKernel.TensordotVector(data, shape, axis, basis),
+            BarycentricKernel.TensordotVector(errors, shape, axis, ErrorWeights(basis)));
+    }
+
+    /// <summary>
+    /// Set the values to exact zeros if none is larger than its rounding error, as in a sum that cancels.
+    /// </summary>
+    internal static void ClearRounding(double[] values, double[] errors)
+    {
+        for (int i = 0; i < values.Length; i++)
+            if (!(Math.Abs(values[i]) <= errors[i]))
+                return;
+        Array.Clear(values);
     }
 }

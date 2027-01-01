@@ -60,7 +60,7 @@ public class KernelReferenceTests
     public void SliceAtFirstNodePicksFirstPlane()
     {
         double[] data = [1, 2, 3, 10, 20, 30];
-        var plane = ExtrudeSlice.SliceTensor(data, [2, 3], 0, [-1, 1], [-1, 1], -1);
+        var (plane, _) = ExtrudeSlice.SliceTensor(data, new double[6], [2, 3], 0, [-1, 1], [-1, 1], -1);
         Assert.Equal(new double[] { 1, 2, 3 }, plane);
     }
 

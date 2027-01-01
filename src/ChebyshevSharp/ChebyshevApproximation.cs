@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Numerics.Tensors;
 using System.Text;
 using System.Text.Json;
 using ChebyshevSharp.Internal;
@@ -129,12 +128,6 @@ public class ChebyshevApproximation
     internal int?[] OriginalNNodes { get; set; } = Array.Empty<int?>();
 
     private double? _cachedErrorEstimate;
-
-    /// <summary>Scale of the model that this one is a slice of, or 0.</summary>
-    internal double SourceScale { get; set; }
-
-    /// <summary>Size of the values whose rounding errors this model carries.</summary>
-    internal double Scale => Math.Max(SourceScale, Math.Abs(TensorPrimitives.MaxMagnitude<double>(_tensorValues)));
 
     private string? _descriptor;
     private string _constructorType = "function";
@@ -1041,6 +1034,7 @@ public class ChebyshevApproximation
         }
 
         double[] tensor = (double[])_tensorValues.Clone();
+        double[] errors = ExtrudeSlice.RoundingErrors(tensor);
         int[] shape = (int[])_nNodes.Clone();
         var nodes = _nodeArrays.ToList();
         var weights = _weights!.ToList();
@@ -1050,7 +1044,8 @@ public class ChebyshevApproximation
 
         foreach (var (dimIdx, value) in sorted)
         {
-            tensor = ExtrudeSlice.SliceTensor(tensor, shape, dimIdx, nodes[dimIdx], weights[dimIdx], value);
+            (tensor, errors) = ExtrudeSlice.SliceTensor(
+                tensor, errors, shape, dimIdx, nodes[dimIdx], weights[dimIdx], value);
 
             // Update shape
             var shapeList = shape.ToList();
@@ -1064,6 +1059,7 @@ public class ChebyshevApproximation
             nNodes.RemoveAt(dimIdx);
         }
 
+        ExtrudeSlice.ClearRounding(tensor, errors);
         int newNdim = NumDimensions - sorted.Length;
         var result = new ChebyshevApproximation
         {
@@ -1079,7 +1075,6 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
-            SourceScale = Scale,
             _isConstructionFinished = true,
         };
         return result;
@@ -1114,6 +1109,7 @@ public class ChebyshevApproximation
             dimToIdx[sortedDims[i]] = i;
 
         double[] tensor = (double[])_tensorValues.Clone();
+        double[] errors = ExtrudeSlice.RoundingErrors(tensor);
         int[] shape = (int[])_nNodes.Clone();
         var nodes = _nodeArrays.ToList();
         var wts = _weights!.ToList();
@@ -1147,6 +1143,7 @@ public class ChebyshevApproximation
                 scaledW[i] = quadW[i] * scale;
 
             tensor = BarycentricKernel.TensordotVector(tensor, shape, d, scaledW);
+            errors = BarycentricKernel.TensordotVector(errors, shape, d, ExtrudeSlice.ErrorWeights(scaledW));
 
             // Update shape
             var shapeList = shape.ToList();
@@ -1160,6 +1157,7 @@ public class ChebyshevApproximation
             nNodes.RemoveAt(d);
         }
 
+        ExtrudeSlice.ClearRounding(tensor, errors);
         int newNdim = NumDimensions - sortedDims.Length;
         if (newNdim == 0)
             return tensor[0];
@@ -1196,7 +1194,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        return Calculus.Roots1D(sliced, sliced.Scale);
+        return Calculus.Roots1D(sliced);
     }
 
     /// <summary>
@@ -1212,7 +1210,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(sliced, sliced.Scale, "min");
+        return Calculus.Optimize1D(sliced, "min");
     }
 
     /// <summary>
@@ -1228,7 +1226,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(sliced, sliced.Scale, "max");
+        return Calculus.Optimize1D(sliced, "max");
     }
 
     // ------------------------------------------------------------------
@@ -1625,7 +1623,6 @@ public class ChebyshevApproximation
         copy.ErrorThreshold = ErrorThreshold;
         copy._cachedErrorEstimate = _cachedErrorEstimate;
         copy.BuildWarning = BuildWarning;
-        copy.SourceScale = SourceScale;
         copy.OriginalNNodes = Internal.CloneHelpers.DeepCopy(OriginalNNodes)!;
         copy.NEvaluations = NEvaluations;
         copy.BuildTime = BuildTime;

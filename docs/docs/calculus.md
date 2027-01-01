@@ -107,9 +107,10 @@ This finds candidate roots simultaneously and needs no initial guess. It is a
 polynomial root problem, so difficult high-degree or ill-conditioned examples
 should still be validated against residuals or independent checks.
 
-Results do not depend on the size of the function values. A slice that is zero up
-to rounding has no roots. This cannot be detected for the difference of two nearly
-equal models, where only noise is left, so check its size before you look for roots.
+Results do not depend on the size of the function values. `Slice()` and `Integrate()` store
+exact zeros when everything cancels up to rounding, so the result has no roots. This cannot
+be detected for the difference of two nearly equal models, or for a function that cancels
+by itself, where only noise is left. Check the size before you look for roots.
 
 For `ChebyshevSpline`, roots are found per-piece and merged with deduplication
 near knot boundaries. A knot where adjacent pieces have opposite signs is also

@@ -131,80 +131,96 @@ internal static class TensorTrainExtrude
     }
 
     /// <summary>
-    /// Contract a TT coefficient core along <paramref name="dim"/> at <paramref name="value"/>.
-    /// Converts the target core to value space, evaluates the barycentric interpolant at
-    /// <paramref name="value"/> to produce a matrix M of shape (rL, rR), then absorbs M
-    /// into the right neighbor (or left neighbor for the rightmost core).
+    /// Fix dimension <paramref name="dim"/> at <paramref name="value"/> by barycentric interpolation.
     /// Mirror of Python's <c>_slice_tt_core</c>.
     /// </summary>
     internal static TensorTrainKernel.TtCore[] SliceCores(
         TensorTrainKernel.TtCore[] coeffCores, int dim, double value, double[] nodes)
     {
-        var coeffCore = coeffCores[dim];
-        var valueCore = TensorTrainKernel.CoeffCoreToValueCore(coeffCore);
-        int rL = valueCore.RLeft, n = valueCore.NNodes, rR = valueCore.RRight;
-
         var (exactIdx, basis) = BarycentricKernel.InterpolationBasis(value, nodes);
-        int matrixLength = TensorShape.Length([rL, rR], nameof(SliceCores));
-        double[] M = new double[matrixLength];
-        if (exactIdx >= 0)
+        if (basis is null)
         {
-            // Fast path: value coincides with a node — just take a slice.
-            for (int i = 0; i < rL; i++)
-                for (int k = 0; k < rR; k++)
-                    M[i * rR + k] = valueCore[i, exactIdx, k];
+            basis = new double[nodes.Length];
+            basis[exactIdx] = 1.0;
         }
-        else
-        {
-            for (int i = 0; i < rL; i++)
-                for (int k = 0; k < rR; k++)
+        return ContractCore(coeffCores, dim, basis);
+    }
+
+    /// <summary>
+    /// Sum the values along <paramref name="dim"/> with the given weights. The matrix that replaces
+    /// the core is absorbed into the right neighbor, or into the left one for the last core.
+    /// </summary>
+    internal static TensorTrainKernel.TtCore[] ContractCore(
+        TensorTrainKernel.TtCore[] coeffCores, int dim, double[] weights)
+    {
+        double[,] M = Calculus.IntegrateTtAlongDim(
+            TensorTrainKernel.CoeffCoreToValueCore(coeffCores[dim]), weights);
+        double[,] errors = Calculus.IntegrateTtAlongDim(
+            FiberSizes(coeffCores[dim], ExtrudeSlice.RoundingLevel), ExtrudeSlice.ErrorWeights(weights));
+
+        bool last = dim == coeffCores.Length - 1;
+        int kept = last ? dim - 1 : dim + 1;
+        var neighbor = coeffCores[kept];
+        var sizes = FiberSizes(neighbor, 1.0);
+        var absorbed = last ? AbsorbRight(neighbor, M) : AbsorbLeft(M, neighbor);
+        ExtrudeSlice.ClearRounding(
+            absorbed.Data, (last ? AbsorbRight(sizes, errors) : AbsorbLeft(errors, sizes)).Data);
+
+        var result = new List<TensorTrainKernel.TtCore>();
+        for (int k = 0; k < coeffCores.Length; k++)
+            if (k != dim)
+                result.Add(k == kept ? absorbed : coeffCores[k].Copy());
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// Replace every coefficient by <paramref name="level"/> times the sum of the absolute values in
+    /// its fiber, which bounds the values of that Chebyshev series.
+    /// </summary>
+    private static TensorTrainKernel.TtCore FiberSizes(TensorTrainKernel.TtCore core, double level)
+    {
+        var result = new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, core.RRight);
+        for (int i = 0; i < core.RLeft; i++)
+            for (int k = 0; k < core.RRight; k++)
+            {
+                double size = 0;
+                for (int j = 0; j < core.NNodes; j++)
+                    size += level * Math.Abs(core[i, j, k]);
+                for (int j = 0; j < core.NNodes; j++)
+                    result[i, j, k] = size;
+            }
+        return result;
+    }
+
+    /// <summary><c>result[l, j, s] = Σ_r M[l, r] * core[r, j, s]</c>.</summary>
+    private static TensorTrainKernel.TtCore AbsorbLeft(double[,] M, TensorTrainKernel.TtCore core)
+    {
+        var result = new TensorTrainKernel.TtCore(M.GetLength(0), core.NNodes, core.RRight);
+        for (int l = 0; l < result.RLeft; l++)
+            for (int j = 0; j < result.NNodes; j++)
+                for (int s = 0; s < result.RRight; s++)
                 {
-                    double s = 0;
-                    for (int j = 0; j < n; j++) s += basis![j] * valueCore[i, j, k];
-                    M[i * rR + k] = s;
+                    double sum = 0;
+                    for (int r = 0; r < core.RLeft; r++)
+                        sum += M[l, r] * core[r, j, s];
+                    result[l, j, s] = sum;
                 }
-        }
+        return result;
+    }
 
-        int d = coeffCores.Length;
-        var result = new TensorTrainKernel.TtCore[d - 1];
-
-        if (dim < d - 1)
-        {
-            // Absorb M into right neighbor: newNeighbor[l, j, s] = sum_r M[l, r] * neighbor[r, j, s]
-            var neighbor = coeffCores[dim + 1];
-            int n2 = neighbor.NNodes, rR2 = neighbor.RRight;
-            var newNeighbor = new TensorTrainKernel.TtCore(rL, n2, rR2);
-            for (int i = 0; i < rL; i++)
-                for (int j = 0; j < n2; j++)
-                    for (int k = 0; k < rR2; k++)
-                    {
-                        double s = 0;
-                        for (int r = 0; r < rR; r++)
-                            s += M[i * rR + r] * neighbor[r, j, k];
-                        newNeighbor[i, j, k] = s;
-                    }
-            for (int k = 0; k < dim; k++) result[k] = coeffCores[k].Copy();
-            result[dim] = newNeighbor;
-            for (int k = dim + 2; k < d; k++) result[k - 1] = coeffCores[k].Copy();
-        }
-        else
-        {
-            // Rightmost core: absorb M into left neighbor.
-            var neighbor = coeffCores[dim - 1];
-            int rLp = neighbor.RLeft, np = neighbor.NNodes;
-            var newNeighbor = new TensorTrainKernel.TtCore(rLp, np, rR);
-            for (int i = 0; i < rLp; i++)
-                for (int j = 0; j < np; j++)
-                    for (int k = 0; k < rR; k++)
-                    {
-                        double s = 0;
-                        for (int r = 0; r < rL; r++)
-                            s += neighbor[i, j, r] * M[r * rR + k];
-                        newNeighbor[i, j, k] = s;
-                    }
-            for (int k = 0; k < dim - 1; k++) result[k] = coeffCores[k].Copy();
-            result[dim - 1] = newNeighbor;
-        }
+    /// <summary><c>result[l, j, s] = Σ_r core[l, j, r] * M[r, s]</c>.</summary>
+    private static TensorTrainKernel.TtCore AbsorbRight(TensorTrainKernel.TtCore core, double[,] M)
+    {
+        var result = new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, M.GetLength(1));
+        for (int l = 0; l < result.RLeft; l++)
+            for (int j = 0; j < result.NNodes; j++)
+                for (int s = 0; s < result.RRight; s++)
+                {
+                    double sum = 0;
+                    for (int r = 0; r < core.RRight; r++)
+                        sum += core[l, j, r] * M[r, s];
+                    result[l, j, s] = sum;
+                }
         return result;
     }
 }

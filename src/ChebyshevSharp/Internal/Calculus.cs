@@ -143,17 +143,16 @@ internal static class Calculus
     /// Uses companion matrix eigenvalue method.
     /// </summary>
     /// <param name="model">The one-dimensional interpolant.</param>
-    /// <param name="scale">Size of the values whose rounding errors the model carries.</param>
-    internal static double[] Roots1D(ChebyshevApproximation model, double scale) =>
-        RealRoots(TrimmedCoefficients(model, scale), model.DomainStorage[0]);
+    internal static double[] Roots1D(ChebyshevApproximation model) =>
+        RealRoots(TrimmedCoefficients(model), model.DomainStorage[0]);
 
     /// <summary>
     /// Chebyshev coefficients without the trailing ones that are only rounding noise.
     /// </summary>
-    private static double[] TrimmedCoefficients(ChebyshevApproximation model, double scale)
+    private static double[] TrimmedCoefficients(ChebyshevApproximation model)
     {
         double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(model.TensorValuesStorage!);
-        double noise = Math.Max(1e-15 * scale, 1e-13 * coeffs.Max(Math.Abs));
+        double noise = 1e-13 * coeffs.Max(Math.Abs);
         int n = coeffs.Length;
         while (n > 1 && Math.Abs(coeffs[n - 1]) <= noise)
             n--;
@@ -216,12 +215,12 @@ internal static class Calculus
     /// Find min or max of a 1-D Chebyshev interpolant.
     /// </summary>
     internal static (double value, double location) Optimize1D(
-        ChebyshevApproximation model, double scale, string mode)
+        ChebyshevApproximation model, string mode)
     {
         double[] domain = model.DomainStorage[0];
 
         // Critical points: roots of the derivative
-        double[] critical = RealRoots(Differentiate(TrimmedCoefficients(model, scale)), domain);
+        double[] critical = RealRoots(Differentiate(TrimmedCoefficients(model)), domain);
 
         // Candidates: critical points + domain endpoints
         double a = domain[0], b = domain[1];

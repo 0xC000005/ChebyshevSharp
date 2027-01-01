@@ -30,7 +30,6 @@ public class ChebyshevTT
     private double _buildTime;
     private int _totalBuildEvals;
     private double? _cachedErrorEstimate;
-    private double _sourceScale;  // Scale of the tensor train that this one is a slice of, or 0.
     private string? _descriptor;
     private readonly int _maxDerivativeOrder = 2;
     private int[] _dimOrder = Array.Empty<int>();
@@ -762,54 +761,23 @@ public class ChebyshevTT
             weightsPerStorage[sp] = w;
         }
 
-        // Per-integrated-dim contraction: coefficient core -> value core -> M_k.
-        var contracted = new Dictionary<int, double[,]>();
-        foreach (int sp in sortedStoragePos)
-        {
-            var valueCore = Internal.TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![sp]);
-            contracted[sp] = Internal.Calculus.IntegrateTtAlongDim(valueCore, weightsPerStorage[sp]);
-        }
-
         if (sortedStoragePos.Length == _numDimensions)
         {
-            // Full integration: chain-multiply all M_k matrices left-to-right.
-            // contracted[sortedStoragePos[0]] is shape (rL_0=1, rR_0); after all multiplications,
-            // result is (1, 1).
-            double[,] result = contracted[sortedStoragePos[0]];
-            for (int i = 1; i < sortedStoragePos.Length; i++)
-                result = MatMul(result, contracted[sortedStoragePos[i]]);
-            return result[0, 0];
+            double[,]? result = null;
+            foreach (int sp in sortedStoragePos)
+            {
+                var M = Internal.Calculus.IntegrateTtAlongDim(
+                    Internal.TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![sp]), weightsPerStorage[sp]);
+                result = result is null ? M : MatMul(result, M);
+            }
+            return result![0, 0];
         }
 
-        // Partial integration: walk the TT chain, absorbing each contracted
-        // matrix into a neighboring kept core's left rank dim (Python
-        // tensor_train.py:1582-1608).
+        // Highest position first, so that the lower positions stay valid.
         var integratedSet = new HashSet<int>(sortedStoragePos);
-        var newCores = new List<Internal.TensorTrainKernel.TtCore>();
-        double[,]? pending = null;
-
-        for (int k = 0; k < _numDimensions; k++)
-        {
-            if (integratedSet.Contains(k))
-            {
-                var M = contracted[k];
-                if (pending != null) M = MatMul(pending, M);
-                pending = M;
-                continue;
-            }
-            // k is a kept storage position — absorb any pending matrix into this core's left rank.
-            var core = _coeffCores![k].Copy();
-            if (pending != null)
-            {
-                core = AbsorbLeft(pending, core);
-                pending = null;
-            }
-            newCores.Add(core);
-        }
-
-        // Trailing pending: absorb into the last kept core's right rank.
-        if (pending != null && newCores.Count > 0)
-            newCores[newCores.Count - 1] = AbsorbRight(newCores[newCores.Count - 1], pending);
+        var newCores = _coeffCores!;
+        foreach (int sp in sortedStoragePos.Reverse())
+            newCores = TensorTrainExtrude.ContractCore(newCores, sp, weightsPerStorage[sp]);
 
         // Construct result TT.
         int[] keptStoragePositions = Enumerable.Range(0, _numDimensions)
@@ -828,63 +796,9 @@ public class ChebyshevTT
         for (int i = 0; i < sortedSurvivors.Length; i++) dimIndex[sortedSurvivors[i]] = i;
         var newDimOrder = survivingOrigDims.Select(d => dimIndex[d]).ToArray();
 
-        var partialResult = BuildResultFromCores(newCores.ToArray(), newDomain, newNNodes);
+        var partialResult = BuildResultFromCores(newCores, newDomain, newNNodes);
         partialResult._dimOrder = newDimOrder;
         return partialResult;
-    }
-
-    /// <summary>
-    /// Matrix-times-core contraction along the core's left rank dim:
-    /// <c>result[l, j, s] = Σ_r M[l, r] * core[r, j, s]</c>.
-    /// Used by partial Integrate to absorb a pending matrix into the next kept core.
-    /// </summary>
-    private static Internal.TensorTrainKernel.TtCore AbsorbLeft(
-        double[,] M, Internal.TensorTrainKernel.TtCore core)
-    {
-        int newRLeft = M.GetLength(0);
-        int absorbed = M.GetLength(1);
-        if (absorbed != core.RLeft)
-            throw new ArgumentException(
-                $"AbsorbLeft shape mismatch: M is ({newRLeft}, {absorbed}); core.RLeft={core.RLeft}");
-        int n = core.NNodes, rR = core.RRight;
-        var result = new Internal.TensorTrainKernel.TtCore(newRLeft, n, rR);
-        for (int l = 0; l < newRLeft; l++)
-            for (int j = 0; j < n; j++)
-                for (int s = 0; s < rR; s++)
-                {
-                    double acc = 0;
-                    for (int r = 0; r < absorbed; r++)
-                        acc += M[l, r] * core[r, j, s];
-                    result[l, j, s] = acc;
-                }
-        return result;
-    }
-
-    /// <summary>
-    /// Core-times-matrix contraction along the core's right rank dim:
-    /// <c>result[l, j, r] = Σ_s core[l, j, s] * M[s, r]</c>.
-    /// Used by partial Integrate to absorb a trailing pending matrix into the last kept core.
-    /// </summary>
-    private static Internal.TensorTrainKernel.TtCore AbsorbRight(
-        Internal.TensorTrainKernel.TtCore core, double[,] M)
-    {
-        int absorbed = M.GetLength(0);
-        int newRRight = M.GetLength(1);
-        if (absorbed != core.RRight)
-            throw new ArgumentException(
-                $"AbsorbRight shape mismatch: core.RRight={core.RRight}; M is ({absorbed}, {newRRight})");
-        int rL = core.RLeft, n = core.NNodes;
-        var result = new Internal.TensorTrainKernel.TtCore(rL, n, newRRight);
-        for (int l = 0; l < rL; l++)
-            for (int j = 0; j < n; j++)
-                for (int r = 0; r < newRRight; r++)
-                {
-                    double acc = 0;
-                    for (int s = 0; s < absorbed; s++)
-                        acc += core[l, j, s] * M[s, r];
-                    result[l, j, r] = acc;
-                }
-        return result;
     }
 
     /// <summary>
@@ -933,18 +847,6 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Size of the values whose rounding errors this model carries: the norm of all
-    /// coefficients, here or in the tensor train that this one is a slice of.
-    /// </summary>
-    private double Scale()
-    {
-        if (_sourceScale > 0) return _sourceScale;
-        var cores = (TensorTrainKernel.TtCore[])_coeffCores!.Clone();
-        TensorTrainKernel.OrthRightSweep(cores, 0);
-        return cores[0].Data.Aggregate(0.0, double.Hypot);
-    }
-
-    /// <summary>
     /// Build a 1-D ChebyshevApproximation from this 1-D TT. Uses ToDense() to
     /// extract the values vector (which already applies the inverse permutation
     /// so values are in user frame), then constructs a ChebyshevApproximation
@@ -963,14 +865,11 @@ public class ChebyshevTT
         double[] values = ToDense();
         double a = _domain[0][0];
         double b = _domain[0][1];
-        var model = ChebyshevApproximation.FromValues(
+        return ChebyshevApproximation.FromValues(
             values,
             numDimensions: 1,
             domain: new[] { new[] { a, b } },
             nNodes: new[] { _nNodes[0] });
-        // Rounding errors of a tensor train are up to 4e-15 of its norm, more than a dense model's.
-        model.SourceScale = 10 * _sourceScale;
-        return model;
     }
 
     /// <summary>
@@ -1435,7 +1334,6 @@ public class ChebyshevTT
             newDimOrder[k] = newDimIndex[survivingOrigDims[k]];
 
         var sliced = BuildResultFromCores(newCores, newDomain, newNNodes);
-        sliced._sourceScale = Scale();
         sliced._dimOrder = newDimOrder;
         return sliced;
     }
@@ -2272,7 +2170,6 @@ public class ChebyshevTT
         copy.Method = Method;
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
-        copy._sourceScale = _sourceScale;
         copy.CrossDiagnostics = CrossDiagnostics;
         copy._descriptor = _descriptor;
         copy._dimOrder = (int[])_dimOrder.Clone();
