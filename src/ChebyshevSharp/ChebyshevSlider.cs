@@ -603,8 +603,6 @@ public class ChebyshevSlider
         result.DimToSlide = BuildDimToSlide(newPartitionArr);
         result.Built = true;
         result.BuildTime = 0.0;
-        // Derivative ids are not copied, because the result has fewer dimensions.
-        result.Descriptor = Descriptor;
         result._constructorType = _constructorType;
         return result;
     }

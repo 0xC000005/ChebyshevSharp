@@ -360,26 +360,3 @@ public class TestSliderIntegrateValidation
             slider.Integrate(new[] { (-2.0, 2.0) }));
     }
 }
-
-// ======================================================================
-// TestSliderIntegrateErgonomics (Phase 5)
-// ======================================================================
-
-public class TestSliderIntegrateErgonomics
-{
-    [Fact]
-    public void Test_descriptor_preserved_on_partial_result()
-    {
-        static double F(double[] x) => x[0] + x[1];
-        var slider = new ChebyshevSlider(
-            F,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 4, 4 },
-            new[] { new[] { 0 }, new[] { 1 } },
-            new[] { 0.0, 0.0 });
-        slider.Build();
-        slider.Descriptor = "source";
-        var result = slider.IntegrateOut(0);
-        Assert.Equal("source", result.Descriptor);
-    }
-}

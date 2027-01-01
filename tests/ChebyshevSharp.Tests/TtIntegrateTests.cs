@@ -215,19 +215,6 @@ public class TestTtPartialIntegrate
     }
 
     [Fact]
-    public void Test_descriptor_preserved_on_partial_result()
-    {
-        static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 4, 4 });
-        tt.Build(seed: 42);
-        tt.Descriptor = "source";
-        var result = tt.IntegrateOut(0);
-        Assert.Equal("source", result.Descriptor);
-    }
-
-    [Fact]
     public void Test_partial_eval_works_recursively()
     {
         // Result of partial integrate must be a fully-functional TT:

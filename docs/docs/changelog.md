@@ -56,6 +56,8 @@ These changes give other results or behave differently **without a compile error
   `Slice` and `Extrude` of a tensor train throw `ArgumentException` for every invalid argument, like
   the other classes. They used to throw `ArgumentOutOfRangeException` or `InvalidOperationException`
   for some. A dense model with a null function throws when you create it, not in `Build()`.
+- **Descriptors.** Partial integrals of a tensor train or slider start without one, like every other
+  derived model. A reordered tensor train keeps it.
 - **`AutoKnots` without a descriptor** leaves `Descriptor` null. It used to be an empty string.
 
 | Old call | New call |
@@ -231,7 +233,7 @@ These changes give other results or behave differently **without a compile error
 - SVD builds, sums and roundings of tensor trains keep their accuracy for very small and very large
   values.
 - TT-Cross keeps weak interactions when the tolerance is below 1e-12.
-- Derived tensor trains keep the descriptor and the derivative limit. A sum or difference keeps
+- Derived tensor trains keep the derivative limit. A sum or difference keeps
   the larger `maxRank`.
 - `Extrude()` on a reordered tensor train rejects an axis that is out of range.
 - Integrating a tensor train over an empty list of dimensions gives an independent model. Changing it

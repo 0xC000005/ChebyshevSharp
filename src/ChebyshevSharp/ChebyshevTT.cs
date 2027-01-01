@@ -1056,7 +1056,6 @@ public class ChebyshevTT
             totalBuildEvals: 0,
             maxDerivativeOrder: MaxDerivativeOrder);
         tt.Method = Method;
-        tt.Descriptor = Descriptor;
         return tt;
     }
 
@@ -1588,6 +1587,7 @@ public class ChebyshevTT
                 "Reorder bubble-sort failed to converge to target permutation");
 
         var result = BuildResultFromCores(cores, domain, nNodes, Math.Max(rank, _maxRank));
+        result.Descriptor = Descriptor;
         result._dimOrder = (int[])newOrder.Clone();
         return result;
     }
