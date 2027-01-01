@@ -496,8 +496,6 @@ public class TestFromValuesApprox
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
 
-        // Python test uses vectorized_eval_multi with multiple points and single deriv order
-        // In our API that is EvalMulti with multiple points
         double[] ra = a.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
         double[] rb = b.EvalMulti(new[] { 0.1 }, new[] { new[] { 0 } });
         Assert.Equal(ra[0], rb[0]);

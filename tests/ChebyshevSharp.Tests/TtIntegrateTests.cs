@@ -76,7 +76,7 @@ public class TestTtFullIntegrate
     [Fact]
     public void Test_dims_order_invariance()
     {
-        // integrate(dims=[0, 1]) == integrate(dims=[1, 0]).
+        // IntegrateOut(0, 1) should equal IntegrateOut(1, 0).
         static double F(double[] x) => Math.Sin(x[0]) + Math.Cos(x[1]) + x[2];
         var ttA = new ChebyshevTT(F,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },

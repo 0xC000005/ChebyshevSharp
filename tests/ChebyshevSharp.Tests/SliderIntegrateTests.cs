@@ -149,8 +149,7 @@ public class TestSliderPartialIntegrate
     [Fact]
     public void Test_full_partial_consistency()
     {
-        // Joint integrate(dims=[0, 1, 2]) should equal
-        // step1=integrate(dims=[0, 1]) then step2=integrate(dims=[0]).
+        // Integrate() should equal IntegrateOut(0, 1) followed by Integrate().
         static double F(double[] x) =>
             Math.Sin(x[0]) + Math.Cos(x[1]) + x[2] * x[2];
         var sliderA = new ChebyshevSlider(

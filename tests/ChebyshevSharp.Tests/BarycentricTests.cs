@@ -204,7 +204,7 @@ public class TestEvalMethods
     }
 
     [Fact]
-    public void Test_vectorized_eval_batch()
+    public void Test_eval_batch()
     {
         var cheb = TestFixtures.ChebBs5D;
         double[][] points =
@@ -605,7 +605,6 @@ public class TestCoverageGaps
     [Fact]
     public void Test_eval_before_build_raises()
     {
-        // eval() before build() should raise InvalidOperationException.
         static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
@@ -613,9 +612,8 @@ public class TestCoverageGaps
     }
 
     [Fact]
-    public void Test_vectorized_eval_multi_before_build_raises()
+    public void Test_eval_multi_before_build_raises()
     {
-        // vectorized_eval_multi() before build() should raise InvalidOperationException.
         static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, [new[] { -1.0, 1.0 }], [5]);
         Assert.Throws<InvalidOperationException>(() =>
