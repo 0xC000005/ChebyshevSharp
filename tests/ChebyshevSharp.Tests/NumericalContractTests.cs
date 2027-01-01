@@ -175,6 +175,40 @@ public class NumericalContractTests
         Assert.Throws<ArgumentException>(() => new ChebyshevApproximation((_, _) => 0, 2,
             [[-1, 1], [-1, 1]], new int?[] { 0, null }, errorThreshold: 1e-4));
 
+    [Theory]
+    [InlineData(1e-16)]
+    [InlineData(1e-200)]
+    [InlineData(1e160)]
+    public void CrossBuildDoesNotDependOnFunctionScale(double scale)
+    {
+        static double F(double[] x) => Math.Exp(0.4 * x[0] * x[1]) + Math.Sin(x[1] + 2 * x[2]) * x[0];
+        var fit = new ChebyshevTT(x => scale * F(x), 3, [[-1, 1], [-1, 1], [-1, 1]], [9, 9, 9],
+            maxRank: 8, tolerance: 1e-8);
+        fit.Build(false, 1);
+        double[] point = [0.3, -0.7, 0.6];
+        Assert.Equal("tolerance", fit.CrossDiagnostics!.StopReason);
+        Assert.Equal(F(point), fit.Eval(point) / scale, 1e-4);
+    }
+
+    [Theory]
+    [InlineData(6, 3)]
+    [InlineData(3, 6)]
+    [InlineData(4, 4)]
+    public void FactorizationsReconstructAtExtremeScales(int rows, int columns)
+    {
+        var unit = MathNet.Numerics.LinearAlgebra.Double.DenseMatrix.Create(
+            rows, columns, (i, j) => Math.Cos(1 + 3 * i + 5 * j * j));
+        foreach (double scale in new[] { 1e-170, 1e-20, 1.0, 1e170 })
+        {
+            var a = unit * scale;
+            var (u, s, vt) = Internal.MatrixFactorization.ThinSvd(a);
+            var (q, r) = Internal.MatrixFactorization.ReducedQr(a);
+            var svdError = (u.Multiply(s[0] / scale) * (vt.MapIndexed((i, _, v) => v * (s[i] / s[0])))) - unit;
+            Assert.True(svdError.Enumerate().Max(Math.Abs) < 1e-13);
+            Assert.True((q * (r / scale) - unit).Enumerate().Max(Math.Abs) < 1e-13);
+        }
+    }
+
     [Fact]
     public void WeakRankTwoModeSurvivesTightTolerance()
     {
