@@ -897,8 +897,6 @@ public class ChebyshevTT
 
         // Sort descending by dim index so that each sequential Slice call sees
         // valid user-frame indices even after earlier dims are removed.
-        // This mirrors the Python approach of sorting by descending storage
-        // position in tensor_train.py:2078.
         var sortedParams = ((int dimIndex, double value)[])sliceParams.Clone();
         Array.Sort(sortedParams, (a, b) => b.dimIndex.CompareTo(a.dimIndex));
 
@@ -1244,7 +1242,7 @@ public class ChebyshevTT
         else
         {
             // Non-identity path: append the new core at storage end; encode
-            // user's dim via _dimOrder (mirrors Python tensor_train.py:1793-1804).
+            // user's dim via _dimOrder.
             int storagePos = _numDimensions; // append at end
             newCores = TensorTrainExtrude.ExtrudeCores(_coeffCores!, storagePos, newN);
             newDomainArr = new double[_numDimensions + 1][];

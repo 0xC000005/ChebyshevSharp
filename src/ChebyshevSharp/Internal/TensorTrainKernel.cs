@@ -906,7 +906,6 @@ internal static class TensorTrainKernel
 
     /// <summary>
     /// QR-orthogonalize core_k from the left; absorb R into core_{k+1}.
-    /// Mirror of Python's _orth_left_core (tensor_train.py:695).
     /// </summary>
     internal static (TtCore NewCk, TtCore NewCk1) OrthLeftCore(TtCore coreK, TtCore coreK1)
     {
@@ -948,7 +947,6 @@ internal static class TensorTrainKernel
 
     /// <summary>
     /// LQ-orthogonalize core_k from the right; absorb L into core_{k-1}.
-    /// Mirror of Python's _orth_right_core (tensor_train.py:717).
     /// Implemented via QR on the transposed unfolding.
     /// </summary>
     internal static (TtCore NewCkm1, TtCore NewCk) OrthRightCore(TtCore coreKm1, TtCore coreK)

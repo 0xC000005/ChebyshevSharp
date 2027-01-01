@@ -2054,7 +2054,11 @@ public class ChebyshevSpline
     /// <summary>True if <see cref="Build"/>/<see cref="FromValues"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => Built;
 
-    /// <summary>Returns one of: "function" (Build), "from_values" (FromValues factory), "load" (Load), or "clone" (Clone).</summary>
+    /// <summary>
+    /// How this spline was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
+    /// "load", "clone", or "function" for everything else. Sums, slices and other derived splines
+    /// also report "function".
+    /// </summary>
     public string GetConstructorType() => _constructorType;
 
     /// <summary>Node counts of each piece: one array per piece, in the order of <see cref="GetEvaluationPoints"/>.</summary>

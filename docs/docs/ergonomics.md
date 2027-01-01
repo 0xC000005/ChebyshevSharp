@@ -72,7 +72,7 @@ string how = approx.GetConstructorType();
 int[] ns = approx.GetUsedNs();                // Spline: int[][], one array per piece
 int maxOrder = approx.GetMaxDerivativeOrder();
 double? thr = approx.GetErrorThreshold();    // Approx/Spline only
-double[][]? sp = approx.GetSpecialPoints();   // Approx/Spline only
+double[][]? sp = approx.GetSpecialPoints();   // Spline: its knots. Dense: normally null
 int n = approx.GetNumEvaluationPoints();
 double[] pts = approx.GetEvaluationPoints();  // length = n × ndim, row-major
 ```

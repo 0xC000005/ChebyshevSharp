@@ -138,9 +138,7 @@ public class ChebyshevApproximation
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
-#pragma warning disable CS0649  // Used by future Clone() and JSON round-trip
     private double[][]? _specialPoints;
-#pragma warning restore CS0649
 
     /// <summary>Internal hook for AdaptiveBuild to seed the error-estimate cache after each iteration.</summary>
     internal void SetCachedErrorEstimate(double value) => _cachedErrorEstimate = value;
@@ -154,7 +152,7 @@ public class ChebyshevApproximation
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
-    /// <param name="deferBuild">If true, skip eager node materialization. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
+    /// <param name="deferBuild">If true, compute the nodes when they are first needed instead of in the constructor.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
@@ -1448,7 +1446,11 @@ public class ChebyshevApproximation
     /// <summary>True if <see cref="Build"/>/<see cref="FromValues"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => _isConstructionFinished;
 
-    /// <summary>Returns one of: "function" (Build), "from_values" (FromValues factory), "load" (Load), "clone" (Clone).</summary>
+    /// <summary>
+    /// How this model was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
+    /// "load", "clone", or "function" for everything else. Sums, slices and other derived models
+    /// also report "function".
+    /// </summary>
     public string GetConstructorType() => _constructorType;
 
     /// <summary>Per-dimension Chebyshev node counts actually used. After auto-N construction, these are the resolved values.</summary>
@@ -1510,14 +1512,15 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
-    /// Get special points (e.g., knots or singularities) used in construction.
+    /// Special points read from a saved file that contains them. This class does not use or create
+    /// any, so this is normally null. <see cref="ChebyshevSpline.GetSpecialPoints"/> returns the knots of a spline.
     /// </summary>
-    /// <returns>Special points per dimension, or null if not applicable.</returns>
+    /// <returns>Special points per dimension, or null.</returns>
     public double[][]? GetSpecialPoints() => Internal.CloneHelpers.DeepCopy(_specialPoints);
 
     /// <summary>
     /// Populate this interpolant's tensor values from a precomputed flat array.
-    /// Used after constructing with <c>deferBuild: true</c>. Performs the same
+    /// Call it instead of <see cref="Build"/>. Performs the same
     /// numerical pre-computation as the <see cref="FromValues"/> factory.
     /// <see cref="Function"/> becomes null, so a later <see cref="Build"/> cannot replace the values.
     /// </summary>

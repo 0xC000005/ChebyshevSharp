@@ -1431,7 +1431,10 @@ public class ChebyshevSlider
     /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => _isConstructionFinished;
 
-    /// <summary>Returns one of: "function" (Build), "load" (Load), or "clone" (Clone).</summary>
+    /// <summary>
+    /// How this slider was made: "load", "clone", or "function" for everything else.
+    /// <see cref="Integrate"/> over some of the axes keeps the label of its source.
+    /// </summary>
     public string GetConstructorType() => _constructorType;
 
     /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
