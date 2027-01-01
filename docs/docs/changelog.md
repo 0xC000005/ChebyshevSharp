@@ -105,6 +105,8 @@ how-to guides, and API reference.
 - Progress reports count every evaluation once and never go backwards. The count restarted in
   each round of an automatic build and in `AutoKnots`, left out accuracy checks, and could
   arrive out of order with `nWorkers`. `WithAutoOrder` counts sweeps over all its builds.
+  .NET's `Progress<int>` can still reorder them in a console program. Implement
+  `IProgress<int>` yourself to avoid that.
 - `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work before the spline is
   built, so you know where to sample for `SetOriginalFunctionValues()`. With automatic node
   counts they throw `InvalidOperationException` until `Build()` has run. The count used to be 0.

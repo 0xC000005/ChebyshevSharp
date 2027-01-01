@@ -51,15 +51,21 @@ Automatic node counts and `AutoKnots` decide as they go how many evaluations the
 For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`. `WithAutoOrder` counts the sweeps of all its builds together. TT-SVD does not report progress.
 
 ```csharp
-var counter = new Progress<int>(n => Console.Write($"\r{n} evaluations done"));
+class Counter : IProgress<int>
+{
+    public void Report(int n) => Console.Write($"\r{n} evaluations done");
+}
+
 var ap = new ChebyshevApproximation(
     function: F,
     numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 32, 32 },
-    progress: counter);
+    progress: new Counter());
 ap.Build();
 ```
+
+In a console program, .NET's own `Progress<int>` runs your callback on thread-pool threads. Calls can then arrive out of order, and the last one may not show the total. In a desktop app it runs them in order on the UI thread.
 
 With `nWorkers`, reports are made one at a time, so a slow callback slows the build.
 
