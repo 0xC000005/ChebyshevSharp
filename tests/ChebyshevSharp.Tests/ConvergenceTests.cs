@@ -67,6 +67,28 @@ public class ConvergenceTests
         Assert.Equal(9 + 36 + 72 + 144 + 1, fit.NEvaluations);
     }
 
+    private static double T24(double x) => Math.Cos(24 * Math.Acos(Math.Clamp(x, -1, 1)));
+
+    [Theory]
+    [InlineData("one axis", 1)]
+    [InlineData("product", 2)]
+    [InlineData("zero at first probe", 1)]
+    public void AliasedModesAreNotAccepted(string kind, int dim)
+    {
+        // T24 equals 1 at every root of T3 and T6, so both grids see a constant.
+        double F(double[] x) => kind switch
+        {
+            "product" => T24(x[0]) * T24(x[1]),
+            "zero at first probe" => (x[0] + 0.357998918959666) * (T24(x[0]) - 1),
+            _ => T24(x[0]),
+        };
+        var fit = new ChebyshevApproximation((p, _) => F(p.Select(a => (a - 4) / 2).ToArray()), dim,
+            Enumerable.Repeat(new[] { 2.0, 6.0 }, dim).ToArray(), errorThreshold: 1e-6, maxN: 48);
+        fit.Build(false);
+        foreach (double x in new[] { -0.9, 0.1, 0.55 })
+            Assert.Equal(F([x, x]), fit.Eval(Enumerable.Repeat(4 + 2 * x, dim).ToArray()), 1e-5);
+    }
+
     [Fact]
     public void MixedProbeRefinesTheSmallerGridFirst()
     {
