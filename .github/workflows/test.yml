@@ -45,11 +45,21 @@ jobs:
       - name: Pack with package validation
         run: dotnet pack src/ChebyshevSharp --configuration Release --no-build --output artifacts/packages
 
+      - name: Run the quick start against the package
+        run: scripts/check-package.sh artifacts/packages
+
       - name: Install DocFX
         run: dotnet tool install --global docfx --version 2.78.5
 
       - name: Build docs
-        run: docfx docs/docfx.json --warningsAsErrors
+        run: |
+          docfx docs/docfx.json --warningsAsErrors
+          rm docs/_site/manifest.json
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: docs/_site
 
   test:
     name: .NET ${{ matrix.version }} tests
@@ -75,9 +85,10 @@ jobs:
         run: dotnet build $TEST_PROJECT --no-restore
 
       - name: Run tests
-        # Only the library counts towards coverage. Measuring the example pricers as well makes their tests much slower.
+        # Coverage makes the tests about five times slower, so measure it once. Only the library counts.
         run: >-
-          dotnet test $TEST_PROJECT --no-build --verbosity normal --collect:"XPlat Code Coverage" --
+          dotnet test $TEST_PROJECT --no-build --verbosity normal
+          ${{ matrix.version == '10.0' && '--collect:"XPlat Code Coverage"' || '' }} --
           RunConfiguration.DisableParallelization=true
           "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[ChebyshevSharp]*"
 
@@ -104,6 +115,22 @@ jobs:
         run: >-
           dotnet test tests/ChebyshevSharp.Tests --configuration Release
           --filter "FullyQualifiedName~EvaluationKernelTests|FullyQualifiedName~SavingTests|FullyQualifiedName~TtCrossTests|FullyQualifiedName~SobolIndicesTests|FullyQualifiedName~CalculusTests"
+
+  deploy:
+    name: Deploy docs
+    if: github.ref == 'refs/heads/main'
+    needs: all-tests
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   all-tests:
     name: All Tests Passed

@@ -43,14 +43,16 @@ Property tests live in `tests/ChebyshevSharp.Tests/PropertyTests.cs` and run
 with the normal xUnit suite. They use deterministic FsCheck seeds and small
 grids so failures are reproducible and fast to debug.
 
-Mutation testing runs on pull requests that change C# library or test sources, and can
-be started manually. It skips the `Finance` tests, which exercise the example
-apps. To run it locally:
+Mutation testing runs in four parallel jobs on pull requests that change C# library or test
+sources, and skips the files that did not change. Before a release, start the workflow by hand
+to test everything. It leaves out the `Finance` tests,
+which exercise the example apps. To run it locally:
 
 ```bash
 dotnet tool install --global dotnet-stryker --version 5.2.0
 cd tests/ChebyshevSharp.Tests
-dotnet stryker
+dotnet stryker                      # everything
+dotnet stryker --since:origin/main  # only the files you changed
 ```
 
 The workflow mutates tensor shape arithmetic, calculus, slicing and extrusion,
@@ -65,8 +67,10 @@ interpolation accuracy.
 
 Publishing to NuGet is tied to GitHub releases. The publish workflow verifies
 that the release tag, such as `v0.13.2`, matches the `<Version>` in
-`src/ChebyshevSharp/ChebyshevSharp.csproj` before restore, build, test, pack, and
-`dotnet nuget push`. Documentation-only changes normally do not need a package
+`src/ChebyshevSharp/ChebyshevSharp.csproj`, tests the code, runs the quick start against the
+packed library, and only then publishes. nuget.org trusts the workflow through
+[trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), so no API key
+is stored. Documentation-only changes normally do not need a package
 version bump unless they change NuGet-visible metadata or package contents.
 
 ## Documentation Source Checks

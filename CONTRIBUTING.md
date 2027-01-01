@@ -94,7 +94,8 @@ Mutation testing uses Stryker.NET for high-risk numerical paths:
 ```bash
 dotnet tool install --global dotnet-stryker --version 5.2.0
 cd tests/ChebyshevSharp.Tests
-dotnet stryker
+dotnet stryker                      # everything
+dotnet stryker --since:origin/main  # only the files you changed
 ```
 
 Stryker fails below 75% overall. The green target is 90%. Three previous
@@ -102,8 +103,8 @@ runs cleared 75% on narrower scopes. Raise the floor in small increments
 after repeated passes on comparable code. Review each file separately when
 the scope changes, because an aggregate can hide a weak kernel.
 
-The PR workflow tracks the configured sources, kernel reference tests and
-configuration files. You can also run it manually. Inspect the uploaded
+Pull requests skip the files that did not change. Before a release, start the
+workflow by hand to test all configured sources. Inspect the uploaded
 report for surviving and uncovered changes to numerical expressions.
 Prefer a closed-form example or an independent invariant. Explain equivalent
 mutations, such as reversing a derivative sign when only its zeros are used.
