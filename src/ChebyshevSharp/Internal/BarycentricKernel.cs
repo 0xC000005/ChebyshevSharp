@@ -328,7 +328,7 @@ internal static class BarycentricKernel
 
     /// <summary>
     /// O(n log n) DCT-II via FFT using the standard half-sample-shift trick.
-    /// DCT-II[k] = 2 * Re(W^{k/2} * FFT(reordered)[k]) where W = exp(-2*pi*i/(4n)).
+    /// DCT-II[k] = 2 * Re(W^k * FFT(reordered)[k]) where W = exp(-2*pi*i/(4n)).
     /// </summary>
     private static double[] DctIIviaFFT(double[] reversed)
     {

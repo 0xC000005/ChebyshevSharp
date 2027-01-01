@@ -349,7 +349,6 @@ public class ChebyshevApproximation
         var sw = Stopwatch.StartNew();
 
         var tensorValues = sampled ?? SampleFixedGrid(total, progress);
-        ValidateFiniteBuildValues(tensorValues);
 
         // Rounded roots can coincide even after all function samples succeeded.
         var weights = new double[NumDimensions][];
@@ -393,21 +392,6 @@ public class ChebyshevApproximation
             points[flat] = pt;
         }
         return EvaluateGrid(points, progress);
-    }
-
-    private static void ValidateFiniteBuildValues(double[] values)
-    {
-        int badCount = 0;
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (!double.IsFinite(values[i]))
-                badCount++;
-        }
-
-        if (badCount > 0)
-            throw new ArgumentException(
-                $"function returned non-finite values at {badCount} grid point(s); " +
-                "build cannot proceed with NaN/Infinity in TensorValues");
     }
 
     /// <summary>Evaluate the interpolant at a point, without derivatives.</summary>

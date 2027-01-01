@@ -2354,9 +2354,6 @@ public class ChebyshevSpline
                 }).ToArray();
                 double[] ys = Internal.ParallelBuild.EvaluateInParallel(
                     function, points, effectiveWorkers, progress);
-                if (!ys.All(double.IsFinite))
-                    throw new ArgumentException(
-                        $"AutoKnots requires a finite-valued function over the entire domain (non-finite on dim {dim})");
                 return SecondDifference(xs, ys);
             }
 

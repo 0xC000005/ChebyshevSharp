@@ -115,7 +115,7 @@ Sliding does **not** work well when:
 - High accuracy is required far from the pivot point.
 
 > **Alternative: Tensor Train.**
-> For general (non-separable) high-dimensional functions, consider `ChebyshevTT`. TT-Cross captures cross-variable coupling that the sliding decomposition misses, with analytic derivatives up to order 2 per dimension. See [Tensor Train Interpolation](tensor-train.md).
+> For general (non-separable) high-dimensional functions, consider `ChebyshevTT`. TT-Cross captures cross-variable coupling that the sliding decomposition misses, with analytic derivatives. See [Tensor Train Interpolation](tensor-train.md).
 
 ## Choosing a Partition
 

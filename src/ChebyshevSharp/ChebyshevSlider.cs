@@ -280,8 +280,7 @@ public class ChebyshevSlider
         var sw = Stopwatch.StartNew();
 
         // Evaluate pivot value
-        double pivotValue = Function((double[])_pivotPoint.Clone());
-        ValidateFinitePivotValue(pivotValue);
+        double pivotValue = ParallelBuild.FiniteValue(Function, (double[])_pivotPoint.Clone());
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
         var progress = RunningTotal.Of(_progress);
@@ -308,7 +307,7 @@ public class ChebyshevSlider
                 Array.Copy(pvt, fullPoint, ndim);
                 for (int i = 0; i < grp.Length; i++)
                     fullPoint[grp[i]] = subPoint[i];
-                return func(fullPoint);
+                return ParallelBuild.FiniteValue(func, fullPoint);
             };
 
             var slide = new ChebyshevApproximation(
@@ -325,14 +324,6 @@ public class ChebyshevSlider
         BuildTime = sw.Elapsed.TotalSeconds;
         Built = true;
         _cachedErrorEstimate = null;
-    }
-
-    private static void ValidateFinitePivotValue(double value)
-    {
-        if (!double.IsFinite(value))
-            throw new ArgumentException(
-                "function returned a non-finite value at the slider pivot point; " +
-                "build cannot proceed with NaN/Infinity in PivotValue");
     }
 
     // ------------------------------------------------------------------

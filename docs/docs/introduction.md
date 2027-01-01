@@ -76,7 +76,7 @@ For functions with discontinuities or singularities (e.g., digital options, barr
 
 For high-dimensional problems where a full tensor grid is infeasible, `ChebyshevSlider` partitions the dimensions into small groups and builds a separate interpolant per group around a pivot point, reducing the cost from exponential to additive. See [Sliding Technique](slider.md) for details.
 
-For high-dimensional problems with general cross-variable coupling (where the sliding technique's separability assumption breaks down), `ChebyshevTT` uses Tensor Train decomposition to build from $O(d \cdot n \cdot r^2)$ evaluations instead of $n^d$. Derivatives of the interpolant are analytic, up to order 2 per dimension. See [Tensor Train Interpolation](tensor-train.md) for details.
+For high-dimensional problems with general cross-variable coupling (where the sliding technique's separability assumption breaks down), `ChebyshevTT` uses Tensor Train decomposition to build from $O(d \cdot n \cdot r^2)$ evaluations instead of $n^d$. Derivatives of the interpolant are analytic. See [Tensor Train Interpolation](tensor-train.md) for details.
 
 ## Validation and Provenance
 

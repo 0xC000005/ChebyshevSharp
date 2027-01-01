@@ -146,7 +146,7 @@ internal static class TensorTrainKernel
         int cols = A.GetLength(1); // = r
 
         // We need column-pivoted QR of A^T (shape r x m).
-        // Column pivoting on A^T selects the m columns (= rows of A) with largest norms.
+        // Each step picks the row of A with the largest part not yet explained by the rows already picked.
         // We implement Householder QR with column pivoting manually.
         double[,] At = new double[cols, m]; // A^T
         for (int i = 0; i < m; i++)
