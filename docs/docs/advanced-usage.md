@@ -51,7 +51,7 @@ int[][] derivativeOrders = new[]
     new[] { 1, 0, 0 },  // delta (df/dS)
     new[] { 2, 0, 0 },  // gamma (d²f/dS²)
     new[] { 0, 1, 0 },  // vega  (df/dsigma)
-    new[] { 0, 0, 1 },  // theta (df/dT)
+    new[] { 0, 0, 1 },  // df/dT for time to maturity T
 };
 
 double[] results = cheb.VectorizedEvalMulti(
@@ -63,8 +63,16 @@ double price = results[0];
 double delta = results[1];
 double gamma = results[2];
 double vega  = results[3];
-double theta = results[4];
+double theta = -results[4];
 ```
+
+These are raw derivatives. Desks usually quote them in other units:
+
+| Greek | Raw derivative | Usual quote |
+|---|---|---|
+| Vega | per 1.00 of volatility | divide by 100 for one volatility point |
+| Theta | $-\partial V / \partial T$, per year | divide by 365 for one calendar day |
+| Rho | per 1.00 of rate | divide by 10,000 for one basis point |
 
 The saving is small. On a 15 × 12 × 10 grid, a price and three derivatives took 1.5 µs together and
 1.8 µs as separate calls. On an 11-node 5-D grid there was no difference. Use it because it is

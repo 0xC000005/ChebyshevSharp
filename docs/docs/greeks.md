@@ -25,12 +25,12 @@ For a 5D function $V(S, K, T, \sigma, r)$:
 | Rho   | `[0, 0, 0, 0, 1]` | $\partial V / \partial r$ |
 
 For dense approximations and splines, any combination is valid up to
-`MaxDerivativeOrder`. For example, cross-gamma
+`MaxDerivativeOrder`. For example, vanna
 $\partial^2 V / \partial S \, \partial \sigma$ would be `[1, 0, 0, 1, 0]`:
 
 ```csharp
-// Cross-gamma: d²V / dS dsigma
-double crossGamma = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
+// Vanna: d²V / dS dsigma
+double vanna = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
 ```
 
 ## Example: Black-Scholes Greeks
