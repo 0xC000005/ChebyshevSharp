@@ -97,4 +97,23 @@ public class EvaluationKernelTests
             }
         }
     }
+
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    [InlineData(2, 1)]
+    public void LargeDerivativeBatchesMatchSinglePoints(int order0, int order1)
+    {
+        var model = new ChebyshevApproximation(
+            (x, _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), 2, [[-1, 1], [0, 2]], [8, 9]);
+        model.Build(verbose: false);
+        // Enough points that the grid is differentiated once instead of the weights.
+        double[][] points = Enumerable.Range(0, 40)
+            .Select(i => new[] { Math.Sin(i), 1 + Math.Cos(i) }).ToArray();
+
+        double[] batch = model.VectorizedEvalBatch(points, [order0, order1]);
+
+        for (int i = 0; i < points.Length; i++)
+            Assert.Equal(model.VectorizedEval(points[i], [order0, order1]), batch[i], 1e-11);
+    }
 }

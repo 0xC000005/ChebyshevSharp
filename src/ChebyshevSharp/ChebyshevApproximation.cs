@@ -481,7 +481,8 @@ public class ChebyshevApproximation
 
         if (NumDimensions == 1)
             return BarycentricKernel.BarycentricInterpolate(
-                point[0], _nodeArrays[0], DifferentiatedValues(derivativeOrder[0]), _weights![0]);
+                point[0], _nodeArrays[0],
+                BarycentricKernel.Differentiate(_tensorValues, 1, _diffMatrices![0], derivativeOrder[0]), _weights![0]);
         return BarycentricKernel.Contract(_tensorValues, EvaluationWeights(point, derivativeOrder));
     }
 
@@ -502,18 +503,25 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
         double[] results = new double[points.Length];
-        double[]? values = NumDimensions == 1 ? DifferentiatedValues(derivativeOrder[0]) : null;
+        // Differentiating the grid once costs n per grid value. Differentiating the
+        // weights costs n² per point. Pick the cheaper one for each axis.
+        double[] values = _tensorValues;
+        int[] remaining = (int[])derivativeOrder.Clone();
+        for (int d = 0, trail = values.Length; d < NumDimensions; d++)
+        {
+            trail /= _nNodes[d];
+            if (NumDimensions > 1 && (long)points.Length * _nNodes[d] < values.Length) continue;
+            values = BarycentricKernel.Differentiate(values, trail, _diffMatrices![d], remaining[d]);
+            remaining[d] = 0;
+        }
+
         for (int i = 0; i < points.Length; i++)
-            results[i] = values != null
+            results[i] = NumDimensions == 1
                 ? BarycentricKernel.BarycentricInterpolate(points[i][0], _nodeArrays[0], values, _weights![0])
-                : BarycentricKernel.Contract(_tensorValues, EvaluationWeights(points[i], derivativeOrder));
+                : BarycentricKernel.Contract(values, EvaluationWeights(points[i], remaining));
 
         return results;
     }
-
-    // In one dimension, differentiating the values once serves every point.
-    private double[] DifferentiatedValues(int order) =>
-        order == 0 ? _tensorValues! : BarycentricKernel.Differentiate(_tensorValues!, _diffMatrices![0], order);
 
     private double[][] EvaluationWeights(double[] point, int[] derivativeOrder)
     {

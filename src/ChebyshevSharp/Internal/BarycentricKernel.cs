@@ -143,15 +143,28 @@ internal static class BarycentricKernel
         return DerivativeWeights(basis, diffMatrix, order);
     }
 
-    /// <summary>Derivative values at the nodes of a one-dimensional interpolant.</summary>
-    internal static double[] Differentiate(double[] values, double[,] diffMatrix, int order)
+    /// <summary>
+    /// Differentiate a row-major [lead, n, trail] tensor along its middle axis.
+    /// </summary>
+    internal static double[] Differentiate(double[] values, int trail, double[,] diffMatrix, int order)
     {
+        int n = diffMatrix.GetLength(0);
         for (int o = 0; o < order; o++)
         {
             var next = new double[values.Length];
-            for (int i = 0; i < next.Length; i++)
-                next[i] = TensorPrimitives.Dot(
-                    MemoryMarshal.CreateReadOnlySpan(ref diffMatrix[i, 0], values.Length), values);
+            for (int start = 0; start < values.Length; start += n * trail)
+                for (int i = 0; i < n; i++)
+                {
+                    var row = MemoryMarshal.CreateReadOnlySpan(ref diffMatrix[i, 0], n);
+                    if (trail == 1)
+                    {
+                        next[start + i] = TensorPrimitives.Dot(row, values.AsSpan(start, n));
+                        continue;
+                    }
+                    var target = next.AsSpan(start + i * trail, trail);
+                    for (int k = 0; k < n; k++)
+                        TensorPrimitives.MultiplyAdd(values.AsSpan(start + k * trail, trail), row[k], target, target);
+                }
             values = next;
         }
         return values;
