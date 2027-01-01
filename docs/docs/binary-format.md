@@ -141,8 +141,8 @@ Total: 12 + 4 + 8 + 8 + 4 + 4 + 8 + 4 + 48 = **100 bytes**.
 To read the major version byte without deserializing the body:
 
 ```csharp
-int v = ChebyshevApproximation.PeekFormatVersion("model.pcb"); // returns 1
-int v = ChebyshevSpline.PeekFormatVersion("model.pcb");        // returns 1
+int denseVersion = ChebyshevApproximation.PeekFormatVersion("model.pcb"); // returns 1
+int splineVersion = ChebyshevSpline.PeekFormatVersion("model.pcb");        // returns 1
 ```
 
 This is useful when deciding whether to upgrade files after a format bump.

@@ -67,7 +67,7 @@ How much accuracy you lose depends on *which* derivative first fails to exist. B
 
 - A **kink** (a slope corner: $C^0$ but not $C^1$, like $|x|$ or the payoff $\max(K-S,0)$ at the strike) has $\nu = 1$, so convergence is only $O(n^{-1})$ -- roughly ten times the nodes per extra digit. It still converges *uniformly*; the polynomial merely wiggles to fit the corner, with no overshoot.
 - A **second-derivative kink** (the value is $C^1$ but $V_{SS}$ jumps -- the situation at an option's early-exercise boundary, where smooth pasting forces the slopes to match) has $\nu = 2$, so $O(n^{-2})$. The value error stays small, but the **second derivative (Gamma) is where the damage shows**.
-- A **jump** (not even $C^0$, e.g. a step) is worse: no uniform convergence, plus the **Gibbs phenomenon** -- a persistent $\sim 9\%$ overshoot and ringing near the jump that does not decay as $n$ grows.
+- A **jump** (not even $C^0$, e.g. a step) is worse: no uniform convergence, plus the **Gibbs phenomenon** -- ringing near the jump that does not decay as $n$ grows. For this library's interpolants the overshoot stays at about 14% of the jump, measured with 15 to 121 nodes and the jump at the centre. (The often-quoted 9% is for a truncated series.)
 
 All three are cured the same structural way: **do not let the singularity sit inside one smooth approximant -- place a breakpoint (knot) exactly at it**, so each piece's local Bernstein ellipse re-opens and spectral convergence returns per piece. This is what `ChebyshevSpline` does with explicit knots, what [`AutoKnots`](adaptive-refinement.md) attempts automatically, and what Chebfun calls *splitting* (Pachón, Platte & Trefethen, 2010). The same idea applied *in time* -- interpolate only the smooth continuation value and keep the non-smooth `max` exact -- is the design of the [American-option case study](american-option-dynamic-chebyshev.md).
 
@@ -88,7 +88,7 @@ When the evaluation point $x$ coincides with a node $x_j$ (within floating-point
 
 ChebyshevSharp evaluation APIs use a strict domain policy: every finite query coordinate must lie inside the interpolant's declared domain, including endpoints. Points outside the domain are rejected instead of extrapolated, because barycentric interpolation outside the interval has different numerical stability behavior than interpolation on the sampled interval.
 
-The evaluation cost is $O(n)$ per dimension per query point, dominated by the weighted sum.
+In one dimension, a query costs $O(n)$. The next section covers several dimensions.
 
 For the library's ascending first-kind roots, the implementation uses
 $w_j = (-1)^j \sin((j+1/2)\pi/n)$. Differentiating $T_n(\cos\theta)=\cos(n\theta)$
@@ -106,13 +106,16 @@ For a $d$-dimensional function, ChebyshevSharp uses **dimensional decomposition*
 
 Each contraction is a **matrix-vector multiply**. ChebyshevSharp starts with the first axis, so each step adds scaled rows of contiguous values, which vectorizes well.
 
-This avoids the curse of dimensionality in the evaluation step -- query cost scales linearly with the number of dimensions: $O(n_1 + n_2 + \cdots + n_d)$ rather than $O(n_1 \times n_2 \times \cdots \times n_d)$. The build cost (populating the tensor) remains $O(\prod_d n_d)$, but this is a one-time upfront cost.
+The first contraction reads every stored value, so a query costs $O(n_1 n_2 \cdots n_d)$: it grows with the **whole grid**, just as the build does. With 11 nodes per dimension, one evaluation took:
 
-```csharp
-// 3D evaluation: 15 x 12 x 10 = 1,800 node tensor
-// Query cost: O(15 + 12 + 10) = O(37) -- not O(1,800)
-double value = cheb.VectorizedEval(new[] { 100.0, 0.2, 1.0 }, new[] { 0, 0, 0 });
-```
+| Dimensions | Grid values | Time |
+| ---: | ---: | ---: |
+| 3 | 1,331 | 0.3 µs |
+| 4 | 14,641 | 1.6 µs |
+| 5 | 161,051 | 20 µs |
+| 6 | 1,771,561 | 307 µs |
+
+(Core i7-12700K, one thread.) This is why functions of six or more variables usually need [`ChebyshevSlider`](slider.md) or [`ChebyshevTT`](tensor-train.md).
 
 ## Analytical Derivatives
 
@@ -122,7 +125,7 @@ $$D^{(1)}_{ij} = \frac{w_j / w_i}{x_i - x_j} \quad (i \neq j), \qquad D^{(1)}_{i
 
 Given function values $\mathbf{f}$ at nodes, $D^{(1)} \mathbf{f}$ gives exact derivative values at those same nodes. These derivative values are then interpolated to the query point using the barycentric formula.
 
-Higher-order derivatives use powers of the differentiation matrix: $D^{(k)} = (D^{(1)})^k$. ChebyshevSharp pre-computes and caches these matrices during `Build()` so that requesting second or third derivatives incurs no extra matrix computation at query time.
+Higher-order derivatives use powers of the differentiation matrix: $D^{(k)} = (D^{(1)})^k$. `Build()` stores only $D^{(1)}$. A query applies it $k$ times to the interpolation weights of that axis, not to the whole tensor, so a derivative costs about the same as a value on all but small grids.
 
 **Advantages over finite differences:**
 

@@ -316,7 +316,7 @@ var slider4d = slider3d.Extrude((3, new[] { 0.0, 5.0 }, 9));
 var slider2d = slider3d.Slice((0, 0.5));
 ```
 
-See [Advanced Usage](advanced-usage.md) for more on extrusion and slicing.
+See [Extrusion & Slicing](extrude-slice.md) for more.
 
 ## Arithmetic Operators
 

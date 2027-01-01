@@ -8,7 +8,7 @@ The **Tensor Train (TT)** format represents a high-dimensional Chebyshev tensor 
 
 ## Motivation
 
-Consider a 5D Black-Scholes pricer $V(S, K, T, \sigma, r)$ with 11 nodes per dimension. A full tensor grid requires $11^5 = 161{,}051$ function evaluations and stores the same number of coefficients. For 7 or more dimensions, the grid size exceeds billions of elements.
+Consider a 5D Black-Scholes pricer $V(S, K, T, \sigma, r)$ with 11 nodes per dimension. A full tensor grid requires $11^5 = 161{,}051$ function evaluations and stores the same number of coefficients. With 7 dimensions the grid has about 19 million values, and with 9 more than 2 billion.
 
 The TT decomposition represents the sampled tensor as a chain of 3-index cores:
 
@@ -22,7 +22,7 @@ $$
 
 where each core $G_k$ has shape $(r_{k-1}, n_k, r_k)$ with $r_0 = r_d = 1$. The integers $r_1, \ldots, r_{d-1}$ are the **TT ranks**, which control both approximation quality and cost. Smooth finance examples often work with moderate ranks, but rank is a property of the sampled function and node grid, not a guarantee from the API. Validate held-out points before relying on a rank choice.
 
-The total storage is $\sum_k r_{k-1} \cdot n_k \cdot r_k$, which is linear in $d$ when ranks stay bounded. For the 5D Black-Scholes example with rank 15, this is roughly 9,000 elements instead of 161,000 -- an 18x compression.
+The total storage is $\sum_k r_{k-1} \cdot n_k \cdot r_k$, which is linear in $d$ when ranks stay bounded. For five dimensions, 11 nodes and a rank cap of 15, it is at most 6,347 numbers instead of 161,051, about 25 times fewer. (The first and last ranks cannot exceed 11.)
 
 ### Mental model
 
@@ -113,18 +113,13 @@ TT ranks remain moderate.
 
 ## When to Use ChebyshevTT
 
-| Scenario | Recommended class |
-|----------|-------------------|
-| Smooth function, 1--5 dimensions | `ChebyshevApproximation` |
-| Function with discontinuities or singularities | `ChebyshevSpline` |
-| 6+ dimensions, additively separable or nearly so | `ChebyshevSlider` |
-| **5+ dimensions, general coupling between variables** | **`ChebyshevTT`** |
+See [Which Class Should I Use?](which-class.md) for the full comparison.
 
 `ChebyshevTT` fills the gap between `ChebyshevApproximation` (limited to ~5D by the curse of dimensionality) and `ChebyshevSlider` (requires near-separability). It handles general cross-variable coupling, with accuracy that depends on the TT rank as well as the node counts.
 
 ## Build Methods
 
-`ChebyshevTT.Build(method: ...)` supports three build paths:
+`ChebyshevTT.Build(method: ...)` supports two build paths:
 
 ### TT-Cross (default)
 
@@ -234,12 +229,11 @@ function, seed, node counts, rank cap, and stopping path:
 Building 5D ChebyshevTT (max_rank=15, method='cross')...
   Full tensor would need 161,051 evaluations
   Running TT-Cross...
-    Sweep 1 L->R: rel error = 2.13E-03, unique evals = 4,235, ranks = [1, 5, 8, 6, 4, 1]
-    Sweep 1 R->L: rel error = 5.67E-05, unique evals = 6,812
-    Converged after 2 sweeps (L->R)
-  Built in 0.312s (7,401 function evaluations)
-  TT ranks: [1, 5, 10, 8, 5, 1]
-  Compression: 161,051 -> 8,855 elements (18.2x)
+    Sweep 1 L->R: rel error = 6.16E-012, unique evals = 2,452, ranks = [1, 9, 2, 9, 5, 1]
+    TT-Cross: CrossDiagnostics { StopReason = tolerance, SelectionError = 6.159250404987108E-12, SelectionCount = 32, VerificationError = 9.428408397372843E-12, VerificationCount = 32 }
+  Built in 0.046s (2,483 function evaluations)
+  TT ranks: [1, 9, 2, 9, 5, 1]
+  Compression: 161,051 -> 1,045 elements (154.1x)
 ```
 
 Read the first run as a diagnostic, not a certificate. Useful signs are ranks
@@ -358,7 +352,8 @@ need no special handling. The maximum derivative order per dimension is 2.
 double error = tt.ErrorEstimate();
 ```
 
-The error estimate is computed as the sum of $\max |G_k[:, n_k{-}1, :]|$ across all dimensions $k$, where $G_k[:, n_k{-}1, :]$ is the slice of the coefficient core corresponding to the highest-order Chebyshev polynomial. This parallels the DCT-II coefficient decay logic used by `ChebyshevApproximation`, adapted to the TT core structure.
+The estimate measures the last two Chebyshev coefficients along each dimension and sums over
+dimensions. See [Error Estimation](error-estimation.md#chebyshevtt-error-estimation).
 
 Like the other classes, the result is cached after the first call.
 
@@ -393,15 +388,6 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
 | `BuildWarning` | Warning when TT-Cross misses tolerance |
-
-## Build Modes
-
-`Build(method: ...)` accepts two algorithms:
-
-```csharp
-tt.Build(method: "cross");  // TT-Cross (default): sparse adaptive sampling
-tt.Build(method: "svd");    // TT-SVD: full O(n^d) tensor; for validation
-```
 
 ## Canonicalization — `OrthLeft` / `OrthRight`
 

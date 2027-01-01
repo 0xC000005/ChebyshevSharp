@@ -1,21 +1,7 @@
 # Testing and Validation
 
-Run the standard validation suite before opening a PR:
-
-```bash
-dotnet restore
-dotnet format --verify-no-changes --verbosity minimal
-dotnet build --configuration Release --no-restore
-dotnet test --configuration Release --no-build --verbosity minimal --collect:"XPlat Code Coverage" -- RunConfiguration.DisableParallelization=true
-dotnet pack src/ChebyshevSharp --configuration Release --no-build --output artifacts/packages
-docfx docs/docfx.json
-```
-
-Install DocFX first if needed:
-
-```bash
-dotnet tool install --global docfx --version 2.78.5
-```
+The commands to run before opening a pull request are in the
+[contributor guide](https://github.com/0xC000005/ChebyshevSharp/blob/main/CONTRIBUTING.md#local-validation).
 
 Run examples when changing public workflows:
 
@@ -31,7 +17,7 @@ The [Examples](examples.md) page explains what each project is meant to validate
 and how the output should be interpreted.
 
 CI runs the examples in the validation job, two of them on .NET 8 as well. The
-xUnit suite runs on .NET 10 with coverage upload. VSTest parallelization is disabled for
+xUnit suite runs on .NET 10 and .NET 11. VSTest parallelization is disabled for
 the xUnit suite because several legacy verbose-output tests capture
 `Console.Out`; running those tests concurrently with other verbose builds can
 produce nondeterministic writer-disposal failures.
@@ -44,10 +30,9 @@ Every pull request to `main` runs:
   runnable examples, package validation, DocFX (warnings fail the build), and a
   .NET 8 smoke test. The smoke test checks that the `net8.0` assembly loads and
   runs; it does not check accuracy.
-- `.NET 10 tests`: builds and runs the xUnit test project for `net10.0` with
-  coverage collection and Codecov upload.
-- `All Tests Passed`: summary gate that fails if either validation or tests
-  fail.
+- `.NET 10.0 tests` and `.NET 11.0 tests`: the full xUnit suite, with coverage upload.
+- `Platform smoke`: evaluation and numerical reference tests on Windows, macOS and Arm Linux.
+- `All Tests Passed`: fails if any of the jobs above fails.
 
 Wait for the separate `codecov/patch` status before merging. A completed GitHub
 Actions run is not enough if Codecov is still pending.
@@ -92,7 +77,7 @@ version bump unless they change NuGet-visible metadata or package contents.
 When changing citations, mathematical references, or README links, verify the
 sources before release:
 
-- Rebuild the site with `docfx docs/docfx.json`.
+- Rebuild the site with `docfx docs/docfx.json --warningsAsErrors`.
 - Check project-site links against the generated `docs/_site` output because
   the public GitHub Pages site can lag an open PR.
 - Verify DOI-backed references against Crossref metadata, not only HTTP status.

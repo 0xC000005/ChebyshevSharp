@@ -88,6 +88,11 @@ how-to guides, and API reference.
   fit projected curves wrongly. Eleven approximations that failed even after these fixes are
   gone. So are the tangent, hybrid and 40-step risk shortcuts: the exact ladder in parallel is
   faster. One `--compare` mode replaces four research modes, and the page is rewritten.
+- The documentation said that one evaluation costs the sum of the node counts. It costs their
+  product: about 20 µs for five inputs and 307 µs for six, with 11 nodes each. The Greeks
+  accuracy table, the convergence rate at a kink and the sample tensor-train output are now
+  measured, and snippets that did not compile or threw are fixed. "Advanced Usage" is now
+  "Evaluation Methods", and "Ergonomics" is now "Accessors and Metadata".
 - `ChebyshevTT.WithAutoOrder` could return a smaller model that had missed the tolerance
   instead of an accurate one.
 - `ChebyshevSpline.AutoKnots` puts knots on the kinks. They were on the nearest scan point,
