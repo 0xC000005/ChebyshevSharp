@@ -25,10 +25,6 @@ dotnet run --project examples/FixedRateBondSurrogate/FixedRateBondSurrogate.cspr
 dotnet run --project examples/FixedRateBondSurrogate/FixedRateBondSurrogate.csproj -- --accuracy-recipe-search
 dotnet run --project examples/FixedRateBondSurrogate/FixedRateBondSurrogate.csproj -- --naive-maturity-scan-csv
 dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --naive-surrogate-discovery
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --structured-alternatives
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --risk-acceptance
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --risk-acceptance-heavy
 dotnet run --project examples/ContinuousStateDynamicProgramming/ContinuousStateDynamicProgramming.csproj
 dotnet run --project examples/AmericanOptionDynamicChebyshev/AmericanOptionDynamicChebyshev.csproj
 ```
@@ -269,65 +265,16 @@ data provenance, citations, source limitations, and validation results.
 
 ## CallableBondSurrogate
 
-`examples/CallableBondSurrogate` extends the finance examples to a callable
-fixed-rate bond where the QLNet baseline is expensive enough for acceleration to
-matter. It uses the same pinned semiannual Federal Reserve curve fixture, but
-prices a callable fixed-rate bond with QLNet's `CallableFixedRateBond`,
-`HullWhite`, and `TreeCallableFixedRateBondEngine` classes.
-
-The public wrapper intentionally stays full-dimensional:
-
-```text
-curveBumps[60], coupon, maturity, firstCall, callPrice, sigma
-    -> callable dirty price per 100 notional
-```
-
-The default mode prints the QLNet baseline price, comparable straight-bond
-price, embedded call value, and call-date count:
+`examples/CallableBondSurrogate` prices a bond that the issuer can repay early, and its
+sensitivity to 60 points on the yield curve. By default it prints one QLNet price. The
+`--compare` mode, which takes one to two minutes, compares a fast copy of QLNet's tree, two tensor
+train fits and Dynamic Chebyshev:
 
 ```bash
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj
+dotnet run -c Release --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --compare
 ```
 
-Run the naive discovery mode before trying structured models. It compares a
-full-input 65D TensorTrain probe with a singleton Slider probe and records why
-the direct global clone is not accurate enough for PV, DV01, and mixed-risk
-checks:
-
-```bash
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --naive-surrogate-discovery
-```
-
-Run the structured alternatives mode to compare factor-risk and formula-aware
-surrogates behind the same 65D public wrapper. This mode reports build cost,
-evaluation cost, break-even count, PV errors, factor-direction sensitivities,
-local key-rate DV01 checks, and volatility sensitivity checks:
-
-```bash
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --structured-alternatives
-```
-
-Run the risk-acceptance mode to test the current candidate family against a
-broader risk-manager style validation bank. It reports PV, factor sensitivities,
-full 60-pillar DV01 vector error, product Greeks, selected mixed terms, and the
-full-DV01 timing for the reference-semantics tree clone, smoothed lattice
-tangent, hybrid DV01 correction, HDMR, residual, and Tensor Train probes:
-
-```bash
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --risk-acceptance
-```
-
-Use the heavy mode only when you need to reproduce the stronger full-pillar TT
-probe. It is intentionally slower because that candidate uses a larger 65D
-TT-Cross build:
-
-```bash
-dotnet run --project examples/CallableBondSurrogate/CallableBondSurrogate.csproj -- --risk-acceptance-heavy
-```
-
-For the full narrative, including the financial formula, trial rationale,
-failure evidence, acceleration economics, and current limitations, see the
-[Callable Bond Case Study](callable-bond-surrogate.md).
+See the [Callable Bond Case Study](callable-bond-surrogate.md).
 
 ## AmericanOptionDynamicChebyshev
 

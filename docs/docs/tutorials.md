@@ -23,8 +23,8 @@ study end to end.
 - [Fixed-Rate Bond Case Study](fixed-rate-bond-surrogate.md) shows how a
   request-level fixed-rate bond wrapper can be decomposed into smooth discount
   kernels instead of cloned as one global high-dimensional tensor.
-- [Callable Bond Case Study](callable-bond-surrogate.md) studies callable-bond
-  risk acceleration while preserving the non-smooth exercise logic.
+- [Callable Bond Case Study](callable-bond-surrogate.md) interpolates the value of
+  not calling the bond, and shows how far a coarse pricing tree can be off.
 - [American Option Case Study](american-option-dynamic-chebyshev.md) compares
   regression, reinforcement-learning-style simulation, and dynamic Chebyshev
   continuation approximation for American options.
