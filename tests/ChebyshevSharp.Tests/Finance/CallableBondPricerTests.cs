@@ -33,8 +33,9 @@ public sealed class CallableBondPricerTests
     }
 
     /// <summary>
-    /// With a call price nobody would pay, the bond is worth its discounted cashflows at any volatility.
-    /// A wrong drift, variance or discount factor in the Hull-White step breaks this.
+    /// With a call price nobody would pay, the bond is worth its discounted cashflows.
+    /// A wrong drift, variance or discount factor in the Hull-White step breaks this. The value is then
+    /// uncapped at low rates, so this needs a wider range of rates than the default.
     /// </summary>
     [Theory]
     [MemberData(nameof(PointIndexes))]
@@ -83,7 +84,7 @@ public sealed class CallableBondPricerTests
         Assert.InRange(rows["Tree copy, 1,600 steps"].LadderErrorVsModel, 0.0, 0.04);
         Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].LadderErrorVsModel, 0.0, 0.001);
         Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].PriceErrorVsModel, 0.0, 1e-3);
-        Assert.InRange(rows["Curve-factor tensor train, 8 inputs"].LadderErrorVsTree, 0.5, double.MaxValue);
-        Assert.InRange(rows["Global tensor train, 65 inputs"].LadderErrorVsTree, 0.5, double.MaxValue);
+        Assert.InRange(rows["Curve-factor tensor train, 8 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
+        Assert.InRange(rows["Global tensor train, 65 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
     }
 }

@@ -64,6 +64,8 @@ public static class CallableBondComparison
 
         if (parallel)
         {
+            // Fill the pricer's cache once instead of on every thread.
+            _ = price(point);
             Parallel.For(0, CurveCount, Bump);
         }
         else

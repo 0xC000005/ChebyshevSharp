@@ -16,7 +16,8 @@ dotnet run -c Release --project examples/CallableBondSurrogate/CallableBondSurro
 Two results stand out:
 
 - Fitting the finished price fails. Interpolating the value of *not* calling, one date at a
-  time, works to about `0.0001` in price.
+  time, agrees with a 1,600-step tree to
+  `0.005` in price.
 - The 80-step tree that is usually treated as the truth is itself up to `0.20` off in price
   and 15% off in curve risk. A model can look wrong only because the tree is coarse.
 
@@ -77,8 +78,8 @@ the issuer is likely to call, and that depends on every other input.
 
 The second fit replaces the 60 rates with level, slope and curvature, leaving 8 inputs. It is
 better, but it cannot react correctly to a bump in a single rate. The bump is spread over
-the whole curve before the fit sees it. Use such a model only when the scenarios are
-themselves level, slope and curvature moves.
+the whole curve before the fit sees it. Even on curves made only of level, slope and curvature,
+its price is up to `1.0` off.
 
 Both fits also smooth over the kink that the call decision puts in the price.
 
@@ -124,7 +125,11 @@ zero rates, that forward jumps at every curve point, and the coupon dates sit ri
 beside those points. The price was wrong by up to `2.8` even for a bond that is never called.
 
 That suggests a useful test for any callable pricer: set the call price so high that nobody
-would pay it, and check that the result is the price of the plain bond.
+would pay it, and check that the result is the price of the plain bond. Widen the range of
+rates for this check. Without the call, the value grows exponentially as rates fall, and the
+default range of six standard deviations leaves the high-volatility bond `1.0` off. With
+eight, all seven bonds are within `0.003`. With the call in place, the same change moves no price
+by more than `0.002`.
 
 ### How many nodes
 
@@ -147,7 +152,7 @@ chance decides how the curve risk is shared between that date and later ones.
 
 The call is the only cause. With the call removed, the 80-step tree matches the plain bond's
 price and ladder to rounding. A different bump size does not help: for the 30-year bond the
-error is 15% with a bump of 0.1 basis points, 13% with 1 and 26% with 10.
+error is 15% with a bump of 0.1 basis points, 13% with 1 and 11% with 10.
 
 The total over all 60 rates is much better than the individual entries: it is within about 3%
 for all seven bonds.
@@ -158,7 +163,6 @@ for all seven bonds.
 | --- | --- |
 | The same numbers as QLNet's 80-step engine | the tree copy |
 | The value and curve risk of the Hull-White model itself | Dynamic Chebyshev with 81 nodes |
-| Level, slope and curvature scenarios only, with about 2 points of error allowed | the three-factor fit |
 
 The tree copy, `CallableTreePricer`, gives QLNet's prices to rounding. It is faster because it
 builds the tree once per bond and because its bumps can run in parallel. It uses no
