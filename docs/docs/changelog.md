@@ -43,6 +43,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- TT-Cross fits no longer depend on the size of the function values. Values near
+  1e-16 could give a poor fit, and values near 1e160 could fail to build.
 - `ChebyshevTT.EvalMulti` differentiates the interpolant exactly instead of using
   finite differences. Rounding error could previously swamp high-order mixed
   derivatives, and points near the domain edge were shifted inward.
