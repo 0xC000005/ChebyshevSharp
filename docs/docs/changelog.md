@@ -108,10 +108,10 @@ how-to guides, and API reference.
   arrive out of order with `nWorkers`. `WithAutoOrder` counts sweeps over all its builds.
   .NET's `Progress<int>` can still reorder them in a console program. Implement
   `IProgress<int>` yourself to avoid that.
-- `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work before the spline is
+- **Breaking change.** `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work before the spline is
   built, so you know where to sample for `SetOriginalFunctionValues()`. With automatic node
   counts they throw `InvalidOperationException` until `Build()` has run. The count used to be 0.
-- `Build()` after `SetOriginalFunctionValues()` throws. It used to replace the supplied values.
+- **Breaking change.** `Build()` after `SetOriginalFunctionValues()` throws. It used to replace the supplied values.
 - **Breaking change.** `Load()` raises `InvalidDataException` for every invalid JSON file, on all
   four classes. Damaged JSON raised `JsonException`, and loading another class's file could
   raise `InvalidOperationException`.
