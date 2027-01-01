@@ -139,7 +139,8 @@ how-to guides, and API reference.
   The stochastic-growth example printed wrong values and actions. Both now print exact
   values too, and the API reference says what happens outside the range.
 - The American-option example compares every method on the same exercise dates and splits
-  its integrals at the exercise boundary, so Gamma converges there. Its page is rewritten.
+  its integrals at the exercise boundary, so Gamma converges there. Its LSPI baseline no longer
+  exercises for a zero payoff while it learns, which made its prices too low. Its page is rewritten.
 - The fixed-rate bond example recommended a "Chebyshev" pricer that never used the library and
   only approximated an exponential. It now uses the exact cashflow formula with exact
   derivatives, and its page says that this bond needs no surrogate. One `--compare` mode replaces
