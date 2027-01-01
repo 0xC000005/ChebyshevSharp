@@ -142,9 +142,36 @@ internal static class Calculus
     /// Find all real roots of a 1-D Chebyshev interpolant within its domain.
     /// Uses companion matrix eigenvalue method.
     /// </summary>
-    internal static double[] Roots1D(double[] values, double[] domain)
+    /// <param name="model">The one-dimensional interpolant.</param>
+    internal static double[] Roots1D(ChebyshevApproximation model) =>
+        RealRoots(TrimmedCoefficients(model.TensorValuesStorage!), model.DomainStorage[0]);
+
+    /// <summary>
+    /// Chebyshev coefficients of the values minus a constant, without the trailing ones that are
+    /// only rounding noise.
+    /// </summary>
+    private static double[] TrimmedCoefficients(double[] values, double constant = 0)
     {
-        double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(values);
+        double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(Array.ConvertAll(values, v => v - constant));
+        double noise = Math.Max(1e-13 * coeffs.Max(Math.Abs), ExtrudeSlice.RoundingLevel * values.Max(Math.Abs));
+        int n = coeffs.Length;
+        while (n > 1 && Math.Abs(coeffs[n - 1]) <= noise)
+            n--;
+        return coeffs[..n];
+    }
+
+    /// <summary>Coefficients of the derivative with respect to the variable on [-1, 1].</summary>
+    private static double[] Differentiate(double[] coeffs)
+    {
+        var derivative = new double[coeffs.Length + 1];
+        for (int k = coeffs.Length - 1; k > 0; k--)
+            derivative[k - 1] = derivative[k + 1] + 2 * k * coeffs[k];
+        derivative[0] /= 2;
+        return derivative[..(coeffs.Length - 1)];
+    }
+
+    private static double[] RealRoots(double[] coeffs, double[] domain)
+    {
         double[] rawRoots = ChebyshevRoots(coeffs);
 
         double tol = 1e-10;
@@ -189,23 +216,14 @@ internal static class Calculus
     /// Find min or max of a 1-D Chebyshev interpolant.
     /// </summary>
     internal static (double value, double location) Optimize1D(
-        double[] values, double[] nodes, double[] baryWeights,
-        double[,] diffMatrix, double[] domain, string mode)
+        ChebyshevApproximation model, string mode)
     {
-        int n = values.Length;
+        double[] domain = model.DomainStorage[0];
+        double[] values = model.TensorValuesStorage!;
 
-        // Derivative values at nodes: D @ values
-        double[] derivValues = new double[n];
-        for (int i = 0; i < n; i++)
-        {
-            double sum = 0.0;
-            for (int j = 0; j < n; j++)
-                sum += diffMatrix[i, j] * values[j];
-            derivValues[i] = sum;
-        }
-
-        // Critical points: roots of the derivative
-        double[] critical = Roots1D(derivValues, domain);
+        // Critical points: roots of the derivative. It does not depend on a constant, and without
+        // one the small coefficients are more accurate.
+        double[] critical = RealRoots(Differentiate(TrimmedCoefficients(values, values[0])), domain);
 
         // Candidates: critical points + domain endpoints
         double a = domain[0], b = domain[1];
@@ -217,7 +235,8 @@ internal static class Calculus
         int M = candidates.Length;
         double[] vals = new double[M];
         for (int m = 0; m < M; m++)
-            vals[m] = BarycentricKernel.BarycentricInterpolate(candidates[m], nodes, values, baryWeights);
+            vals[m] = BarycentricKernel.BarycentricInterpolate(
+                candidates[m], model.NodeArraysStorage[0], values, model.WeightsStorage![0]);
 
         int idx;
         if (mode == "min")
@@ -293,17 +312,7 @@ internal static class Calculus
     /// </summary>
     private static double[] ChebyshevRoots(double[] coeffs)
     {
-        // Trim trailing coefficients that are negligible relative to the largest.
-        // This prevents noise from differentiation creating spurious high-degree
-        // terms that reduce root-finding precision.
         int n = coeffs.Length;
-        double maxCoeff = 0;
-        for (int i = 0; i < n; i++)
-            maxCoeff = Math.Max(maxCoeff, Math.Abs(coeffs[i]));
-        double trimThreshold = Math.Max(1e-15, 1e-13 * maxCoeff);
-        while (n > 1 && Math.Abs(coeffs[n - 1]) < trimThreshold)
-            n--;
-
         if (n <= 1)
             return Array.Empty<double>();
 
@@ -344,7 +353,7 @@ internal static class Calculus
         for (int i = 0; i < complexEigenvalues.Count; i++)
         {
             if (Math.Abs(complexEigenvalues[i].Imaginary) < imagTol)
-                realEigs.Add(PolishRoot(complexEigenvalues[i].Real, coeffs.AsSpan(0, n)));
+                realEigs.Add(PolishRoot(complexEigenvalues[i].Real, coeffs));
         }
 
         return realEigs.ToArray();

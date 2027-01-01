@@ -4,10 +4,10 @@ title: Parallel Build & Progress Reporting
 
 # Parallel Build & Progress Reporting
 
-ChebyshevSharp exposes two constructor-time options on all four interpolant classes:
+ChebyshevSharp has two constructor options for builds:
 
-- `nWorkers` (`int?`): null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
-- `progress` (`IProgress<int>?`): per-evaluation cumulative count for Approx/Spline/Slider; per-sweep for TT-Cross.
+- `nWorkers` (`int?`), on every class except `ChebyshevTT`: null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
+- `progress` (`IProgress<int>?`): the number of evaluations so far for Approx/Spline/Slider, or of sweeps for TT-Cross.
 
 ## Thread-safety contract
 
@@ -34,23 +34,41 @@ double F2(double[] p, object? _)
 }
 ```
 
+An exception from your function or progress callback stops the build and reaches you unchanged,
+with or without `nWorkers`. If several workers fail, you get one of their exceptions.
+
 ## Progress reporting
 
-Progress reports are cumulative integer counts. The total is derivable upfront via the `GetNumEvaluationPoints()` getter on Approx/Spline/Slider. For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`; TT-SVD does not currently report progress.
+Each report is the number of function evaluations made so far in the build. It goes up by one each time, also with `nWorkers`.
+
+With fixed node counts you know the total in advance:
+
+- `GetNumEvaluationPoints()` on `ChebyshevApproximation` and `ChebyshevSpline`
+- `TotalBuildEvals` on `ChebyshevSlider`, which like the reports leaves out the one evaluation at the pivot
+
+Automatic node counts and `AutoKnots` decide as they go how many evaluations they need, so there is no total to show. Every evaluation is still reported, including accuracy checks and the search for kinks.
+
+For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`. `WithAutoOrder` counts the sweeps of all its builds together. TT-SVD does not report progress.
 
 ```csharp
-var counter = new Progress<int>(n => Console.Write($"\r{n} evaluations done"));
+class Counter : IProgress<int>
+{
+    public void Report(int n) => Console.Write($"\r{n} evaluations done");
+}
+
 var ap = new ChebyshevApproximation(
     function: F,
     numDimensions: 2,
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 32, 32 },
-    progress: counter);
+    progress: new Counter());
 ap.Build();
 ```
 
-`progress: null` is a no-op; the parallel path skips the increment entirely.
+In a console program, .NET's own `Progress<int>` runs your callback on thread-pool threads. Calls can then arrive out of order, and the last one may not show the total. In a desktop app it runs them in order on the UI thread.
 
-## TT and `nWorkers`
+With `nWorkers`, reports are made one at a time, so a slow callback slows the build.
 
-`ChebyshevTT` accepts `nWorkers` for API symmetry but ignores it: TT-Cross is an adaptive sampling algorithm, not a pre-grid evaluation, so per-grid parallelism does not apply. `progress` on TT fires once per completed TT-Cross sweep and may stop before `maxSweeps` when the tolerance or improvement stopping rule is reached.
+## Tensor trains
+
+`ChebyshevTT` has no `nWorkers`. TT-Cross chooses each batch of points from the previous one, so it does not evaluate a whole grid at once. It reports progress after each sweep and may stop before `maxSweeps`.

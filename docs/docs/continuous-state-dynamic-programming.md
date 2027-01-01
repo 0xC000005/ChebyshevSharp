@@ -114,6 +114,7 @@ Wealth | value | exact value | action | dV/dWealth
   150.0 | 13.16427 | 13.16449 | risky    |  0.04389
   200.0 | 15.20122 | 15.20104 | risky    |  0.03802
 Build evaluations: 549
+Lookups outside the state range: 80
 ```
 
 This is the general dynamic-allocation pattern: state, action grid, transition
@@ -156,6 +157,7 @@ Capital | value | exact value | action | dV/dCapital
     4.0 | -1.90773 | -1.90773 | save-40  |  0.12976
     6.0 | -1.69728 | -1.69728 | save-40  |  0.08651
 Build evaluations: 780
+Lookups outside the state range: 0
 ```
 
 The purpose is not to be a full economic model. The point is to show that the
@@ -164,8 +166,10 @@ same Chebyshev Bellman API is not tied to option exercise.
 ## Choose the State Range
 
 The range must cover the states your transitions can reach, not only the states you want
-to query. Outside the range, `nextValue` returns the value at the nearest edge without
-a warning. Every state beyond that edge then looks equally good.
+to query. Outside the range, `nextValue` returns the value at the nearest edge. Every
+state beyond that edge then looks equally good. `model.ClampedLookups` counts how often
+this happened while solving. A count above zero is a reason to check the answers, not
+proof that they are wrong.
 
 The growth example shows how much this matters. From capital 1, the next capital is
 between 0.18 and 0.66. If the range starts at 0.5 instead of 0.05, the solver returns
@@ -174,8 +178,8 @@ between 0.18 and 0.66. If the range starts at 0.5 instead of 0.05, the solver re
 Sometimes no range can hold every next state. In the allocation example, wealth near the
 top of the range can always grow past it. The cut-off value puts a kink in the value
 function, and a single polynomial spreads that error over the whole range. This is why
-the allocation results are off in the fourth decimal, even at wealth 50. Adding nodes
-helps only slowly.
+80 lookups fall outside the range above, and why the allocation results are off in the
+fourth decimal, even at wealth 50. Adding nodes helps only slowly.
 
 If you know how the value behaves beyond the range, continue it there inside
 `ActionValue`. In the allocation example, continuing it in proportion to \(\sqrt{W}\)
@@ -231,8 +235,8 @@ For any continuous-state Bellman model:
    discretization when available.
 5. Inspect derivatives only on smooth active branches; derivative jumps can
    occur where the optimal action changes.
-6. Widen the state range and confirm the answers don't change. See
-   [Choose the state range](#choose-the-state-range).
+6. Look at `ClampedLookups`. If it is not 0, widen the state range and confirm the
+   answers don't change. See [Choose the state range](#choose-the-state-range).
 
 ## Current Limits
 

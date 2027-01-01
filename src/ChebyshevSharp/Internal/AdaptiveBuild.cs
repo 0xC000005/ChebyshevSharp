@@ -25,7 +25,7 @@ internal static class AdaptiveBuild
     /// BuildTime accumulated across all iterations). If MaxN is reached
     /// before the threshold is satisfied, BuildWarning is set.
     /// </summary>
-    public static void RunDoublingLoop(ChebyshevApproximation approx, bool verbose)
+    public static void RunDoublingLoop(ChebyshevApproximation approx, bool verbose, RunningTotal? progress)
     {
         if (approx.ErrorThreshold == null)
             throw new InvalidOperationException("RunDoublingLoop requires ErrorThreshold to be set.");
@@ -58,7 +58,7 @@ internal static class AdaptiveBuild
                 approx.NodeArraysStorage[d] = InteriorRoots(
                     approx.DomainStorage[d][0], approx.DomainStorage[d][1], current[d]);
 
-            approx.BuildFixedGrid(verbose: false, sampled);
+            approx.BuildFixedGrid(verbose: false, progress, sampled);
             sampled = null;
             totalEvals = checked(totalEvals + approx.NEvaluations);
             totalBuildTime += approx.BuildTime;
@@ -74,7 +74,7 @@ internal static class AdaptiveBuild
             if (err <= threshold)
             {
                 var validationSw = System.Diagnostics.Stopwatch.StartNew();
-                var validation = ValidationErrorPerAutoDim(approx, current, autoDims);
+                var validation = ValidationErrorPerAutoDim(approx, current, autoDims, progress);
                 validationSw.Stop();
                 totalEvals = checked(totalEvals + validation.Evaluations);
                 totalBuildTime += validationSw.Elapsed.TotalSeconds;
@@ -138,7 +138,7 @@ internal static class AdaptiveBuild
     }
 
     private static (double[] PerDim, int Evaluations, double[]? NextValues) ValidationErrorPerAutoDim(
-        ChebyshevApproximation approx, int[] current, int[] autoDims)
+        ChebyshevApproximation approx, int[] current, int[] autoDims, RunningTotal? progress)
     {
         var perDim = new double[current.Length];
         var orders = new int[current.Length];
@@ -190,7 +190,7 @@ internal static class AdaptiveBuild
                 points[flat] = point;
             }
 
-            var values = approx.EvaluateGrid(points);
+            var values = approx.EvaluateGrid(points, progress);
             evaluations = checked(evaluations + count);
             for (int i = 0; i < count; i++)
                 perDim[dim] = Math.Max(perDim[dim], Residual(points[i], values[i]));
@@ -210,7 +210,7 @@ internal static class AdaptiveBuild
                 double t = Probes[(shift + d) % 2];
                 return (1 - t) * b[0] + t * b[1];
             }).ToArray();
-            double diff = Residual(probe, approx.Function!(probe, approx.AdditionalData));
+            double diff = Residual(probe, approx.EvaluateGrid([probe], progress)[0]);
             evaluations = checked(evaluations + 1);
             if (diff > approx.ErrorThreshold)
             {

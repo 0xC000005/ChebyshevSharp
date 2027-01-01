@@ -93,6 +93,13 @@ public class Phase7CoverageGapTests
     }
 
     [Fact]
+    public void Domain_comparison_rejects_near_misses()
+    {
+        Assert.False(Internal.Algebra.SameInterval([100, 101], [100.00000005, 101]));
+        Assert.False(Internal.Algebra.SameInterval([1e6, 1e6 + 1e-8], [1e6 + 1e-9, 1e6 + 1.1e-8]));
+    }
+
+    [Fact]
     public void Test_tt_user_frame_domain_validation_on_roots()
     {
         // Custom domains: Roots should correctly validate against user-frame bounds.

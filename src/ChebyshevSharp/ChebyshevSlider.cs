@@ -129,7 +129,7 @@ public class ChebyshevSlider
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count across all slides.</param>
+    /// <param name="progress">Optional progress reporter; receives the number of slide evaluations made so far in this build. The pivot evaluation is not counted.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSlider(
         Func<double[], object?, double> function,
@@ -294,7 +294,7 @@ public class ChebyshevSlider
         var sw = Stopwatch.StartNew();
 
         // Evaluate pivot value
-        double pivotValue = Function(_pivotPoint, _additionalData);
+        double pivotValue = Function((double[])_pivotPoint.Clone(), _additionalData);
         ValidateFinitePivotValue(pivotValue);
 
         int totalEvals = TotalBuildEvals;
@@ -309,7 +309,7 @@ public class ChebyshevSlider
         }
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
-        int progressOffset = 0;
+        var progress = RunningTotal.Of(_progress);
         for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
         {
             var group = _partition[slideIdx];
@@ -336,18 +336,12 @@ public class ChebyshevSlider
                 return func(fullPoint, data);
             };
 
-            // Per-slide progress shim: offsets reported values by cumulative evals so far.
-            int capturedOffset = progressOffset;
-            IProgress<int>? slideProgress = _progress is null ? null
-                : new Internal.OffsetProgress(_progress, capturedOffset);
-
             var slide = new ChebyshevApproximation(
                 slideFunc, slideDim, slideDomain, slideNNodes,
                 maxDerivativeOrder: MaxDerivativeOrder,
                 additionalData: _additionalData,
-                nWorkers: _nWorkers, progress: slideProgress);
+                nWorkers: _nWorkers, progress: progress);
             slide.Build(verbose: false);
-            progressOffset = checked(progressOffset + TensorShape.Length(slideNNodes, nameof(Build)));
             builtSlides[slideIdx] = slide;
 
             if (verbose)
@@ -382,6 +376,14 @@ public class ChebyshevSlider
     // ------------------------------------------------------------------
     // Evaluation
     // ------------------------------------------------------------------
+
+    /// <summary>Evaluate the slider at a point, without derivatives.</summary>
+    /// <param name="point">Evaluation point inside the full declared domain.</param>
+    /// <returns>Approximated function value.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="point"/> has the wrong length or contains a non-finite value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain.</exception>
+    public double Eval(double[] point) => Eval(point, new int[NumDimensions]);
 
     /// <summary>
     /// Evaluate the slider approximation at a point.
@@ -575,6 +577,7 @@ public class ChebyshevSlider
 
         // pv_new accumulator: starts as pv * vol_T (the first term of the sum).
         double pvNew = PivotValue * volT;
+        double shiftError = ExtrudeSlice.RoundingLevel * Math.Abs(pvNew);
 
         // For each "full" slide: integrate over its full group with the
         // appropriate sub-interval bounds, then add contribution to pv_new.
@@ -624,6 +627,8 @@ public class ChebyshevSlider
             foreach (int d in group) volGroup *= widths[d];
 
             pvNew += volOutside * (Ii - PivotValue * volGroup);
+            double size = volGroup * slide.TensorValuesStorage!.Max(Math.Abs);
+            shiftError += ExtrudeSlice.RoundingLevel * volOutside * size;
         }
 
         // Full integration: every group classified "full", return scalar.
@@ -723,6 +728,8 @@ public class ChebyshevSlider
             newPartition.Add(newGroup);
             newSlides.Add(newSlide);
         }
+
+        pvNew = ClearRounding(newSlides, pvNew, shiftError);
 
         // Reconstruct slider metadata for surviving dims.
         // The decomposition is now:
@@ -838,7 +845,7 @@ public class ChebyshevSlider
         Internal.ModelFile.LoadJson<SliderSerializationState, ChebyshevSlider>(path, state =>
         {
             if (state.Type != "ChebyshevSlider")
-                throw new InvalidOperationException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
+                throw new ArgumentException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
 
             ValidateConstructionArguments(
                 state.NumDimensions, state.Domain, state.NNodes, state.Partition, state.PivotPoint);
@@ -1017,6 +1024,7 @@ public class ChebyshevSlider
         var partition = _partition.Select(g => g.ToList()).ToList();
         var slides = Slides.ToList();
         double pivotValue = PivotValue;
+        double shiftError = 0.0;  // Rounding error of the constants added to the remaining slides.
 
         foreach (var (dimIdx, value) in sorted) // descending order
         {
@@ -1043,8 +1051,14 @@ public class ChebyshevSlider
             else
             {
                 // Case 2: Single-dim group — evaluate and absorb
-                double sVal = slides[slideIdx].VectorizedEval(new[] { value }, new[] { 0 });
+                var slide = slides[slideIdx];
+                double[] slideValues = slide.TensorValuesStorage!;
+                var (result, error) = ExtrudeSlice.SliceTensor(
+                    slideValues, ExtrudeSlice.RoundingErrors(slideValues), slide.NNodes, 0,
+                    slide.NodeArraysStorage[0], slide.WeightsStorage![0], value);
+                double sVal = result[0];
                 double delta = sVal - pivotValue;
+                shiftError += error[0] + ExtrudeSlice.RoundingLevel * Math.Abs(pivotValue);
 
                 // Add delta to each remaining slide's tensor_values
                 for (int i = 0; i < slides.Count; i++)
@@ -1079,6 +1093,8 @@ public class ChebyshevSlider
             pivotPoint.RemoveAt(dimIdx);
         }
 
+        pivotValue = ClearRounding(slides, pivotValue, shiftError);
+
         int newNdim = NumDimensions - sorted.Length;
         var newPartition = partition.Select(g => g.ToArray()).ToArray();
 
@@ -1099,44 +1115,23 @@ public class ChebyshevSlider
         };
     }
 
+    /// <summary>Clear the slides and the pivot value that are zero up to the given rounding error.</summary>
+    private static double ClearRounding(List<ChebyshevApproximation> slides, double pivotValue, double error)
+    {
+        foreach (var slide in slides)
+        {
+            double[] values = slide.TensorValuesStorage!;
+            ExtrudeSlice.ClearRounding(values, Enumerable.Repeat(error, values.Length).ToArray());
+        }
+        return Math.Abs(pivotValue) <= error ? 0.0 : pivotValue;
+    }
+
     // ------------------------------------------------------------------
     // Calculus: roots / minimize / maximize (via 1-D projection)
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Build a 1-D ChebyshevApproximation from this 1-D Slider by evaluating at
-    /// Chebyshev Type-I nodes. Used by Roots to delegate to the existing 1-D
-    /// calculus primitives on ChebyshevApproximation.
-    /// </summary>
-    /// <remarks>
-    /// Precondition: this Slider must be 1-D (NumDimensions == 1). Call Slice()
-    /// to reduce a multi-D Slider to 1-D before calling this helper.
-    /// </remarks>
-    private ChebyshevApproximation To1DChebyshev()
-    {
-        if (NumDimensions != 1)
-            throw new InvalidOperationException(
-                $"To1DChebyshev requires a 1-D slider, got {NumDimensions}-D");
-
-        int n = _nNodes[0];
-        double a = _domain[0][0];
-        double b = _domain[0][1];
-        double[] chebNodes = Internal.BarycentricKernel.MakeNodesForDim(a, b, n);
-
-        var zeroOrder = new int[] { 0 };
-        var values = new double[n];
-        for (int i = 0; i < n; i++)
-            values[i] = Eval(new[] { chebNodes[i] }, zeroOrder);
-
-        return ChebyshevApproximation.FromValues(
-            values,
-            numDimensions: 1,
-            domain: new[] { new[] { a, b } },
-            nNodes: new[] { n });
-    }
-
-    /// <summary>
-    /// Find all real roots of the slider along a specified dimension.
+    /// Find the real roots of the slider along a specified dimension.
     /// Reduces to a 1-D problem by slicing all other dimensions to their
     /// fixed values, then delegates to <see cref="ChebyshevApproximation.Roots"/>.
     /// </summary>
@@ -1155,8 +1150,7 @@ public class ChebyshevSlider
             Internal.Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         var sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Roots();
+        return sliced.Slides[0].Roots();
     }
 
     /// <summary>
@@ -1180,8 +1174,7 @@ public class ChebyshevSlider
             Internal.Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         var sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Minimize();
+        return sliced.Slides[0].Minimize();
     }
 
     /// <summary>
@@ -1197,8 +1190,7 @@ public class ChebyshevSlider
             Internal.Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         var sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Maximize();
+        return sliced.Slides[0].Maximize();
     }
 
     // ------------------------------------------------------------------
@@ -1439,7 +1431,10 @@ public class ChebyshevSlider
     /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => _isConstructionFinished;
 
-    /// <summary>Returns one of: "function" (Build), "load" (Load), or "clone" (Clone).</summary>
+    /// <summary>
+    /// How this slider was made: "load", "clone", or "function" for everything else.
+    /// <see cref="Integrate"/> over some of the axes keeps the label of its source.
+    /// </summary>
     public string GetConstructorType() => _constructorType;
 
     /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
@@ -1523,7 +1518,10 @@ public class ChebyshevSlider
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>

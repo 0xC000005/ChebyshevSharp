@@ -60,7 +60,7 @@ public class KernelReferenceTests
     public void SliceAtFirstNodePicksFirstPlane()
     {
         double[] data = [1, 2, 3, 10, 20, 30];
-        var plane = ExtrudeSlice.SliceTensor(data, [2, 3], 0, [-1, 1], [-1, 1], -1);
+        var (plane, _) = ExtrudeSlice.SliceTensor(data, new double[6], [2, 3], 0, [-1, 1], [-1, 1], -1);
         Assert.Equal(new double[] { 1, 2, 3 }, plane);
     }
 
@@ -106,7 +106,7 @@ public class KernelReferenceTests
     {
         // On the two-point grid the constant and xy modes are orthogonal,
         // with singular values 2 * scale and 0.0002 * scale.
-        var (cores, _) = TensorTrainKernel.TtSvd(
+        var (cores, _, _) = TensorTrainKernel.TtSvd(
             p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3, false);
         Assert.Equal(1, cores[0].RRight);
         foreach (double v in TensorTrainKernel.ReconstructDense(cores, [2, 2]))

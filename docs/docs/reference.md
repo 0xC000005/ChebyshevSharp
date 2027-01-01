@@ -20,8 +20,7 @@ technical details.
 
 - [Testing & Validation](testing-and-validation.md) lists local verification
   commands, coverage expectations, and validation fixtures.
-- [Performance](performance.md) describes benchmark methodology and performance
-  expectations.
+- [Performance](performance.md) explains how evaluation works and how long it takes.
 - [Citations](citations.md) records the mathematical, numerical-analysis, and
   finance references used by the documentation.
 - [Project Links](project.md) collects repository, package, issue, and

@@ -97,18 +97,8 @@ internal static class TensorTrainKernel
         var matAIdx = DenseMatrix.OfArray(aIdx);
         var matA = DenseMatrix.OfArray(A);
 
-        Matrix<double> matB;
-        try
-        {
-            // B = A * inv(A[idx])  ↔  B * A[idx] = A  ↔  A[idx]^T * B^T = A^T
-            matB = matAIdx.Transpose().Solve(matA.Transpose()).Transpose();
-        }
-        catch
-        {
-            return idx;
-        }
-
-        double[,] B = matB.ToArray();
+        // B = A * inv(A[idx])  ↔  B * A[idx] = A  ↔  A[idx]^T * B^T = A^T
+        double[,] B = matAIdx.Transpose().Solve(matA.Transpose()).Transpose().ToArray();
 
         for (int iter = 0; iter < maxIters; iter++)
         {
@@ -368,7 +358,20 @@ internal static class TensorTrainKernel
         // sample for the winner only. Check tiny grids exhaustively.
         var selection = new List<int[]>();
         var verification = new List<int[]>();
-        long size = ProductAtMost(n, 0, d, 65);
+        var seen = new HashSet<TupleKey>();
+        long size = ProductAtMost(n, 0, d, long.MaxValue);
+
+        void AddRandomPoints(List<int[]> points)
+        {
+            long goal = Math.Min(size, seen.Count + 32L);
+            while (seen.Count < goal)
+            {
+                var point = new int[d];
+                for (int k = 0; k < d; k++) point[k] = rng.Next(n[k]);
+                if (seen.Add(new TupleKey(point))) points.Add(point);
+            }
+        }
+
         if (size <= 64)
         {
             for (int flat = 0; flat < size; flat++)
@@ -382,14 +385,8 @@ internal static class TensorTrainKernel
         }
         else
         {
-            var seen = new HashSet<TupleKey>();
-            while (seen.Count < 64)
-            {
-                var point = new int[d];
-                for (int k = 0; k < d; k++) point[k] = rng.Next(n[k]);
-                if (seen.Add(new TupleKey(point)))
-                    (selection.Count < 32 ? selection : verification).Add(point);
-            }
+            AddRandomPoints(selection);
+            AddRandomPoints(verification);
         }
 
         double CheckError(TtCore[] candidate, List<int[]> points, out int[] worst)
@@ -416,7 +413,7 @@ internal static class TensorTrainKernel
         int staleChecks = 0;
         string reason = "sweep_limit";
 
-        bool Consider(TtCore[] candidate, double error)
+        bool Consider(TtCore[] candidate, double error, bool last)
         {
             // The 10% threshold controls patience only. Keep every improvement.
             staleChecks = error < bestError * 0.9 ? 0 : staleChecks + 1;
@@ -426,7 +423,19 @@ internal static class TensorTrainKernel
                 bestCores = Array.ConvertAll(candidate, core => core.Copy());
             }
             if (bestError < tol)
-                reason = "tolerance";
+            {
+                if (last || verification.Count == 0 || CheckError(bestCores, verification, out _) < tol)
+                {
+                    reason = "tolerance";
+                    return true;
+                }
+                // The comparison points missed an error. Add the ones that show it and go on.
+                selection.AddRange(verification);
+                verification.Clear();
+                AddRandomPoints(verification);
+                bestError = CheckError(bestCores, selection, out _);
+                staleChecks = 0;
+            }
             else if (staleChecks >= 3 && bestError < 1e-3)
                 reason = "stagnation";
             return reason != "sweep_limit";
@@ -519,7 +528,7 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}, ranks = [{ranksStr}]");
             }
 
-            if (Consider(cores, relErrorLR))
+            if (Consider(cores, relErrorLR, last: false))
             {
                 sweepProgress?.Report(sweep + 1);
                 break;
@@ -605,7 +614,7 @@ internal static class TensorTrainKernel
             }
 
             // Full convergence check after R→L
-            double relError = CheckError(cores, selection, out var worst);
+            double relError = CheckError(cores, selection, out _);
 
             if (verbose)
             {
@@ -613,7 +622,7 @@ internal static class TensorTrainKernel
                                   $"unique evals = {cache.Count:N0}");
             }
 
-            if (Consider(cores, relError))
+            if (Consider(cores, relError, last: sweep + 1 == maxSweeps))
             {
                 sweepProgress?.Report(sweep + 1);
                 break;
@@ -623,6 +632,7 @@ internal static class TensorTrainKernel
             // next sweep one extra column from the largest observed residual.
             if (sweep + 1 < maxSweeps)
             {
+                CheckError(cores, selection, out var worst);
                 for (int k = 0; k < d - 1; k++)
                 {
                     var right = J_right[k];
@@ -716,7 +726,7 @@ internal static class TensorTrainKernel
     /// Evaluates f at all grid points, then decomposes via sequential truncated SVD.
     /// Only feasible for moderate dimensions (d ≤ 6).
     /// </summary>
-    internal static (TtCore[] Cores, int TotalEvals) TtSvd(
+    internal static (TtCore[] Cores, int TotalEvals, bool Capped) TtSvd(
         Func<double[], double> func,
         double[][] grids,
         int maxRank,
@@ -755,7 +765,7 @@ internal static class TensorTrainKernel
             totalEvals++;
         }
 
-        var cores = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
+        var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
 
         if (verbose)
         {
@@ -764,7 +774,7 @@ internal static class TensorTrainKernel
             Console.WriteLine($"  TT-SVD ranks: [{ranksStr}]");
         }
 
-        return (cores, totalEvals);
+        return (cores, totalEvals, capped);
     }
 
     // ------------------------------------------------------------------
@@ -896,7 +906,6 @@ internal static class TensorTrainKernel
 
     /// <summary>
     /// QR-orthogonalize core_k from the left; absorb R into core_{k+1}.
-    /// Mirror of Python's _orth_left_core (tensor_train.py:695).
     /// </summary>
     internal static (TtCore NewCk, TtCore NewCk1) OrthLeftCore(TtCore coreK, TtCore coreK1)
     {
@@ -938,7 +947,6 @@ internal static class TensorTrainKernel
 
     /// <summary>
     /// LQ-orthogonalize core_k from the right; absorb L into core_{k-1}.
-    /// Mirror of Python's _orth_right_core (tensor_train.py:717).
     /// Implemented via QR on the transposed unfolding.
     /// </summary>
     internal static (TtCore NewCkm1, TtCore NewCk) OrthRightCore(TtCore coreKm1, TtCore coreK)

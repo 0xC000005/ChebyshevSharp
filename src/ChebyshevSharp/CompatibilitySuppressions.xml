@@ -3,7 +3,70 @@
 <Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevApproximation.Load(System.String)</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Int32[],System.Double[][],System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Int32[][],System.Double[][],System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Nullable{System.Int32}[],System.Double[][],System.Nullable{System.Double},System.Int32,System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.GetUsedNs</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.Load(System.String)</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.#ctor(System.Func{System.Double[],System.Double},System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double,System.Int32,System.Int32,System.Object,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.FromValues(System.Double[],System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double)</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:ChebyshevSharp.ChebyshevTT.get_LoadWarning</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.GetAdditionalData</Target>
     <Left>lib/net10.0/ChebyshevSharp.dll</Left>
     <Right>lib/net10.0/ChebyshevSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>
@@ -24,7 +87,70 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevApproximation.Load(System.String)</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Int32[],System.Double[][],System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Int32[][],System.Double[][],System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.#ctor(System.Func{System.Double[],System.Object,System.Double},System.Int32,System.Double[][],System.Nullable{System.Int32}[],System.Double[][],System.Nullable{System.Double},System.Int32,System.Int32,System.Object,System.Boolean,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.GetUsedNs</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevSpline.Load(System.String)</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.#ctor(System.Func{System.Double[],System.Double},System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double,System.Int32,System.Int32,System.Object,System.Nullable{System.Int32},System.IProgress{System.Int32})</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.FromValues(System.Double[],System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double)</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:ChebyshevSharp.ChebyshevTT.get_LoadWarning</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.GetAdditionalData</Target>
     <Left>lib/net8.0/ChebyshevSharp.dll</Left>
     <Right>lib/net8.0/ChebyshevSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

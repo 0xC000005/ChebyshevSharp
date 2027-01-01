@@ -116,7 +116,6 @@ Update the branch against `main`, resolve review conversations and wait for
 `All Tests Passed` and `codecov/patch`. Review CodeQL findings before merging.
 DocFX deploys automatically after changes to docs or source land on `main`.
 
-
 - Link the relevant issue with `Fixes #123` or `Refs #123`.
 - Summarize the behavior change and any mathematical convention involved.
 - List commands run locally.

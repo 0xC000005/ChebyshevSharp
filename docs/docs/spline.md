@@ -201,20 +201,21 @@ double[] results = spline.EvalMulti(
 
 ### Derivatives at knot boundaries
 
-Derivatives are **not defined** at knot boundaries. At a piece boundary, adjacent polynomial pieces can have different derivative values, even for derivatives taken with respect to another dimension. Requesting any nonzero derivative at a knot raises `ArgumentException`:
+A derivative **along the axis that has the knot** is not defined at the knot, because the two adjacent pieces can have different slopes there. Requesting one raises `ArgumentException`:
 
 ```csharp
 // This throws ArgumentException:
 // "Requested derivative is not defined at knot x[0]=100"
 spline.Eval(new[] { 100.0, 0.5 }, new[] { 1, 0 });
 
-// Function values are fine at knots:
+// Function values and derivatives along other axes are fine at knots:
 spline.Eval(new[] { 100.0, 0.5 }, new[] { 0, 0 });  // OK
+spline.Eval(new[] { 100.0, 0.5 }, new[] { 0, 1 });  // OK
 ```
 
-When a function value is evaluated exactly at an interior knot, the spline uses
-the piece whose left edge is that knot. This makes jump values right-continuous
-by convention.
+At an interior knot, values and derivatives along other axes come from the
+piece whose left edge is that knot. If the function jumps at the knot, they
+describe the right-hand side only.
 
 > **Tip:** If you need a derivative near a knot, evaluate slightly to one side: `spline.Eval(new[] { 100.001, 0.5 }, new[] { 1, 0 })` gives the right-side derivative.
 
@@ -426,18 +427,12 @@ var spline = ChebyshevSpline.FromValues(
 
 ## When to Use ChebyshevSpline
 
-| Scenario | Recommended class | Why |
-|----------|-------------------|-----|
-| Smooth function, low-D | `ChebyshevApproximation` | Full tensor is feasible; spectral convergence without knots |
-| Function with kinks at known locations | **`ChebyshevSpline`** | Restores spectral convergence by splitting at singularities |
-| High-dimensional (5+D), general | `ChebyshevTT` | TT-Cross builds from $O(d \cdot n \cdot r^2)$ evaluations |
-| High-dimensional, additively separable | `ChebyshevSlider` | Additive decomposition; cheapest build |
+[Which Class Should I Use?](which-class.md) compares all four classes.
 
 Use `ChebyshevSpline` when:
 
 - The function has **known non-smooth points** (kinks, discontinuities).
-- The dimension count is low enough for full tensor grids (typically 5D or fewer).
-- You need **analytical derivatives** (not finite differences).
+- A full tensor grid on every piece is affordable.
 - You want **spectral accuracy** on a function that would otherwise converge slowly.
 
 Do **not** use `ChebyshevSpline` when:

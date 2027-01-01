@@ -144,9 +144,11 @@ already lost to floating-point rounding.
 
 Every half-sweep scores candidates on the same points. Grids with at most
 64 entries are checked exhaustively. On larger grids, 32 distinct random points
-guide selection and enrichment. Another 32 points outside that set check the
-winning fit once. Either set can overlap sampled fibers. Caching limits the
-extra function calls for these checks to 64.
+guide selection and enrichment. Another 32 points outside that set check a fit
+that meets the tolerance. If it fails there, those points join the first set,
+32 new ones replace them and the sweeps go on. Either set can overlap sampled
+fibers. These checks need at most 64 extra function calls, plus 32 for each
+rejected fit.
 
 Inspect `tt.CrossDiagnostics` after a cross build. The residual is the L2 norm of the error
 divided by the L2 norm of the function on the check set, or the absolute L2
@@ -154,10 +156,15 @@ error when that denominator is zero. It measures the selected value cores
 before the coefficient transform. The stop reason is one of the following.
 
 - `tolerance` means all applicable grid checks passed.
-- `verification_failed` means the second sample rejected an apparent success.
+- `verification_failed` means the second sample rejected an apparent success and
+  no sweeps were left.
 - `stagnation` means three checks without a 10% improvement while the best
   error was below 0.001.
 - `sweep_limit` means the sweep budget ran out.
+
+A pass is not proof. The checks can miss an error that sits in a few grid points, which is
+common for functions with kinks. For `max(x + y + z - 0.5, 0)` on 9 nodes per dimension,
+about half of 100 seeds passed at a tolerance of 1e-8 with errors above 1e-6.
 
 The best candidate is retained even when its improvement is below 10%.
 Check the fit on separate physical inputs before relying on it off the grid.
@@ -171,7 +178,7 @@ sequential truncated SVD (Oseledets 2011). This is deterministic and gives a
 Frobenius-controlled low-rank approximation to the sampled tensor, but it
 requires $\prod_i n_i$ function evaluations and dense storage during the build.
 Use TT-SVD only when the full grid is feasible and you need a deterministic
-reference.
+reference. `tt.BuildWarning` is set when `maxRank` is too small for `tolerance`.
 
 > **Dense-grid guard.**
 > TT-Cross is the production path for high-dimensional tensors. TT-SVD, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
@@ -312,14 +319,14 @@ Evaluation contracts the Chebyshev polynomial basis vectors $T_0(x), T_1(x), \ld
 ### Batch evaluation
 
 ```csharp
-// Evaluate at N points simultaneously
+// Evaluate at N points
 double[,] points = new double[1000, 5];
 // ... fill points ...
 
 double[] values = tt.EvalBatch(points);
 ```
 
-`EvalBatch` vectorizes the contraction across all points, avoiding repeated allocation of intermediate vectors. It can be materially faster than calling `Eval` in a loop, especially for many points, but benchmark your point count and rank profile before treating the speedup as fixed.
+`EvalBatch` takes about as long as calling `Eval` in a loop.
 
 ### Derivatives
 
@@ -387,7 +394,7 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
-| `BuildWarning` | Warning when TT-Cross misses tolerance |
+| `BuildWarning` | Warning when the build misses tolerance |
 
 ## Canonicalization — `OrthLeft` / `OrthRight`
 
@@ -473,7 +480,8 @@ ttA.RoundInPlace(1e-10);       // explicit TT-SVD recompression
 
 `+` and `-` round to the larger of the two operands' `MaxRank` with a default
 TT-SVD tolerance of `1e-12`. Use `RoundInPlace(tolerance)` when you need
-tighter or looser control.
+tighter or looser control. A term about 10<sup>12</sup> times smaller than the other can be
+lost, along with its derivatives. Evaluate the two models separately when that matters.
 
 ## Choosing Parameters
 

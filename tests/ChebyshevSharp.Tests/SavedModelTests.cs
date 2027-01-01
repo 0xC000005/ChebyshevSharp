@@ -68,6 +68,31 @@ public sealed class SavedModelTests : IDisposable
                 Assert.Equal(eval(x, order), loaded(x, order));
     }
 
+    [Fact]
+    public void WarningsAndDiagnosticsAreKept()
+    {
+        double[][] domain = [[-1, 1.3], [0, 2]];
+        var dense = new ChebyshevApproximation(F, 2, domain, errorThreshold: 1e-9, maxN: 8);
+        dense.Build(false);
+        dense.Save(_path);
+        Assert.NotNull(dense.BuildWarning);
+        Assert.Equal(dense.BuildWarning, ChebyshevApproximation.Load(_path).BuildWarning);
+
+        var spline = new ChebyshevSpline(F, 2, domain, knots: [[0.5], []], errorThreshold: 1e-9, maxN: 8);
+        spline.Build(false);
+        spline.Save(_path);
+        Assert.NotNull(spline.BuildWarning);
+        Assert.Equal(spline.BuildWarning, ChebyshevSpline.Load(_path).BuildWarning);
+
+        var tt = new ChebyshevTT(x => F(x, null), 2, domain, [9, 9], maxRank: 1);
+        tt.Build(false);
+        tt.Save(_path);
+        var loaded = ChebyshevTT.Load(_path);
+        Assert.NotNull(tt.BuildWarning);
+        Assert.Equal(tt.BuildWarning, loaded.BuildWarning);
+        Assert.Equal(tt.CrossDiagnostics, loaded.CrossDiagnostics);
+    }
+
     [Theory]
     [MemberData(nameof(Kinds))]
     public void DerivedDataIsNotSaved(string kind)

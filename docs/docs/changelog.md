@@ -18,9 +18,18 @@ how-to guides, and API reference.
 
 ### Added
 
-- `CrossDiagnostics` records TT-Cross residuals and the reason the build stopped.
-  `BuildWarning` reports an unmet tolerance. Adaptive `ErrorEstimate()` includes
-  the validation residual.
+- `ChebyshevTT.CrossDiagnostics` says why a TT-Cross build stopped and how large the remaining
+  error was at the grid points it checked. `BuildWarning` is set when the tolerance was missed.
+- `ChebyshevSpline.Eval(point)` and `ChebyshevSlider.Eval(point)` return the function value
+  without an array of zero orders.
+- `FiniteHorizonBellmanModel.ClampedLookups` counts the next states that fell outside the state
+  range, where the solver uses the value at the nearest edge. Both dynamic-programming examples
+  print it.
+- **Breaking change.** `Load(path, maxDerivativeOrder: 3)` sets the derivative limit of a dense
+  model or spline.
+  `.pcb` files don't store it, so a model built for third derivatives came back with a limit of 2.
+  Recompile code that calls `Load`. Where you pass `Load` itself as a delegate, as in
+  `paths.Select(ChebyshevSpline.Load)`, write `path => ChebyshevSpline.Load(path)`.
 - A symbol package is published with each release, so a debugger can step into the source.
 
 ### Changed
@@ -43,34 +52,43 @@ how-to guides, and API reference.
   checked against its threshold until it is saved as `.pcb` or combined with another.
 - `ChebyshevTT.Build` and `WithAutoOrder` use seed 0 by default, so results repeat.
   Pass `seed: null` for a random start.
-- **Compatibility change.** Arithmetic and TT inner products now use the same
-  domain comparison. Endpoint differences must be at most both 8ε times
-  the largest absolute endpoint and √ε times the smaller interval width,
-  where ε is double-precision machine epsilon. Reuse identical bounds when
-  combining models.
-- Adaptive construction now checks for interactions that can vanish on
-  every single-axis probe, and for modes aliased by the doubling grids. Earlier
-  off-grid checks could miss these terms. Evaluation counts may increase.
-
-- **Breaking numerical change.** Sobol variance now uses the normalized
-  arcsine distribution on each interval.
-  To convert prior dense or TT results, divide by π^d for d dimensions.
-  For splines, also divide by the domain volume. The index ratios need no rescaling.
-- TT-Cross now starts with distinct columns and can recover missing directions
-  using the largest sampled residual on later sweeps. A fixed seed can produce
-  a different fit and evaluation count than in earlier versions.
-
+- **Breaking change.** Models can be combined only if their domains agree up to rounding. A
+  difference of 1e-13 on `[-1, 1]` is now rejected. Use the same bounds for both models.
+- Automatic node counts could miss terms that vanish on the coarse grid in several inputs at once,
+  and report a tiny error. Such functions now get larger grids. Rebuild saved models if this may
+  affect you. Other functions may need slightly more or fewer evaluations.
+- `ErrorEstimate()` of an automatic model includes the error measured between the grid points.
+- **Breaking numerical change.** The Sobol variance is now a probability variance. Divide old
+  values by π^d for d dimensions, and for splines also by the domain volume. The indices do not
+  change.
+- TT-Cross finds better fits. A fixed seed can give different values, ranks and evaluation
+  counts than before. It can pass a bad fit of a function with a kink without a warning:
+  51 of 100 seeds did in one test. Check such fits on separate points.
 - **Breaking change.** `ChebyshevTT.WithAutoOrder` no longer takes `method`.
   The random option is gone because the new search found better orders in tests. It runs on
   a finished model, so it needs two or three builds instead of one per trial.
 - `ChebyshevSpline.AutoKnots` scans five lines per dimension when there are two or more
   inputs, and ignores kinks whose position depends on other inputs.
-
 - `FiniteHorizonBellmanSolver` no longer computes derivatives it does not use. A test problem
   with 65 nodes solved about twice as fast.
+- At a knot, `ChebyshevSpline` now returns derivatives along the other axes, from the
+  right-hand piece. It used to refuse them, which blocked vega and theta at the strike.
+- **Breaking change.** `ChebyshevTT.FromValues` raises its default rank limit from 10 to
+  the largest node count when that is higher. A limit of 10 could be far less accurate than the
+  requested tolerance. `maxRank` is now `int?`, so recompile code that calls it.
+- **Breaking change.** `AutoKnots` and `WithAutoOrder` now call their node-count parameter
+  `nNodes`, and `AutoKnots` calls its derivative limit `maxDerivativeOrder`, as the constructors
+  do. Rename them where you pass `numNodes:` or `maxOrderDerivative:`.
+- **Breaking change.** `ChebyshevSpline.GetUsedNs()` returns one array per piece instead of a single
+  array. With automatic node counts it returned zeros; now it returns the chosen counts, and throws
+  `InvalidOperationException` before `Build()`. `ToString()` shows the range over the pieces.
 
 ### Removed
 
+- **Breaking change.** `nWorkers`, `additionalData` and `GetAdditionalData()` on `ChebyshevTT`, and
+  `additionalData` on `WithAutoOrder`. Builds ignored them. Capture extra data in your function.
+- **Breaking change.** The `deferBuild` argument of the `ChebyshevSpline` constructors. It did
+  nothing. Delete it from your calls.
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full
   grid. Use `method: "svd"`, which is much faster there and about as accurate, or rebuild with
   a larger `maxRank`.
@@ -79,11 +97,44 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- **Recompute integrals that used unsorted `dims` with explicit `bounds`.** `Integrate()` paired the
+  bounds with the wrong dimensions. They now follow the order you give.
+- Progress reports count every evaluation once and never go backwards. The count restarted in
+  each round of an automatic build and in `AutoKnots`, left out accuracy checks, and could
+  arrive out of order with `nWorkers`. `WithAutoOrder` counts sweeps over all its builds.
+  .NET's `Progress<int>` can still reorder them in a console program. Implement
+  `IProgress<int>` yourself to avoid that.
+- **Breaking change.** `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work
+  before the spline is built, so you know where to sample for `SetOriginalFunctionValues()`. With automatic node
+  counts they throw `InvalidOperationException` until `Build()` has run. The count used to be 0.
+- `ChebyshevApproximation.SetOriginalFunctionValues()` says that the node counts are automatic
+  instead of failing with an index error, and `ToString()` shows `auto` for them before `Build()`.
+- **Breaking change.** `Build()` after `SetOriginalFunctionValues()` throws. It used to replace the
+  supplied values.
+- **Breaking change.** `Load()` raises `InvalidDataException` for every invalid JSON file, on all
+  four classes. Damaged JSON raised `JsonException`, and loading another class's file could
+  raise `InvalidOperationException`.
+- **Breaking change.** With `nWorkers`, an exception from your function or progress callback
+  reaches you unchanged. It used to arrive inside an `AggregateException`.
+- JSON files keep `BuildWarning` and, for tensor trains, `CrossDiagnostics`. A model that had
+  missed its tolerance looked fine after loading.
+- `ChebyshevTT.BuildWarning` is also set when `maxRank` is too small for the tolerance in
+  `Build(method: "svd")` and `FromValues`.
+- `Roots()`, `Minimize()` and `Maximize()` work for very small function values and on very
+  wide domains. They could miss roots or return an endpoint. The minimum of a constant
+  is no longer a rounding error inside the domain.
+- `Slice()` and partial `Integrate()` return exact zeros when everything cancels up to
+  rounding. `Roots()` used to report roots of the noise that was left.
+- `ChebyshevSlider` no longer gives wrong values when the function changes the array it is
+  given. The pivot itself could move.
+- `ChebyshevTT.GetEvaluationPoints()` lists points in the same order as `ToDense()` after
+  `Reorder()`. Function values sampled on those points gave a wrong model in `FromValues()`.
 - The dynamic-programming examples use state ranges that cover the states they can reach.
   The stochastic-growth example printed wrong values and actions. Both now print exact
   values too, and the API reference says what happens outside the range.
 - The American-option example compares every method on the same exercise dates and splits
-  its integrals at the exercise boundary, so Gamma converges there. Its page is rewritten.
+  its integrals at the exercise boundary, so Gamma converges there. Its LSPI baseline no longer
+  exercises for a zero payoff while it learns, which made its prices too low. Its page is rewritten.
 - The fixed-rate bond example recommended a "Chebyshev" pricer that never used the library and
   only approximated an exponential. It now uses the exact cashflow formula with exact
   derivatives, and its page says that this bond needs no surrogate. One `--compare` mode replaces
@@ -110,6 +161,8 @@ how-to guides, and API reference.
   10<sup>8</sup> times larger than the variation.
 - `ChebyshevTT.Reorder()` keeps the accuracy of the fit when the rank cap is active.
   The error could grow several hundred times.
+- A model from `Reorder(..., maxRank)` keeps that cap. Adding zero to it could change its
+  values.
 - `ChebyshevTT.ErrorEstimate()` scales with the function. It could be far too large when
   function values were small.
 - `ChebyshevSpline.Integrate()` over some of the axes works when automatic pieces
@@ -123,59 +176,25 @@ how-to guides, and API reference.
 - `ChebyshevTT.EvalMulti` differentiates the interpolant exactly instead of using
   finite differences. Rounding error could previously swamp high-order mixed
   derivatives, and points near the domain edge were shifted inward.
-- Saves serialize the model once in memory before opening the destination.
-  Serialization errors leave existing files intact. A failed or interrupted
-  write can leave a partial file.
-- A failed fixed-grid build with coincident nodes no longer exposes a partial
-  fit. A failed tensor-train rebuild keeps the previous method and diagnostics.
-
-- Evaluation and slicing now rescale barycentric terms near nodes. A finite
-  query just beside a root could otherwise produce infinity or NaN even
-  for a linear function.
-- Adaptive validation skips capped probes that round onto endpoints or nodes
-  and rejects grids whose required roots round onto endpoints.
-- On narrow intervals, evaluation and slicing distinguish nearby points from
-  stored nodes. Splines distinguish knots from nearby points and integrate
-  partial pieces with the requested bounds.
-- JSON round trips retain the validation estimate for dense adaptive fits and
-  each adaptive spline piece. Dense `Clone()` also retains it. Older files
-  without this field use the coefficient tail.
-- TT rounding, addition and reordering preserve the scale of small and large
-  signals during QR and SVD.
-- TT-SVD rescales its input before factorization so small signals survive
-  both function builds and `FromValues`.
-
-- ALS uses scaled least-squares targets and stable relative norms. Very small
-  signals could stop at too low a rank, and large signals could overflow
-  during a sweep or residual check.
-
-- TT-Cross preserves weak interactions at tight tolerances by lowering the
-  relative singular value cutoff when the requested tolerance is below 1e-12.
-- Adaptive builds check capped axes and multi-axis aliasing, reject invalid
-  mixed node counts and include validation calls in the reported cost.
-- Binary saves reject non-finite tensor values and replace the destination
-  only after the complete file has been written and closed. Saves refuse
-  read-only targets and preserve existing Unix access bits.
-- Tensor-train operations preserve the descriptor, additional data and
-  derivative limit. Addition and subtraction retain the larger rank budget.
-  Reordered extrusion checks the requested axis before mapping it.
-- Rectangular tensor-train factorizations use reduced singular vectors to
-  avoid allocating a square matrix on the longer dimension.
-- Barycentric weights use scaled distances between the stored nodes.
-  This preserves values and derivatives on short intervals far from zero
-  and avoids overflowing products on very wide or narrow intervals.
-- Deferred fixed grids now materialize their nodes on demand. Unresolved
-  adaptive grids require a build before querying evaluation points.
-- TT-Cross compares candidates on a fixed set, keeps small improvements
-  and checks every entry on grids of up to 64 points. Larger grids use a
-  second sample for verification. Inspect `tt.CrossDiagnostics` for residuals and stop reason.
-- All four `Integrate` methods now pair bounds with dimensions in caller order.
-  Recompute integrals that used unsorted dimensions with explicit bounds.
-  Keep each bound paired with its dimension when sorting.
-- `ChebyshevSpline.SobolIndices()` no longer throws `ArgumentOutOfRangeException` on constant
-  splines, and no longer reports rounding noise as variance for functions with a large constant
-  offset. The piecewise variance is now a sum of non-negative within-piece and between-piece
-  terms instead of a cancelling subtraction.
+- A failed rebuild of a tensor train keeps the previous model and its build method.
+- `.pcb` saves reject NaN and infinite values. They used to write a file that could not be loaded.
+  A rejected save leaves an existing file unchanged. A failed write can leave a partial file.
+- Evaluation, slicing and derivatives no longer return NaN with many nodes on a short interval,
+  for example 128 nodes on `[0, 0.001]`, or on very wide domains.
+- On very narrow intervals, a point near a node no longer returns the value at that node.
+- A build throws when the interval is too narrow to hold that many different nodes.
+- Mixed node counts such as `[null, 0]` are rejected when you create the model.
+- `GetEvaluationPoints()` works on a dense model created with `deferBuild: true`. It used to fail
+  with an index error.
+- SVD builds, sums and roundings of tensor trains keep their accuracy for very small and very large
+  values.
+- TT-Cross keeps weak interactions when the tolerance is below 1e-12.
+- Derived tensor trains keep the descriptor and the derivative limit. A sum or difference keeps
+  the larger `maxRank`.
+- `Extrude()` on a reordered tensor train rejects an axis that is out of range.
+- The total-order Sobol index of a very weak input is accurate. It used to lose digits below about 1e-10.
+- `ChebyshevSpline.SobolIndices()` no longer throws on constant splines or reports rounding noise
+  as variance when the function has a large constant offset.
 - `ChebyshevSpline.Integrate(bounds: ...)` over all dimensions no longer throws
   `InvalidOperationException` when the bounds cover a piece fully in one dimension and
   partially in another.

@@ -30,8 +30,8 @@ compose algebraically, and save again.
 Loaded interpolants cannot call `Build()` since they do not retain the original
 function reference.
 
-Each JSON file has a `JsonVersion`. A file from a newer format is refused with an
-`InvalidDataException`. Long-term compatibility between releases is not
+Each JSON file has a `JsonVersion`. A file from a newer format, damaged JSON and a file of
+another model class all raise `InvalidDataException`. Long-term compatibility between releases is not
 guaranteed before version 1.0, so keep the code that builds your models.
 
 Loading also refuses a file whose differentiation matrices would need more than
@@ -53,7 +53,7 @@ throws a class-tag error.
 | Format | Use when | Main limits |
 |---|---|---|
 | JSON | You want full .NET state for the same ChebyshevSharp class. | Not a cross-language schema; no source function is saved. |
-| `.pcb` binary | You need a compact, documented layout for dense approximations or flat-node splines. | No slider or TT support; drops metadata such as build telemetry, descriptors, and `MaxDerivativeOrder`. |
+| `.pcb` binary | You need a compact, documented layout for dense approximations or flat-node splines. | No slider or TT support; drops metadata such as build telemetry, descriptors, and `MaxDerivativeOrder`, which you can pass to `Load()`. |
 | `FromValues()` | You have values from another process or language. | Values must be sampled on ChebyshevSharp Type I nodes in row-major order. |
 
 See [Portable Binary Format (.pcb)](binary-format.md) for format details,

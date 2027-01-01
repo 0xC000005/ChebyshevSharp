@@ -43,8 +43,8 @@ object? stored = approx.GetAdditionalData();
 
 `additionalData` is **not** serialized in JSON or `.pcb` files.
 
-`ChebyshevTT` stores `additionalData` for introspection but doesn't thread
-it (its function signature is `Func<double[], double>`).
+`ChebyshevTT` has no `additionalData`. Its function takes only the point, so capture the
+parameters in a lambda.
 
 ## Derivative ID Registry
 
@@ -58,6 +58,9 @@ double d = approx.Eval(point, delta);
 double g = approx.Eval(point, gamma);
 ```
 
+An id is a position in the registry, not a derivative order: `approx.Eval(point, 1)` is the
+second derivative you registered.
+
 The registry is per-instance and **does** persist across Save/Load on all
 supported interpolant classes.
 
@@ -66,10 +69,10 @@ supported interpolant classes.
 ```csharp
 bool ready = approx.IsConstructionFinished();
 string how = approx.GetConstructorType();
-int[] ns = approx.GetUsedNs();
+int[] ns = approx.GetUsedNs();                // Spline: int[][], one array per piece
 int maxOrder = approx.GetMaxDerivativeOrder();
 double? thr = approx.GetErrorThreshold();    // Approx/Spline only
-double[][]? sp = approx.GetSpecialPoints();   // Approx/Spline only
+double[][]? sp = approx.GetSpecialPoints();   // Spline: its knots. Dense: normally null
 int n = approx.GetNumEvaluationPoints();
 double[] pts = approx.GetEvaluationPoints();  // length = n × ndim, row-major
 ```
@@ -81,7 +84,11 @@ ChebyshevApproximation clone = approx.Clone();
 // clone.Function == null; clone is independent of source
 ```
 
-## Deferred Build (Approximation + Spline)
+## Supplying Values Yourself (Approximation + Spline)
+
+Instead of calling `Build()`, you can compute the values elsewhere and hand them over.
+`GetEvaluationPoints()` lists the points, and `SetOriginalFunctionValues()` takes one value
+per point in the same order.
 
 ```csharp
 var deferred = new ChebyshevApproximation(
@@ -96,6 +103,9 @@ double[] precomputed = new double[25];
 deferred.SetOriginalFunctionValues(precomputed);
 // IsConstructionFinished() == true; constructor type is "from_values".
 ```
+
+`ChebyshevSpline` works the same way and needs no `deferBuild`. Its node counts must be fixed.
+`Build()` throws once you have supplied values, so it cannot replace them.
 
 ## Typed Domain/Ns/SpecialPoints Records
 

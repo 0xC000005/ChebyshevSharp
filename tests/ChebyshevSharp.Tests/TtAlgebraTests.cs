@@ -528,4 +528,17 @@ public class TensorTrainAlgebraKernelTests
         for (int i = 0; i < expected.Length; i++)
             TestFixtures.AssertClose(expected[i], actual[i], atol: atol);
     }
+
+    [Fact]
+    public void Arithmetic_keeps_the_rank_cap_given_to_Reorder()
+    {
+        var tt = new ChebyshevTT(
+            x => (1 + 0.7 * x[0] * x[1]) * (1 + 0.4 * x[2] * x[3]),
+            4, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]], [3, 3, 3, 3], maxRank: 2, tolerance: 1e-12);
+        tt.Build(verbose: false, method: "svd");
+        var reordered = tt.Reorder([0, 2, 1, 3], maxRank: 4);
+
+        foreach (var same in new[] { reordered + 0 * reordered, reordered - 0 * reordered, (reordered + reordered) / 2 })
+            Assert.Equal(2.38, same.Eval([-1, -1, -1, -1]), 12);
+    }
 }

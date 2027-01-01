@@ -92,6 +92,19 @@ public class ApproxErgonomicsTests
     }
 
     [Fact]
+    public void Unbuilt_automatic_model_says_that_its_node_counts_are_not_chosen()
+    {
+        var approx = new ChebyshevApproximation(
+            (p, _) => p[0] + p[1], 2, [[-1, 1], [0, 2]], errorThreshold: 1e-6);
+        Assert.Contains("Nodes:       auto", approx.ToString());
+        foreach (double[] values in new double[][] { [1.0], [1.0, 2.0] })
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => approx.SetOriginalFunctionValues(values));
+            Assert.Contains("adaptive node counts", ex.Message);
+        }
+    }
+
+    [Fact]
     public void GetUsedNs_returns_resolved_node_counts()
     {
         var approx = BuildSimple();

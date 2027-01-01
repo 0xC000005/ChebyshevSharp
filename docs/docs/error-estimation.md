@@ -89,15 +89,15 @@ ChebyshevSharp uses **Type I Chebyshev nodes** (roots of $T_n$, also called Gaus
 
 $$x_i = \cos\!\left(\frac{(2i - 1)\,\pi}{2n}\right), \quad i = 1, \ldots, n$$
 
-For values sampled at these $n$ nodes, the Chebyshev expansion coefficients $c_k$ can be recovered exactly via the **Discrete Cosine Transform (DCT-II)** (Good 1961; Trefethen 2013, Ch. 3).
+For values sampled at these $n$ nodes, the Chebyshev expansion coefficients $c_k$ can be recovered exactly via the **Discrete Cosine Transform (DCT-II)** (Trefethen 2013, Ch. 3).
 
 **Why DCT-II works.** The connection comes from the orthogonality of Chebyshev polynomials. Evaluating $T_k(x_i)$ at the Type I nodes and exploiting the identity $T_k(\cos\theta) = \cos(k\theta)$ turns the coefficient formula into a discrete cosine sum -- precisely the DCT-II. The computation runs in $O(n \log n)$ via FFT.
 
 In practice, the implementation:
 
 1. **Reverses** the node-order values because ChebyshevSharp stores nodes in ascending order, while the DCT expects descending (cosine) order.
-2. **Divides** by $n$ (the normalization factor for the DCT-II).
-3. **Halves** the zeroth coefficient ($c_0 \mathrel{/}= 2$) because the Chebyshev series convention uses $\frac{c_0}{2} T_0(x) + c_1 T_1(x) + \cdots$, while the raw DCT includes the full $c_0$.
+2. **Scales** the cosine sums by $2/n$.
+3. **Halves** the first coefficient, so that the interpolant is $p(x) = \sum_{k=0}^{n-1} c_k T_k(x)$.
 
 ChebyshevSharp uses an FFT-based DCT-II (via MathNet Numerics Fourier transform) for $n > 32$ nodes, falling back to a direct $O(n^2)$ summation for small $n$ where FFT overhead would dominate.
 
@@ -244,6 +244,5 @@ Console.WriteLine($"TT error estimate: {tt.ErrorEstimate():E2}");
 ## References
 
 - Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501--517.
-- Good, I. J. (1961). "The Colleague Matrix, a Chebyshev Analogue of the Companion Matrix." *The Quarterly Journal of Mathematics* 12(1):61--68.
 - Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance. Section 3.4.
 - Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM. Chapters 3--4.

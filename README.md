@@ -10,7 +10,7 @@
 
 Multi-dimensional Chebyshev tensor interpolation with analytical derivatives for .NET.
 
-ChebyshevSharp builds reusable polynomial surrogates for smooth multi-dimensional functions. It evaluates values, derivatives, integrals, roots, and optimizers from precomputed Chebyshev data, with dense, piecewise, sliding, and Tensor Train approximations for different dimensional regimes. Benchmarks, validation details, and reference-implementation comparisons are documented in [Performance](https://0xc000005.github.io/ChebyshevSharp/docs/performance.html) and [Testing & Validation](https://0xc000005.github.io/ChebyshevSharp/docs/testing-and-validation.html).
+ChebyshevSharp builds reusable polynomial surrogates for smooth multi-dimensional functions. It evaluates values, derivatives, integrals, roots, and optimizers from precomputed Chebyshev data, with dense, piecewise, sliding, and Tensor Train approximations for different dimensional regimes. Benchmarks and validation details are documented in [Performance](https://0xc000005.github.io/ChebyshevSharp/docs/performance.html) and [Testing & Validation](https://0xc000005.github.io/ChebyshevSharp/docs/testing-and-validation.html).
 
 ## Project Links
 

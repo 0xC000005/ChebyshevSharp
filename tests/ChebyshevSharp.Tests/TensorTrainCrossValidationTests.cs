@@ -159,11 +159,11 @@ public class TensorTrainCrossValidationTests
     }
 
     // ------------------------------------------------------------------
-    // Test 6: derivatives agree with Python finite differences
+    // Test 6: derivatives agree with the exact values
     // ------------------------------------------------------------------
 
     [Fact]
-    public void SVD_FD_Derivatives_Match_Python()
+    public void SVD_Derivatives_Match_Exact_Values()
     {
         double[] pt = { 0.5, 0.3, 0.1 };
         var results = _ttSvd3DSin.EvalMulti(pt, new[] {

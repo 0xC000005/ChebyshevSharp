@@ -32,12 +32,10 @@ public class ChebyshevTT
     private double? _cachedErrorEstimate;
     private string? _descriptor;
     private readonly int _maxDerivativeOrder = 2;
-    private object? _additionalData;
     private int[] _dimOrder = Array.Empty<int>();
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
-    private readonly int? _nWorkers;   // accepted for API symmetry; ignored by TT-Cross.
     private readonly IProgress<int>? _progress;
 
     private int EffectiveMaxDerivativeOrder => Math.Min(_maxDerivativeOrder, 2);
@@ -45,7 +43,7 @@ public class ChebyshevTT
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
-    /// <summary>Warning if TT-Cross missed tolerance.</summary>
+    /// <summary>Warning if TT-Cross missed tolerance, or if <see cref="MaxRank"/> kept TT-SVD from meeting it.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -112,12 +110,8 @@ public class ChebyshevTT
     /// <param name="tolerance">Finite positive convergence tolerance for TT-Cross. Default is 1e-6.</param>
     /// <param name="maxSweeps">Maximum positive number of TT-Cross sweeps. Default is 10.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support. Default is 2.</param>
-    /// <param name="additionalData">Optional user data object stored for introspection via <see cref="GetAdditionalData"/>. NOT threaded through build calls (TT function signature has no data arg).</param>
-    /// <param name="nWorkers">Accepted for API symmetry with the other classes but
-    /// ignored: TT-Cross is adaptive sampling, not pre-grid evaluation. Pass null.</param>
     /// <param name="progress">Optional TT-Cross progress reporter; receives the
     /// cumulative sweep count after each completed sweep.</param>
-    /// <remarks>Thread safety: TT-Cross is inherently sequential; <paramref name="nWorkers"/> is accepted but has no effect.</remarks>
     public ChebyshevTT(
         Func<double[], double> function,
         int numDimensions,
@@ -127,8 +121,6 @@ public class ChebyshevTT
         double tolerance = 1e-6,
         int maxSweeps = 10,
         int maxDerivativeOrder = 2,
-        object? additionalData = null,
-        int? nWorkers = null,
         IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
@@ -146,8 +138,6 @@ public class ChebyshevTT
         _tolerance = tolerance;
         _maxSweeps = maxSweeps;
         _maxDerivativeOrder = maxDerivativeOrder;
-        _additionalData = additionalData;
-        _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         _dimOrder = Enumerable.Range(0, numDimensions).ToArray();
     }
@@ -274,8 +264,9 @@ public class ChebyshevTT
         }
         else
         {
-            (valueCores, nEvals) = TensorTrainKernel.TtSvd(
+            (valueCores, nEvals, bool capped) = TensorTrainKernel.TtSvd(
                 finiteFunction, grids, _maxRank, _tolerance, verbose);
+            if (capped) warning = CapWarning(_maxRank, _tolerance);
         }
 
         // Step 3: Convert value cores to coefficient cores via DCT-II
@@ -482,9 +473,7 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Evaluate at multiple points simultaneously.
-    /// Vectorized TT inner product that shares allocation and contraction work
-    /// across query points.
+    /// Evaluate at multiple points. Takes about as long as calling <c>Eval</c> in a loop.
     /// </summary>
     /// <param name="points">Query points inside the declared domain, shape (N, numDimensions).</param>
     /// <returns>Interpolated values, length N.</returns>
@@ -770,54 +759,23 @@ public class ChebyshevTT
             weightsPerStorage[sp] = w;
         }
 
-        // Per-integrated-dim contraction: coefficient core -> value core -> M_k.
-        var contracted = new Dictionary<int, double[,]>();
-        foreach (int sp in sortedStoragePos)
-        {
-            var valueCore = Internal.TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![sp]);
-            contracted[sp] = Internal.Calculus.IntegrateTtAlongDim(valueCore, weightsPerStorage[sp]);
-        }
-
         if (sortedStoragePos.Length == _numDimensions)
         {
-            // Full integration: chain-multiply all M_k matrices left-to-right.
-            // contracted[sortedStoragePos[0]] is shape (rL_0=1, rR_0); after all multiplications,
-            // result is (1, 1).
-            double[,] result = contracted[sortedStoragePos[0]];
-            for (int i = 1; i < sortedStoragePos.Length; i++)
-                result = MatMul(result, contracted[sortedStoragePos[i]]);
-            return result[0, 0];
+            double[,]? result = null;
+            foreach (int sp in sortedStoragePos)
+            {
+                var M = Internal.Calculus.IntegrateTtAlongDim(
+                    Internal.TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![sp]), weightsPerStorage[sp]);
+                result = result is null ? M : MatMul(result, M);
+            }
+            return result![0, 0];
         }
 
-        // Partial integration: walk the TT chain, absorbing each contracted
-        // matrix into a neighboring kept core's left rank dim (Python
-        // tensor_train.py:1582-1608).
+        // Highest position first, so that the lower positions stay valid.
         var integratedSet = new HashSet<int>(sortedStoragePos);
-        var newCores = new List<Internal.TensorTrainKernel.TtCore>();
-        double[,]? pending = null;
-
-        for (int k = 0; k < _numDimensions; k++)
-        {
-            if (integratedSet.Contains(k))
-            {
-                var M = contracted[k];
-                if (pending != null) M = MatMul(pending, M);
-                pending = M;
-                continue;
-            }
-            // k is a kept storage position — absorb any pending matrix into this core's left rank.
-            var core = _coeffCores![k].Copy();
-            if (pending != null)
-            {
-                core = AbsorbLeft(pending, core);
-                pending = null;
-            }
-            newCores.Add(core);
-        }
-
-        // Trailing pending: absorb into the last kept core's right rank.
-        if (pending != null && newCores.Count > 0)
-            newCores[newCores.Count - 1] = AbsorbRight(newCores[newCores.Count - 1], pending);
+        var newCores = _coeffCores!;
+        foreach (int sp in sortedStoragePos.Reverse())
+            newCores = TensorTrainExtrude.ContractCore(newCores, sp, weightsPerStorage[sp]);
 
         // Construct result TT.
         int[] keptStoragePositions = Enumerable.Range(0, _numDimensions)
@@ -828,7 +786,6 @@ public class ChebyshevTT
 
         // Build result _dimOrder: keptStoragePositions[i] was storage position k,
         // which holds original dim _dimOrder[k]. Renumber surviving original dims to [0..m-1].
-        var integratedUserDimsSet = new HashSet<int>(sortedUserDims);
         var survivingOrigDims = keptStoragePositions.Select(k => _dimOrder[k]).ToArray();
         // Renumber: sort surviving original dims ascending, assign 0..m-1.
         var sortedSurvivors = survivingOrigDims.Distinct().OrderBy(d => d).ToArray();
@@ -836,63 +793,9 @@ public class ChebyshevTT
         for (int i = 0; i < sortedSurvivors.Length; i++) dimIndex[sortedSurvivors[i]] = i;
         var newDimOrder = survivingOrigDims.Select(d => dimIndex[d]).ToArray();
 
-        var partialResult = BuildResultFromCores(newCores.ToArray(), newDomain, newNNodes);
+        var partialResult = BuildResultFromCores(newCores, newDomain, newNNodes);
         partialResult._dimOrder = newDimOrder;
         return partialResult;
-    }
-
-    /// <summary>
-    /// Matrix-times-core contraction along the core's left rank dim:
-    /// <c>result[l, j, s] = Σ_r M[l, r] * core[r, j, s]</c>.
-    /// Used by partial Integrate to absorb a pending matrix into the next kept core.
-    /// </summary>
-    private static Internal.TensorTrainKernel.TtCore AbsorbLeft(
-        double[,] M, Internal.TensorTrainKernel.TtCore core)
-    {
-        int newRLeft = M.GetLength(0);
-        int absorbed = M.GetLength(1);
-        if (absorbed != core.RLeft)
-            throw new ArgumentException(
-                $"AbsorbLeft shape mismatch: M is ({newRLeft}, {absorbed}); core.RLeft={core.RLeft}");
-        int n = core.NNodes, rR = core.RRight;
-        var result = new Internal.TensorTrainKernel.TtCore(newRLeft, n, rR);
-        for (int l = 0; l < newRLeft; l++)
-            for (int j = 0; j < n; j++)
-                for (int s = 0; s < rR; s++)
-                {
-                    double acc = 0;
-                    for (int r = 0; r < absorbed; r++)
-                        acc += M[l, r] * core[r, j, s];
-                    result[l, j, s] = acc;
-                }
-        return result;
-    }
-
-    /// <summary>
-    /// Core-times-matrix contraction along the core's right rank dim:
-    /// <c>result[l, j, r] = Σ_s core[l, j, s] * M[s, r]</c>.
-    /// Used by partial Integrate to absorb a trailing pending matrix into the last kept core.
-    /// </summary>
-    private static Internal.TensorTrainKernel.TtCore AbsorbRight(
-        Internal.TensorTrainKernel.TtCore core, double[,] M)
-    {
-        int absorbed = M.GetLength(0);
-        int newRRight = M.GetLength(1);
-        if (absorbed != core.RRight)
-            throw new ArgumentException(
-                $"AbsorbRight shape mismatch: core.RRight={core.RRight}; M is ({absorbed}, {newRRight})");
-        int rL = core.RLeft, n = core.NNodes;
-        var result = new Internal.TensorTrainKernel.TtCore(rL, n, newRRight);
-        for (int l = 0; l < rL; l++)
-            for (int j = 0; j < n; j++)
-                for (int r = 0; r < newRRight; r++)
-                {
-                    double acc = 0;
-                    for (int s = 0; s < absorbed; s++)
-                        acc += core[l, j, s] * M[s, r];
-                    result[l, j, r] = acc;
-                }
-        return result;
     }
 
     /// <summary>
@@ -967,7 +870,7 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Find all real roots of the TT-approximated function along a specified dimension.
+    /// Find the real roots of the TT-approximated function along a specified dimension.
     /// Reduces to a 1-D problem by slicing all other dimensions to their fixed
     /// values, then delegates to <see cref="ChebyshevApproximation.Roots"/>.
     /// </summary>
@@ -992,8 +895,6 @@ public class ChebyshevTT
 
         // Sort descending by dim index so that each sequential Slice call sees
         // valid user-frame indices even after earlier dims are removed.
-        // This mirrors the Python approach of sorting by descending storage
-        // position in tensor_train.py:2078.
         var sortedParams = ((int dimIndex, double value)[])sliceParams.Clone();
         Array.Sort(sortedParams, (a, b) => b.dimIndex.CompareTo(a.dimIndex));
 
@@ -1177,7 +1078,7 @@ public class ChebyshevTT
     /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Bounds [lo, hi] per dimension.</param>
     /// <param name="nNodes">Number of nodes per dimension.</param>
-    /// <param name="maxRank">Maximum positive TT rank (default 10).</param>
+    /// <param name="maxRank">Maximum positive TT rank (default: the largest node count, but at least 10).</param>
     /// <param name="tolerance">Finite non-negative SVD truncation tolerance (default 1e-6).</param>
     /// <exception cref="ArgumentException">If tensorValues length doesn't match Π nNodes, or contains NaN/Infinity.</exception>
     public static ChebyshevTT FromValues(
@@ -1185,12 +1086,13 @@ public class ChebyshevTT
         int numDimensions,
         double[][] domain,
         int[] nNodes,
-        int maxRank = 10,
+        int? maxRank = null,
         double tolerance = 1e-6)
     {
         ArgumentNullException.ThrowIfNull(tensorValues);
         ValidateFixedGridArguments(numDimensions, domain, nNodes);
-        ValidatePositiveRank(maxRank, nameof(maxRank));
+        int cap = maxRank ?? Math.Max(10, nNodes.Max());
+        ValidatePositiveRank(cap, nameof(maxRank));
         ValidateNonNegativeFiniteTolerance(tolerance, nameof(tolerance));
         long expected = TensorShape.CheckedProduct(nNodes, nameof(FromValues));
         if (tensorValues.LongLength != expected)
@@ -1200,7 +1102,7 @@ public class ChebyshevTT
             if (!double.IsFinite(tensorValues[i]))
                 throw new ArgumentException($"tensorValues[{i}] is NaN or Infinity (must be finite)");
 
-        var valueCores = TensorTrainExtrude.FromValuesTtSvd(tensorValues, nNodes, maxRank, tolerance);
+        var (valueCores, capped) = TensorTrainExtrude.FromValuesTtSvd(tensorValues, nNodes, cap, tolerance);
         var coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
 
         var ttRanks = new int[numDimensions + 1];
@@ -1211,7 +1113,7 @@ public class ChebyshevTT
             numDimensions: numDimensions,
             domain: CloneDomain(domain),
             nNodes: (int[])nNodes.Clone(),
-            maxRank: maxRank,
+            maxRank: cap,
             tolerance: tolerance,
             maxSweeps: 0,
             coeffCores: coeffCores,
@@ -1219,8 +1121,12 @@ public class ChebyshevTT
             buildTime: 0.0,
             totalBuildEvals: 0);
         tt.Method = "svd";
+        if (capped) tt.BuildWarning = CapWarning(cap, tolerance);
         return tt;
     }
+
+    private static string CapWarning(int maxRank, double tolerance) =>
+        $"TT-SVD stopped at maxRank={maxRank} without meeting tolerance {tolerance:e2}.";
 
     /// <summary>
     /// Internal accessor for tests: return (rLeft, nNodes, rRight, flat data) of
@@ -1334,7 +1240,7 @@ public class ChebyshevTT
         else
         {
             // Non-identity path: append the new core at storage end; encode
-            // user's dim via _dimOrder (mirrors Python tensor_train.py:1793-1804).
+            // user's dim via _dimOrder.
             int storagePos = _numDimensions; // append at end
             newCores = TensorTrainExtrude.ExtrudeCores(_coeffCores!, storagePos, newN);
             newDomainArr = new double[_numDimensions + 1][];
@@ -1452,7 +1358,6 @@ public class ChebyshevTT
             maxDerivativeOrder: _maxDerivativeOrder);
         tt.Method = Method;
         tt._descriptor = _descriptor;
-        tt._additionalData = _additionalData;
         return tt;
     }
 
@@ -1688,6 +1593,8 @@ public class ChebyshevTT
             TtRanks = _ttRanks!,
             BuildTime = _buildTime,
             TotalBuildEvals = _totalBuildEvals,
+            BuildWarning = BuildWarning,
+            CrossDiagnostics = CrossDiagnostics,
             Cores = new CoreData[_numDimensions],
             Descriptor = _descriptor,
             MaxDerivativeOrder = _maxDerivativeOrder,
@@ -1751,6 +1658,8 @@ public class ChebyshevTT
                 maxDerivativeOrder: state.MaxDerivativeOrder)
             {
                 Method = state.Method,
+                BuildWarning = state.BuildWarning,
+                CrossDiagnostics = state.CrossDiagnostics,
                 _descriptor = state.Descriptor,
                 _dimOrder = state.DimOrder,
             };
@@ -1832,13 +1741,6 @@ public class ChebyshevTT
     public int GetMaxDerivativeOrder() => _maxDerivativeOrder;
 
     /// <summary>
-    /// Returns the user-supplied <c>additionalData</c> object passed to the constructor,
-    /// or null if none was provided. Stored for introspection only — TT's function signature
-    /// is <c>Func&lt;double[], double&gt;</c> (no data arg); wrap with a closure if you need data threading.
-    /// </summary>
-    public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>
     /// Total number of evaluation points in the full Chebyshev grid (product of nNodes).
     /// </summary>
     /// <returns>The total count of Chebyshev nodes across all dimensions.</returns>
@@ -1852,7 +1754,7 @@ public class ChebyshevTT
     /// Generated on-demand using the domain and nNodes, independent of the sparse TT sampling.
     /// Length is GetNumEvaluationPoints() * NumDimensions. Result is lazily built and cached internally.
     /// </summary>
-    /// <returns>A snapshot of full-grid node coordinates, flattened in row-major order.</returns>
+    /// <returns>A snapshot of full-grid node coordinates, flattened in row-major order of the original dimensions, like <see cref="ToDense"/>.</returns>
     public double[] GetEvaluationPoints()
     {
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
@@ -1862,7 +1764,7 @@ public class ChebyshevTT
 
         var nodeArrays = new double[ndim][];
         for (int d = 0; d < ndim; d++)
-            nodeArrays[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
+            nodeArrays[_dimOrder[d]] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
 
         int coordinateCount = TensorShape.Length([num, ndim], nameof(GetEvaluationPoints));
         var points = new double[coordinateCount];
@@ -1873,24 +1775,11 @@ public class ChebyshevTT
             int rem = flat;
             for (int d = ndim - 1; d >= 0; d--)
             {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
+                indices[d] = rem % nodeArrays[d].Length;
+                rem /= nodeArrays[d].Length;
             }
             for (int d = 0; d < ndim; d++)
                 points[flat * ndim + d] = nodeArrays[d][indices[d]];
-        }
-
-        // Permute columns by inverse _dimOrder so column k is the user-frame
-        // k-th coord (matches Approximation/Spline/Slider behavior).
-        if (!IsIdentityDimOrder())
-        {
-            var inv = new int[ndim];
-            for (int s = 0; s < ndim; s++) inv[_dimOrder[s]] = s;
-            var permuted = new double[coordinateCount];
-            for (int i = 0; i < num; i++)
-                for (int u = 0; u < ndim; u++)
-                    permuted[i * ndim + u] = points[i * ndim + inv[u]];
-            points = permuted;
         }
 
         _evaluationPointsCache = points;
@@ -1920,7 +1809,10 @@ public class ChebyshevTT
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>
@@ -1955,11 +1847,11 @@ public class ChebyshevTT
     /// <summary>
     /// Realign storage to a target permutation via TT-swap (adjacent-axis SVDs in
     /// coefficient space). Functional API; returns a new TT. Inherits all build
-    /// parameters (maxRank, tolerance, maxSweeps, descriptor, additionalData,
-    /// maxDerivativeOrder, Method) from this TT.
+    /// parameters (maxRank, tolerance, maxSweeps, descriptor, maxDerivativeOrder,
+    /// Method) from this TT.
     /// </summary>
     /// <param name="newOrder">Target permutation; must be a permutation of [0, NumDimensions-1].</param>
-    /// <param name="maxRank">Optional override for swap-time SVD truncation. Default: this TT's maxRank.</param>
+    /// <param name="maxRank">Optional override for swap-time SVD truncation. Default: this TT's maxRank. The result keeps the larger of the two.</param>
     /// <param name="tolerance">Optional relative-tolerance cutoff. Default: this TT's tolerance.</param>
     /// <returns>A new TT with <c>DimOrder == newOrder</c>.</returns>
     /// <exception cref="ArgumentException">If <paramref name="newOrder"/> is not a valid permutation.</exception>
@@ -2010,7 +1902,7 @@ public class ChebyshevTT
             throw new InvalidOperationException(
                 "Reorder bubble-sort failed to converge to target permutation");
 
-        var result = BuildResultFromCores(cores, domain, nNodes);
+        var result = BuildResultFromCores(cores, domain, nNodes, Math.Max(rank, _maxRank));
         result._dimOrder = (int[])newOrder.Clone();
         return result;
     }
@@ -2094,14 +1986,13 @@ public class ChebyshevTT
     /// <param name="function">Source function in original-dim order.</param>
     /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Domain in original-dim order.</param>
-    /// <param name="numNodes">Node counts in original-dim order.</param>
+    /// <param name="nNodes">Node counts in original-dim order.</param>
     /// <param name="maxRank">TT rank cap. Default 10.</param>
     /// <param name="tolerance">Finite positive TT-Cross tolerance. Default 1e-6.</param>
     /// <param name="maxSweeps">TT-Cross max sweeps. Default 10.</param>
-    /// <param name="additionalData">Optional data stored on the result.</param>
     /// <param name="nTrials">Maximum passes over the dimensions. The search stops earlier when a pass finds nothing better. 0 keeps the given order. Default 5.</param>
     /// <param name="seed">Seed for the builds. The default, 0, makes results repeatable.</param>
-    /// <param name="progress">Optional per-sweep progress reporter, passed to each build.</param>
+    /// <param name="progress">Optional progress reporter; receives the number of TT-Cross sweeps made so far, over all builds.</param>
     /// <param name="verbose">If true, print each build's diagnostics.</param>
     /// <returns>
     /// The build that met <paramref name="tolerance"/> with the smaller ranks, with <c>DimOrder</c>
@@ -2116,24 +2007,24 @@ public class ChebyshevTT
         Func<double[], double> function,
         int numDimensions,
         double[][] domain,
-        int[] numNodes,
+        int[] nNodes,
         int maxRank = 10,
         double tolerance = 1e-6,
         int maxSweeps = 10,
-        object? additionalData = null,
         int nTrials = 5,
         int? seed = 0,
         IProgress<int>? progress = null,
         bool verbose = false)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateFixedGridArguments(numDimensions, domain, numNodes);
+        ValidateFixedGridArguments(numDimensions, domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
         if (nTrials < 0)
             throw new ArgumentOutOfRangeException(nameof(nTrials), nTrials, "nTrials must be non-negative.");
 
+        var total = RunningTotal.Of(progress);
         ChebyshevTT BuildWith(int[] order, int[] counts, int rank)
         {
             // The build passes points in the new order. Map them back to the caller's.
@@ -2146,24 +2037,24 @@ public class ChebyshevTT
             var tt = new ChebyshevTT(Permuted, numDimensions,
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
                 maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
-                additionalData: additionalData, progress: progress);
+                progress: total);
             tt.Build(verbose: verbose, seed: seed);
             tt._dimOrder = (int[])order.Clone();
             return tt;
         }
 
         int[] given = Enumerable.Range(0, numDimensions).ToArray();
-        var first = BuildWith(given, numNodes, maxRank);
+        var first = BuildWith(given, nNodes, maxRank);
         if (nTrials == 0 || numDimensions <= 2) return first;
 
         // The ranks of a fit that missed tolerance are not reliable, so search a coarser
         // model with more room instead.
         var model = first.BuildWarning == null ? first
-            : BuildWith(given, numNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
+            : BuildWith(given, nNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
         int[] found = Sift(model, nTrials);
         if (found.SequenceEqual(given)) return first;
 
-        var second = BuildWith(found, numNodes, maxRank);
+        var second = BuildWith(found, nNodes, maxRank);
         bool better = (first.BuildWarning, second.BuildWarning) switch
         {
             (null, null) => second.TtRanks.Sum() < first.TtRanks.Sum(),
@@ -2276,7 +2167,6 @@ public class ChebyshevTT
         copy.BuildWarning = BuildWarning;
         copy.CrossDiagnostics = CrossDiagnostics;
         copy._descriptor = _descriptor;
-        copy._additionalData = _additionalData;
         copy._dimOrder = (int[])_dimOrder.Clone();
         copy._evaluationPointsCache = null;
         foreach (var kv in _derivativeIdRegistry)
@@ -2298,6 +2188,8 @@ public class ChebyshevTT
         public int MaxSweeps { get; set; }
         public int[] TtRanks { get; set; } = null!;
         public int TotalBuildEvals { get; set; }
+        public string? BuildWarning { get; set; }
+        public CrossDiagnostics? CrossDiagnostics { get; set; }
         public CoreData[] Cores { get; set; } = null!;
         public int[] DimOrder { get; set; } = null!;
     }

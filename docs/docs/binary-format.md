@@ -24,7 +24,7 @@ See [Replacing an existing model](serialization.md#replacing-an-existing-model).
 
 | Format | Use when |
 |---|---|
-| **JSON** (default) | You need the richest .NET round trip, including build metadata, derivative registries, descriptors, and adaptive-construction metadata where the class supports them. |
+| **JSON** (default) | You need the richest .NET round trip, including build metadata and warnings, derivative registries, descriptors, and adaptive-construction metadata where the class supports them. |
 | **Binary** (`.pcb`) | You need a small, documented, primitive layout for dense approximations or flat-node splines. |
 
 ```csharp
@@ -175,9 +175,9 @@ These fields are dropped on `format="binary"`:
 | Build telemetry (`BuildTime`, `NEvaluations`) | not preserved |
 | Descriptors and special-point labels | not preserved |
 | Adaptive or nested-node construction intent | unsupported; use JSON |
-| `MaxDerivativeOrder` | resets to default `2` on load |
+| `MaxDerivativeOrder` | `2` unless you pass it: `Load("model.pcb", maxDerivativeOrder: 3)` |
 
-If you need any of those preserved, use JSON.
+If you need the others preserved, use JSON.
 
 ## Validation and Error Behavior
 

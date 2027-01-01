@@ -25,6 +25,40 @@ public class TestApproxSobolIndices
         TestFixtures.AssertClose(s.FirstOrder[1], s.TotalOrder[1], rtol: 1e-6, atol: 1e-6);
     }
 
+    [Theory]
+    [InlineData(1e-7, false)]
+    [InlineData(1e-9, false)]
+    [InlineData(1e-7, true)]
+    [InlineData(1e-9, true)]
+    public void Total_index_of_a_weak_input_is_accurate(double weight, bool knot)
+    {
+        // Both inputs are linear, so each variance is weight^2 / 8 and nothing interacts.
+        // The share of the weak input is weight^2 / (1 + weight^2).
+        double F(double[] p, object? _) => p[0] + weight * p[1];
+        double[][] domain = [[0.0, 1.0], [0.0, 1.0]];
+        SobolResult s;
+        double expected = weight * weight / (1.0 + weight * weight);
+        if (knot)
+        {
+            var spline = new ChebyshevSpline(F, 2, domain, new[] { 5, 5 }, new double[][] { [0.5], [] });
+            spline.Build(verbose: false);
+            s = spline.SobolIndices();
+            // Splitting the first axis changes its variance from 1/8 to 1/32 + 1/16.
+            expected = weight * weight / 8.0 / (3.0 / 32.0 + weight * weight / 8.0);
+        }
+        else
+        {
+            var dense = new ChebyshevApproximation(F, 2, domain, new[] { 5, 5 });
+            dense.Build(verbose: false);
+            s = dense.SobolIndices();
+        }
+
+        // Node values near 1 hide relative changes of about 1e-16 / weight in the weak input.
+        Assert.Equal(1.0, s.TotalOrder[1] / expected, 1e-5);
+        Assert.InRange(s.TotalOrder[1], s.FirstOrder[1], 1.0);
+        Assert.InRange(s.TotalOrder[0], s.FirstOrder[0], 1.0);
+    }
+
     [Fact]
     public void Test_pure_first_dim_function()
     {

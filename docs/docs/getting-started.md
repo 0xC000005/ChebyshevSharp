@@ -97,18 +97,8 @@ guidance on when to run the example projects.
 
 ## Choosing the Right Class
 
-| Scenario | Class |
-|----------|-------|
-| Smooth function and feasible dense grid | `ChebyshevApproximation` |
-| Known kinks, jumps, barriers, or regime boundaries | `ChebyshevSpline` |
-| High-dimensional function with weak grouped interactions | `ChebyshevSlider` |
-| High-dimensional function with general cross-variable coupling | `ChebyshevTT` |
-
-The dense grid size is `prod(n_i)`, so dimension is only a rough guide. A
-3D approximation with many nodes can be larger than a 5D approximation with few
-nodes, and high-dimensional TT-Cross may be feasible even when `ToDense()` is
-not. See [Which Class Should I Use?](which-class.md) for the full decision
-guide and trade-offs.
+Start with `ChebyshevApproximation` when the function is smooth and the full grid is affordable.
+See [Which Class Should I Use?](which-class.md) for the other cases.
 
 ## Next Steps
 
@@ -123,7 +113,7 @@ guide and trade-offs.
 - [Evaluation Methods](advanced-usage.md) — evaluating many points or several derivatives
 - [Error Estimation](error-estimation.md) — measuring interpolation accuracy via DCT-II
 - [Serialization & Construction](serialization.md) — `Save`, `Load`, `FromValues`, `Nodes`
-- [Performance](performance.md) — how evaluation works, and benchmark results
+- [Performance](performance.md) — how evaluation works and how long it takes
 - [Testing & Validation](testing-and-validation.md) — local quality gates, property tests, and mutation testing
 - [Citations](citations.md) — references used by the algorithms and documentation
 - [API Reference](../api/ChebyshevSharp.yml) — full class and method documentation

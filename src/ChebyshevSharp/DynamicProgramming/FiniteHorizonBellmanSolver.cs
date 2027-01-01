@@ -14,6 +14,7 @@ public sealed class FiniteHorizonBellmanSolver
         var stepSolutions = new FiniteHorizonBellmanStepSolution[problem.StepCount];
         Func<double, double> nextValue = problem.TerminalValue;
         int buildEvaluations = 0;
+        int clampedLookups = 0;
 
         for (int step = problem.StepCount - 1; step >= 0; step--)
         {
@@ -34,14 +35,20 @@ public sealed class FiniteHorizonBellmanSolver
 
             var stepSolution = new FiniteHorizonBellmanStepSolution(step, actionApproximations);
             stepSolutions[step] = stepSolution;
-            nextValue = state => stepSolution.Best(Math.Clamp(state, problem.StateLower, problem.StateUpper)).Value;
+            nextValue = state =>
+            {
+                double inside = Math.Clamp(state, problem.StateLower, problem.StateUpper);
+                if (inside != state) Interlocked.Increment(ref clampedLookups);
+                return stepSolution.Best(inside).Value;
+            };
         }
 
         return new FiniteHorizonBellmanModel(
             problem.StateLower,
             problem.StateUpper,
             stepSolutions,
-            buildEvaluations);
+            buildEvaluations,
+            clampedLookups);
     }
 
     private static ChebyshevApproximation BuildActionApproximation(

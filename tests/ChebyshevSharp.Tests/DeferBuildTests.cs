@@ -114,8 +114,7 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { System.Array.Empty<double>() },
-            deferBuild: true);
+            knots: new[] { System.Array.Empty<double>() });
         Assert.False(deferred.IsConstructionFinished());
         deferred.SetOriginalFunctionValues(values);
         Assert.True(deferred.IsConstructionFinished());
@@ -129,8 +128,7 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { System.Array.Empty<double>() },
-            deferBuild: true);
+            knots: new[] { System.Array.Empty<double>() });
         string tmp = System.IO.Path.GetTempFileName();
         try
         {
@@ -150,8 +148,7 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { System.Array.Empty<double>() },
-            deferBuild: true);
+            knots: new[] { System.Array.Empty<double>() });
 
         Assert.Throws<ArgumentNullException>(() => deferred.SetOriginalFunctionValues(null!));
         Assert.False(deferred.IsConstructionFinished());
@@ -165,13 +162,11 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { new[] { 0.0 } },
-            deferBuild: true);
+            knots: new[] { new[] { 0.0 } });
         double[] values = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, double.NaN, 7.0, 8.0, 9.0];
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues(values));
         Assert.False(deferred.IsConstructionFinished());
-        Assert.Equal(0, deferred.GetNumEvaluationPoints());
     }
 
     [Fact]
@@ -182,12 +177,10 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { new[] { 0.0 } },
-            deferBuild: true);
+            knots: new[] { new[] { 0.0 } });
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues([0.0, 1.0]));
         Assert.False(deferred.IsConstructionFinished());
-        Assert.Equal(0, deferred.GetNumEvaluationPoints());
     }
 
     [Fact]
@@ -198,8 +191,7 @@ public class DeferBuildTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
-            knots: new[] { System.Array.Empty<double>() },
-            deferBuild: true);
+            knots: new[] { System.Array.Empty<double>() });
         deferred.SetOriginalFunctionValues([0.0, 1.0, 2.0, 3.0, 4.0]);
 
         Assert.Throws<InvalidOperationException>(() =>

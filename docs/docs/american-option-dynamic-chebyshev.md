@@ -49,7 +49,7 @@ At spot 100:
 | QLNet finite differences | `6.0823` | reference | 0.5 s per spot |
 | Dynamic Chebyshev | `6.0823` | below `0.0001` | 0.3 s to build, then 9 µs per spot |
 | Longstaff-Schwartz | `6.1415` | `0.0592` (standard error `0.0660`) | 45 ms per price |
-| LSPI | `5.8510` | `-0.2313` (standard error `0.0781`) | 1 s per price |
+| LSPI | `5.9002` | `-0.1821` (standard error `0.0767`) | 1 s per price |
 
 The European put is worth `5.5735`. Times are single local runs on an Intel Core
 i7-12700K and will differ on other machines. QLNet and Dynamic Chebyshev return price,
@@ -188,18 +188,19 @@ Both use 12,000 paths and estimate the value of waiting from simulated prices.
   the holder can exercise immediately.
 - **LSPI** (least-squares policy iteration) is a reinforcement-learning method. It fits
   one set of seven weights for all dates and improves the exercise rule until it stops
-  changing. It then prices that rule on new paths.
+  changing. The rule exercises only when the payoff is positive and above the fitted
+  value. It then prices that rule on new paths.
 
 | Spot | QLNet price | Longstaff-Schwartz | LSPI | QLNet Gamma | Longstaff-Schwartz Gamma | LSPI Gamma |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `82` | `18.0015` | `18.0000` | `17.7840` | `0.0276` | `0.0388` | `0.1154` |
-| `90` | `11.4802` | `11.4595` | `10.5271` | `0.0313` | `0.1606` | `0.0584` |
-| `98` | `6.9507` | `6.9964` | `6.6422` | `0.0247` | `0.0370` | `-0.0699` |
-| `106` | `4.0008` | `4.0205` | `3.9320` | `0.0179` | `-0.0422` | `0.0025` |
-| `114` | `2.1980` | `2.1729` | `2.2206` | `0.0118` | `-0.0585` | `0.0083` |
+| `82` | `18.0015` | `18.0000` | `17.8587` | `0.0276` | `0.0388` | `0.1166` |
+| `90` | `11.4802` | `11.4595` | `11.1739` | `0.0313` | `0.1606` | `-0.1340` |
+| `98` | `6.9507` | `6.9964` | `6.6963` | `0.0247` | `0.0370` | `0.0189` |
+| `106` | `4.0008` | `4.0205` | `3.9839` | `0.0179` | `-0.0422` | `-0.0382` |
+| `114` | `2.1980` | `2.1729` | `2.2273` | `0.0118` | `-0.0585` | `0.0527` |
 
-Longstaff-Schwartz prices are close. LSPI prices are up to about 8% too
-low. A likely reason is that one small set of weights has to cover every date. At
+Longstaff-Schwartz prices are close. Over all ten spots, LSPI prices are up
+to about 6% too low, the worst at spot 94. A likely reason is that one small set of weights has to cover every date. At
 82 its price is even below today's payoff of 18, so the learned rule gives up value by waiting.
 
 Neither gives a usable Gamma this way. It is a second difference of noisy prices with a

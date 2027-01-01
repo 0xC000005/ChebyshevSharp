@@ -88,7 +88,8 @@ public sealed class LspiAmericanOptionPricer
                 double[] phi = Basis(request, settings, currentSpot, step);
                 double nextPayoff = Payoff(request, nextSpot);
                 double nextContinuation = EvaluateBasis(targetWeights, request, settings, nextSpot, step + 1);
-                bool nextPolicyContinues = step + 1 < settings.ExerciseSteps && nextContinuation >= nextPayoff;
+                bool nextPolicyContinues = step + 1 < settings.ExerciseSteps
+                    && (nextPayoff <= 0.0 || nextContinuation >= nextPayoff);
 
                 double[] continuationPhi = nextPolicyContinues
                     ? Basis(request, settings, nextSpot, step + 1)

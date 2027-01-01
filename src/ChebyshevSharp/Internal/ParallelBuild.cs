@@ -1,21 +1,23 @@
 namespace ChebyshevSharp.Internal;
 
 /// <summary>
-/// Wraps an <see cref="IProgress{T}"/> and adds a fixed offset to every reported value.
-/// Used by Spline and Slider to accumulate progress across multiple pieces/slides.
+/// Counts the reports it receives and passes the count on, so the steps of one build form a
+/// single running total. The reported values are ignored. The lock keeps totals in order.
 /// </summary>
-internal sealed class OffsetProgress : IProgress<int>
+internal sealed class RunningTotal : IProgress<int>
 {
     private readonly IProgress<int> _inner;
-    private readonly int _offset;
+    private readonly object _lock = new();
+    private int _count;
 
-    internal OffsetProgress(IProgress<int> inner, int offset)
+    private RunningTotal(IProgress<int> inner) => _inner = inner;
+
+    internal static RunningTotal? Of(IProgress<int>? inner) => inner is null ? null : new(inner);
+
+    public void Report(int value)
     {
-        _inner = inner;
-        _offset = offset;
+        lock (_lock) _inner.Report(++_count);
     }
-
-    public void Report(int value) => _inner.Report(_offset + value);
 }
 
 /// <summary>
@@ -45,21 +47,20 @@ internal static class ParallelBuild
     /// <summary>
     /// Evaluate <paramref name="function"/> at every <paramref name="points"/> entry,
     /// optionally in parallel via <see cref="System.Threading.Tasks.Parallel.For(int, int, System.Action{int})"/>,
-    /// optionally reporting cumulative count to <paramref name="progress"/> after each
-    /// successful evaluation.
+    /// optionally reporting to <paramref name="progress"/> after each successful evaluation.
     /// </summary>
     /// <param name="function">Picklable-equivalent in Python; here, must be thread-safe when <paramref name="effectiveWorkers"/> is non-null.</param>
     /// <param name="points">Flat array of input points.</param>
     /// <param name="additionalData">User context threaded as the second arg of <paramref name="function"/>.</param>
     /// <param name="effectiveWorkers">Already normalized via <see cref="NormalizeNWorkers"/>; null = sequential.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative count 1..N.</param>
+    /// <param name="progress">Optional running total; receives one report per evaluation.</param>
     /// <returns>Result array of length <c>points.Length</c>.</returns>
     internal static double[] EvaluateInParallel(
         Func<double[], object?, double> function,
         double[][] points,
         object? additionalData,
         int? effectiveWorkers,
-        IProgress<int>? progress)
+        RunningTotal? progress)
     {
         var results = new double[points.Length];
         if (effectiveWorkers is null or 1)
@@ -67,22 +68,28 @@ internal static class ParallelBuild
             for (int i = 0; i < points.Length; i++)
             {
                 results[i] = function(points[i], additionalData);
-                progress?.Report(i + 1);
+                progress?.Report(1);
             }
             return results;
         }
 
-        int done = 0;
         var opts = new System.Threading.Tasks.ParallelOptions
         {
             MaxDegreeOfParallelism = effectiveWorkers.Value,
         };
-        System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
+        try
         {
-            results[i] = function(points[i], additionalData);
-            int n = System.Threading.Interlocked.Increment(ref done);
-            progress?.Report(n);
-        });
+            System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
+            {
+                results[i] = function(points[i], additionalData);
+                progress?.Report(1);
+            });
+        }
+        catch (AggregateException ex)
+        {
+            // Callers see the same exception type as in a sequential build.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]);
+        }
         return results;
     }
 }

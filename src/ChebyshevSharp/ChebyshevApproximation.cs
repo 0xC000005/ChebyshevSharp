@@ -128,6 +128,7 @@ public class ChebyshevApproximation
     internal int?[] OriginalNNodes { get; set; } = Array.Empty<int?>();
 
     private double? _cachedErrorEstimate;
+
     private string? _descriptor;
     private string _constructorType = "function";
     private bool _isConstructionFinished;
@@ -137,9 +138,7 @@ public class ChebyshevApproximation
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
-#pragma warning disable CS0649  // Used by future Clone() and JSON round-trip
     private double[][]? _specialPoints;
-#pragma warning restore CS0649
 
     /// <summary>Internal hook for AdaptiveBuild to seed the error-estimate cache after each iteration.</summary>
     internal void SetCachedErrorEstimate(double value) => _cachedErrorEstimate = value;
@@ -153,9 +152,9 @@ public class ChebyshevApproximation
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
-    /// <param name="deferBuild">If true, skip eager node materialization. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
+    /// <param name="deferBuild">If true, compute the nodes when they are first needed instead of in the constructor.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count 1..N during Build().</param>
+    /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
     /// When <paramref name="nWorkers"/> is non-null, <paramref name="function"/> may be
     /// invoked concurrently from multiple threads via <c>Parallel.For</c>. Functions that
@@ -212,7 +211,7 @@ public class ChebyshevApproximation
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count 1..N during Build().</param>
+    /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
     /// When <paramref name="nWorkers"/> is non-null, <paramref name="function"/> may be
     /// invoked concurrently from multiple threads via <c>Parallel.For</c>. Functions that
@@ -303,17 +302,18 @@ public class ChebyshevApproximation
         if (Function == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
-                "This object was created via FromValues() or Load().");
+                "This object holds loaded or supplied values.");
 
+        var progress = RunningTotal.Of(_progress);
         if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
         {
             var candidate = CreateAdaptiveBuildCandidate();
-            AdaptiveBuild.RunDoublingLoop(candidate, verbose);
+            AdaptiveBuild.RunDoublingLoop(candidate, verbose, progress);
             CommitAdaptiveBuildState(candidate);
             return;
         }
 
-        BuildFixedGrid(verbose);
+        BuildFixedGrid(verbose, progress);
     }
 
     private ChebyshevApproximation CreateAdaptiveBuildCandidate()
@@ -327,8 +327,7 @@ public class ChebyshevApproximation
             maxN: MaxN,
             maxDerivativeOrder: MaxDerivativeOrder,
             additionalData: _additionalData,
-            nWorkers: _nWorkers,
-            progress: _progress);
+            nWorkers: _nWorkers);
     }
 
     private void CommitAdaptiveBuildState(ChebyshevApproximation candidate)
@@ -351,7 +350,7 @@ public class ChebyshevApproximation
     /// Build on the already-resolved (all-int) grid. The original Build() body,
     /// extracted so the doubling loop can call it once per iteration.
     /// </summary>
-    internal void BuildFixedGrid(bool verbose = true, double[]? sampled = null)
+    internal void BuildFixedGrid(bool verbose, RunningTotal? progress, double[]? sampled = null)
     {
         int total = TensorShape.Length(_nNodes, nameof(BuildFixedGrid));
         EnsureGridNodes();
@@ -361,7 +360,7 @@ public class ChebyshevApproximation
 
         var sw = Stopwatch.StartNew();
 
-        var tensorValues = sampled ?? SampleFixedGrid(total);
+        var tensorValues = sampled ?? SampleFixedGrid(total, progress);
         ValidateFiniteBuildValues(tensorValues);
 
         // Rounded roots can coincide even after all function samples succeeded.
@@ -393,10 +392,10 @@ public class ChebyshevApproximation
         _isConstructionFinished = true;
     }
 
-    internal double[] EvaluateGrid(double[][] points, IProgress<int>? progress = null) =>
+    internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
         Internal.ParallelBuild.EvaluateInParallel(Function!, points, _additionalData, _nWorkers, progress);
 
-    private double[] SampleFixedGrid(int total)
+    private double[] SampleFixedGrid(int total, RunningTotal? progress)
     {
         // Step 1: Materialize the full points array (C-order / ndindex), then
         // evaluate sequentially or in parallel via ParallelBuild.
@@ -415,7 +414,7 @@ public class ChebyshevApproximation
                 pt[d] = _nodeArrays[d][indices[d]];
             points[flat] = pt;
         }
-        return EvaluateGrid(points, _progress);
+        return EvaluateGrid(points, progress);
     }
 
     private static void ValidateFiniteBuildValues(double[] values)
@@ -704,6 +703,7 @@ public class ChebyshevApproximation
             OriginalNNodes = OriginalNNodes,
             ErrorThreshold = ErrorThreshold,
             AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
+            BuildWarning = BuildWarning,
             MaxN = MaxN,
             Descriptor = _descriptor,
             SpecialPoints = _specialPoints,
@@ -741,17 +741,22 @@ public class ChebyshevApproximation
     /// .pcb by sniffing the first 4 bytes for the PCB\0 magic.
     /// </summary>
     /// <param name="path">Path to the saved file.</param>
+    /// <param name="maxDerivativeOrder">Derivative limit of the loaded model. By default, the limit
+    /// saved in a JSON file, or 2 for a .pcb file, which does not store it. It must not be below the
+    /// orders of the derivative IDs saved in a JSON file.</param>
     /// <returns>The restored interpolant.</returns>
     /// <exception cref="InvalidDataException">If a .pcb file has a non-approximation class tag
-    /// or if the serialized state is malformed.</exception>
-    public static ChebyshevApproximation Load(string path)
+    /// or if the serialized state is malformed or has derivative IDs above
+    /// <paramref name="maxDerivativeOrder"/>.</exception>
+    public static ChebyshevApproximation Load(string path, int? maxDerivativeOrder = null)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder ?? 0, nameof(maxDerivativeOrder));
         if (Internal.PcbFormat.IsBinary(path))
-            return LoadBinary(path);
-        return LoadJson(path);
+            return LoadBinary(path, maxDerivativeOrder ?? 2);
+        return LoadJson(path, maxDerivativeOrder);
     }
 
-    private static ChebyshevApproximation LoadBinary(string path)
+    private static ChebyshevApproximation LoadBinary(string path, int maxDerivativeOrder)
     {
         using var fs = File.OpenRead(path);
         using var r = new BinaryReader(fs);
@@ -764,14 +769,15 @@ public class ChebyshevApproximation
 
         var (domain, nNodes, tensor) = Internal.PcbFormat.ReadApproximationBody(r);
         Internal.ModelFile.CheckMatrixSize([nNodes]);
-        var obj = FromValues(tensor, domain.Length, domain, nNodes);
+        var obj = FromValues(tensor, domain.Length, domain, nNodes, maxDerivativeOrder);
         obj._constructorType = "load";
         return obj;
     }
 
-    private static ChebyshevApproximation LoadJson(string path) =>
+    private static ChebyshevApproximation LoadJson(string path, int? maxDerivativeOrder) =>
         Internal.ModelFile.LoadJson<SerializationState, ChebyshevApproximation>(path, state =>
         {
+            state.MaxDerivativeOrder = maxDerivativeOrder ?? state.MaxDerivativeOrder;
             Internal.ModelFile.CheckMatrixSize([state.NNodes]);
             var obj = FromValues(
                 state.TensorValues, state.NumDimensions, state.Domain, state.NNodes, state.MaxDerivativeOrder);
@@ -789,6 +795,7 @@ public class ChebyshevApproximation
             obj.BuildTime = state.BuildTime;
             obj.NEvaluations = state.NEvaluations;
             obj._cachedErrorEstimate = state.AdaptiveErrorEstimate;
+            obj.BuildWarning = state.BuildWarning;
             obj.ErrorThreshold = state.ErrorThreshold;
             obj.MaxN = state.MaxN;
             obj._descriptor = state.Descriptor;
@@ -1027,6 +1034,7 @@ public class ChebyshevApproximation
         }
 
         double[] tensor = (double[])_tensorValues.Clone();
+        double[] errors = ExtrudeSlice.RoundingErrors(tensor);
         int[] shape = (int[])_nNodes.Clone();
         var nodes = _nodeArrays.ToList();
         var weights = _weights!.ToList();
@@ -1036,7 +1044,8 @@ public class ChebyshevApproximation
 
         foreach (var (dimIdx, value) in sorted)
         {
-            tensor = ExtrudeSlice.SliceTensor(tensor, shape, dimIdx, nodes[dimIdx], weights[dimIdx], value);
+            (tensor, errors) = ExtrudeSlice.SliceTensor(
+                tensor, errors, shape, dimIdx, nodes[dimIdx], weights[dimIdx], value);
 
             // Update shape
             var shapeList = shape.ToList();
@@ -1050,6 +1059,7 @@ public class ChebyshevApproximation
             nNodes.RemoveAt(dimIdx);
         }
 
+        ExtrudeSlice.ClearRounding(tensor, errors);
         int newNdim = NumDimensions - sorted.Length;
         var result = new ChebyshevApproximation
         {
@@ -1099,6 +1109,7 @@ public class ChebyshevApproximation
             dimToIdx[sortedDims[i]] = i;
 
         double[] tensor = (double[])_tensorValues.Clone();
+        double[] errors = ExtrudeSlice.RoundingErrors(tensor);
         int[] shape = (int[])_nNodes.Clone();
         var nodes = _nodeArrays.ToList();
         var wts = _weights!.ToList();
@@ -1132,6 +1143,7 @@ public class ChebyshevApproximation
                 scaledW[i] = quadW[i] * scale;
 
             tensor = BarycentricKernel.TensordotVector(tensor, shape, d, scaledW);
+            errors = BarycentricKernel.TensordotVector(errors, shape, d, ExtrudeSlice.ErrorWeights(scaledW));
 
             // Update shape
             var shapeList = shape.ToList();
@@ -1145,6 +1157,7 @@ public class ChebyshevApproximation
             nNodes.RemoveAt(d);
         }
 
+        ExtrudeSlice.ClearRounding(tensor, errors);
         int newNdim = NumDimensions - sortedDims.Length;
         if (newNdim == 0)
             return tensor[0];
@@ -1181,7 +1194,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        return Calculus.Roots1D(sliced._tensorValues!, sliced._domain[0]);
+        return Calculus.Roots1D(sliced);
     }
 
     /// <summary>
@@ -1197,9 +1210,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(
-            sliced._tensorValues!, sliced._nodeArrays[0], sliced._weights![0],
-            sliced._diffMatrices![0], sliced._domain[0], "min");
+        return Calculus.Optimize1D(sliced, "min");
     }
 
     /// <summary>
@@ -1215,9 +1226,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(
-            sliced._tensorValues!, sliced._nodeArrays[0], sliced._weights![0],
-            sliced._diffMatrices![0], sliced._domain[0], "max");
+        return Calculus.Optimize1D(sliced, "max");
     }
 
     // ------------------------------------------------------------------
@@ -1288,7 +1297,6 @@ public class ChebyshevApproximation
     public override string ToString()
     {
         bool built = _tensorValues != null;
-        long totalNodes = TensorShape.CheckedProduct(_nNodes, nameof(ToString));
         string status = built ? "built" : "not built";
 
         int maxDisplay = 6;
@@ -1306,7 +1314,9 @@ public class ChebyshevApproximation
 
         var sb = new StringBuilder();
         sb.AppendLine($"ChebyshevApproximation ({NumDimensions}D, {status})");
-        sb.AppendLine($"  Nodes:       {nodesStr} ({totalNodes:N0} total)");
+        sb.AppendLine(_nNodes.Length == NumDimensions
+            ? $"  Nodes:       {nodesStr} ({TensorShape.CheckedProduct(_nNodes, nameof(ToString)):N0} total)"
+            : "  Nodes:       auto");
         sb.AppendLine($"  Domain:      {domainStr}");
 
         if (built)
@@ -1436,7 +1446,11 @@ public class ChebyshevApproximation
     /// <summary>True if <see cref="Build"/>/<see cref="FromValues"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => _isConstructionFinished;
 
-    /// <summary>Returns one of: "function" (Build), "from_values" (FromValues factory), "load" (Load), "clone" (Clone).</summary>
+    /// <summary>
+    /// How this model was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
+    /// "load", "clone", or "function" for everything else. Sums, slices and other derived models
+    /// also report "function".
+    /// </summary>
     public string GetConstructorType() => _constructorType;
 
     /// <summary>Per-dimension Chebyshev node counts actually used. After auto-N construction, these are the resolved values.</summary>
@@ -1451,9 +1465,6 @@ public class ChebyshevApproximation
     /// call during <see cref="Build"/>.
     /// </summary>
     public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>Internal accessor for AdaptiveBuild to read _additionalData.</summary>
-    internal object? AdditionalData => _additionalData;
 
     /// <summary>
     /// Total number of evaluation points (product of nNodes across all dimensions).
@@ -1501,20 +1512,22 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
-    /// Get special points (e.g., knots or singularities) used in construction.
+    /// Special points read from a saved file that contains them. This class does not use or create
+    /// any, so this is normally null. <see cref="ChebyshevSpline.GetSpecialPoints"/> returns the knots of a spline.
     /// </summary>
-    /// <returns>Special points per dimension, or null if not applicable.</returns>
+    /// <returns>Special points per dimension, or null.</returns>
     public double[][]? GetSpecialPoints() => Internal.CloneHelpers.DeepCopy(_specialPoints);
 
     /// <summary>
     /// Populate this interpolant's tensor values from a precomputed flat array.
-    /// Used after constructing with <c>deferBuild: true</c>. Performs the same
+    /// Call it instead of <see cref="Build"/>. Performs the same
     /// numerical pre-computation as the <see cref="FromValues"/> factory.
+    /// <see cref="Function"/> becomes null, so a later <see cref="Build"/> cannot replace the values.
     /// </summary>
     /// <param name="values">Flat C-order tensor of length nNodes[0]*nNodes[1]*...</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when values length does not match the expected product of nNodes.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the interpolant is already constructed.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the interpolant is already constructed or its node counts are automatic.</exception>
     public void SetOriginalFunctionValues(double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -1522,7 +1535,7 @@ public class ChebyshevApproximation
             throw new InvalidOperationException(
                 "interpolant is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
 
-        int expected = TensorShape.Length(_nNodes, nameof(SetOriginalFunctionValues));
+        int expected = GetNumEvaluationPoints();
         if (values.Length != expected)
             throw new ArgumentException(
                 $"values has {values.Length} entries, expected {expected} for nNodes=[{string.Join(",", _nNodes)}]");
@@ -1534,7 +1547,7 @@ public class ChebyshevApproximation
 
         EnsureGridNodes();
 
-        // Mirror FromValues numerical precomputation.
+        Function = null;
         _tensorValues = (double[])values.Clone();
 
         _weights = new double[NumDimensions][];
@@ -1570,7 +1583,10 @@ public class ChebyshevApproximation
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>
@@ -1661,6 +1677,7 @@ public class ChebyshevApproximation
         public int?[]? OriginalNNodes { get; set; }
         public double? ErrorThreshold { get; set; }
         public double? AdaptiveErrorEstimate { get; set; }
+        public string? BuildWarning { get; set; }
         public int MaxN { get; set; } = 64;
         public double[][]? SpecialPoints { get; set; }
     }

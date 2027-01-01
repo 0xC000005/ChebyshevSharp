@@ -47,10 +47,32 @@ public class SplineErgonomicsTests
     }
 
     [Fact]
-    public void GetUsedNs_returns_per_dim_node_counts()
+    public void GetUsedNs_returns_the_node_counts_of_each_piece()
     {
         var spline = BuildSimple();
-        Assert.Equal(new[] { 5, 5 }, spline.GetUsedNs());
+        Assert.Equal([[5, 5]], spline.GetUsedNs());
+
+        var nested = new ChebyshevSpline(
+            (p, _) => p[0] + p[1], 2, [[-1, 1], [0, 1]], nNodesNested: [[5, 7], [4]], knots: [[0], []]);
+        Assert.Equal([[5, 4], [7, 4]], nested.GetUsedNs());
+        Assert.Contains("Nodes:       [5-7, 4] per piece", nested.ToString());
+    }
+
+    [Fact]
+    public void Automatic_spline_reports_the_node_counts_it_chose()
+    {
+        var spline = new ChebyshevSpline(
+            (p, _) => p[0] < 0 ? p[1] : Math.Sin(20 * p[0]) + p[1], 2, [[-1, 1], [0, 1]],
+            nNodes: [null, 3], knots: [[0], []], errorThreshold: 1e-6);
+        Assert.Throws<InvalidOperationException>(() => spline.GetUsedNs());
+        Assert.Contains("Nodes:       [auto, 3] per piece", spline.ToString());
+
+        spline.Build(verbose: false);
+
+        int[][] used = spline.GetUsedNs();
+        Assert.Equal([[3, 3], [24, 3]], used);
+        Assert.Equal(spline.GetNumEvaluationPoints(), used.Sum(n => n[0] * n[1]));
+        Assert.Contains("Nodes:       [3-24, 3] per piece", spline.ToString());
     }
 
     [Fact]

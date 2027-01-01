@@ -344,7 +344,7 @@ The empirical payoff lives in the
 [American Option Dynamic Chebyshev Case Study](american-option-dynamic-chebyshev.md), which prices a
 one-dimensional put with 73 exercise dates and reports, on the same contract, a QLNet finite-difference
 reference ($6.0823$), Longstaff–Schwartz ($6.1415$, standard error $0.066$), an LSPI reinforcement-learning
-baseline ($5.8510$), and the Dynamic Chebyshev solver ($6.0823$), the last evaluating price, $\Delta$, and
+baseline ($5.9002$), and the Dynamic Chebyshev solver ($6.0823$), the last evaluating price, $\Delta$, and
 $\Gamma$ in microseconds after a $161$-node build. That evidence covers
 the regime where this page's argument is sharpest — known model, one dimension, smooth continuation. The
 neural-network row and the high-dimensional cells above are reasoned from the methods' structure rather

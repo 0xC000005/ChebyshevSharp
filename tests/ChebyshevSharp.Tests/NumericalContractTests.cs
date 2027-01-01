@@ -219,10 +219,10 @@ public class NumericalContractTests
         Assert.Equal("tolerance", t.CrossDiagnostics!.StopReason);
     }
 
-    private static ChebyshevTT Model(int rank, object? data = null)
+    private static ChebyshevTT Model(int rank)
     {
         var t = new ChebyshevTT(p => p.Sum(), 2, [[-1, 1], [-1, 1]], [5, 5],
-            maxRank: rank, additionalData: data, maxDerivativeOrder: 1);
+            maxRank: rank, maxDerivativeOrder: 1);
         t.SetDescriptor("sum");
         t.Build(false, method: "svd");
         return t.Reorder([1, 0]);
@@ -231,13 +231,11 @@ public class NumericalContractTests
     [Fact]
     public void DerivedTrainsKeepContext()
     {
-        var data = new object();
-        var a = Model(2, data);
+        var a = Model(2);
         var b = Model(5);
         foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude(1, (0, 1), 3), a.Slice(0, 0.2) })
         {
             Assert.Equal("sum", t.GetDescriptor());
-            Assert.Same(data, t.GetAdditionalData());
             Assert.Equal(1, t.GetMaxDerivativeOrder());
         }
     }

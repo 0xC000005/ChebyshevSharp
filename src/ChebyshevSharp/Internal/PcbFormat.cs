@@ -151,8 +151,8 @@ internal static class PcbFormat
 
     public static PcbHeader ReadHeader(BinaryReader r)
     {
-        // Read the full 12-byte header at once — mirrors Python's f.read(_HEADER_SIZE)
-        // check so truncated files raise EndOfStreamException before any parsing.
+        // Read the full 12-byte header at once, so truncated files
+        // raise EndOfStreamException before any parsing.
         byte[] raw = r.ReadBytes(HeaderSize);
         if (raw.Length != HeaderSize)
             throw new EndOfStreamException(
@@ -181,7 +181,6 @@ internal static class PcbFormat
 
     /// <summary>
     /// Read the major version byte from a .pcb file without deserializing the body.
-    /// Mirrors Python <c>peek_format_version</c> (PyChebyshev v0.16).
     /// </summary>
     /// <param name="path">Path to a .pcb file.</param>
     /// <returns>The major format version byte (currently 1).</returns>
@@ -222,7 +221,6 @@ internal static class PcbFormat
 
     /// <summary>
     /// Writes the body of a class_tag=1 (Approximation) record.
-    /// Mirrors Python <c>_binary.write_approx</c> lines 208-236.
     ///
     /// Layout (all little-endian):
     ///   uint32  d           — number of dimensions
@@ -254,7 +252,6 @@ internal static class PcbFormat
 
     /// <summary>
     /// Reads the body of a class_tag=1 (Approximation) record.
-    /// Mirrors Python <c>_binary.read_approx</c> lines 239-283.
     /// Must be called after <see cref="ReadHeader"/> has consumed the 12-byte header.
     /// </summary>
     /// <returns>
@@ -301,7 +298,6 @@ internal static class PcbFormat
 
     /// <summary>
     /// Writes the body of a class_tag=2 (Spline) record.
-    /// Mirrors Python <c>_binary.write_spline</c> lines 289-365.
     ///
     /// Layout (all little-endian):
     ///   uint32    d               — number of dimensions
@@ -355,7 +351,6 @@ internal static class PcbFormat
 
     /// <summary>
     /// Reads the body of a class_tag=2 (Spline) record.
-    /// Mirrors Python <c>_binary.read_spline</c> lines 368-421.
     /// Must be called after <see cref="ReadHeader"/> has consumed the 12-byte header.
     /// </summary>
     /// <returns>

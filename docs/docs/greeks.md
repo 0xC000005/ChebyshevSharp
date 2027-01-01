@@ -25,12 +25,12 @@ For a 5D function $V(S, K, T, \sigma, r)$:
 | Rho   | `[0, 0, 0, 0, 1]` | $\partial V / \partial r$ |
 
 For dense approximations and splines, any combination is valid up to
-`MaxDerivativeOrder`. For example, cross-gamma
+`MaxDerivativeOrder`. For example, vanna
 $\partial^2 V / \partial S \, \partial \sigma$ would be `[1, 0, 0, 1, 0]`:
 
 ```csharp
-// Cross-gamma: d²V / dS dsigma
-double crossGamma = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
+// Vanna: d²V / dS dsigma
+double vanna = cheb.VectorizedEval(point, new[] { 1, 0, 0, 1, 0 });
 ```
 
 ## Example: Black-Scholes Greeks
@@ -98,7 +98,7 @@ This provides **exact derivatives of the interpolating polynomial**. Because the
 differentiation matrix computes derivatives of the degree-$n$ polynomial $p(x)$
 exactly (within machine precision), and $p(x)$ converges spectrally to $f(x)$,
 the derivative $p'(x)$ also converges spectrally to $f'(x)$
-(Trefethen 2013, Ch. 11).
+(Trefethen 2013, Ch. 21).
 
 Mathematically, the spectral differentiation matrix $D$ satisfies:
 
@@ -175,4 +175,4 @@ can be very large.
 - Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
   *SIAM Review* 46(3):501--517.
 - Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.*
-  SIAM. Chapter 11.
+  SIAM. Chapter 21.

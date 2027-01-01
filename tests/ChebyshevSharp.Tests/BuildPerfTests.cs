@@ -256,21 +256,6 @@ public class TestTtBuildPerf
         tt.Build(verbose: false, seed: 42);
         Assert.True(counter.CallCount >= 1);
     }
-
-    [Fact]
-    public void Test_tt_nworkers_ignored_does_not_break_build()
-    {
-        // TT does not parallelize TT-Cross (D10); nWorkers != null must be a no-op.
-        static double F(double[] p) => p[0] * p[1];
-        var tt = new ChebyshevTT(F, 2,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 6, 6 }, maxRank: 4, maxSweeps: 3, nWorkers: 4);
-        tt.Build(verbose: false, seed: 42);
-        Assert.Equal(2, tt.NumDimensions);
-        var pt = new[] { 0.3, 0.4 };
-        double v = tt.Eval(pt);
-        TestFixtures.AssertClose(0.12, v, rtol: 1e-3, atol: 1e-3);
-    }
 }
 
 /// <summary>Shared progress counter; Interlocked-safe.</summary>
@@ -294,7 +279,6 @@ internal sealed class CountingProgress : IProgress<int>
 public class TestNWorkersValidation
 {
     private static double F(double[] p, object? _) => p[0];
-    private static double F2(double[] p) => p[0];
 
     [Fact]
     public void Test_approx_nworkers_zero_throws()
@@ -314,16 +298,11 @@ public class TestNWorkersValidation
     }
 
     [Fact]
-    public void Test_slider_and_tt_nworkers_zero_throws()
+    public void Test_slider_nworkers_zero_throws()
     {
         Assert.Throws<ArgumentException>(() =>
             new ChebyshevSlider(F, 1,
                 new[] { new[] { 0.0, 1.0 } }, new[] { 5 },
                 new[] { new[] { 0 } }, new[] { 0.5 }, nWorkers: 0));
-
-        Assert.Throws<ArgumentException>(() =>
-            new ChebyshevTT(F2, 2,
-                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 5, 5 }, nWorkers: 0));
     }
 }

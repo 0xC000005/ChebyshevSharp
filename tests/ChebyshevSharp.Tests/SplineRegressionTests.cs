@@ -83,4 +83,14 @@ public class SplineRegressionTests
 
         Assert.Equal(2.0, result, 12);
     }
+
+    [Fact]
+    public void Partial_integral_over_a_zero_width_interval_is_zero()
+    {
+        var spline = new ChebyshevSpline(
+            (x, _) => Math.Abs(x[0]) + x[1] + 2, 2, [[-1, 1], [-1, 1]], [5, 5], knots: [[0], []]);
+        spline.Build(verbose: false);
+        var result = (ChebyshevSpline)spline.Integrate(dims: [0], bounds: [(0.5, 0.5)]);
+        Assert.Equal(0.0, result.Eval([0.2]));
+    }
 }

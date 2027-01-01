@@ -79,7 +79,7 @@ For `ChebyshevSpline`, integration sums across pieces with automatic bound clipp
 
 ## Root-Finding
 
-Find all roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [2]:
+Find the roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [2]:
 
 ```csharp
 // For a 1D interpolant
@@ -98,14 +98,22 @@ Roots are returned as an array of values within the domain bounds, sorted in asc
 
 **How it works:** The colleague matrix is the Chebyshev analogue of the companion matrix for monomial polynomials [2]. Its eigenvalues are the roots of the Chebyshev expansion. The method:
 
-1. Extracts Chebyshev coefficients via DCT-II
+1. Extracts Chebyshev coefficients via DCT-II and drops the trailing ones that are only rounding noise
 2. Constructs the colleague matrix (a tridiagonal-plus-rank-1 matrix)
 3. Computes all eigenvalues
 4. Filters to real eigenvalues within the domain bounds
 
+Roots where the curve only touches zero, without crossing it, can be missed or returned as two
+close values; use `Minimize()` or `Maximize()` to check for them.
+
 This finds candidate roots simultaneously and needs no initial guess. It is a
 polynomial root problem, so difficult high-degree or ill-conditioned examples
 should still be validated against residuals or independent checks.
+
+Results do not depend on the size of the function values. `Slice()` and `Integrate()` store
+exact zeros when everything cancels up to rounding, so the result has no roots. This cannot
+be detected for the difference of two nearly equal models, or for a function that cancels
+by itself, where only noise is left. Check the size before you look for roots.
 
 For `ChebyshevSpline`, roots are found per-piece and merged with deduplication
 near knot boundaries. A knot where adjacent pieces have opposite signs is also
@@ -131,10 +139,13 @@ Both methods return a tuple of `(double value, double location)`.
 
 **How it works:** The global optimum of a polynomial on a closed interval must occur at either a critical point (where the derivative is zero) or an endpoint. The method:
 
-1. Computes the derivative interpolant via the differentiation matrix
+1. Differentiates the Chebyshev series, without the coefficients that are only rounding noise
 2. Finds all roots of the derivative using the colleague matrix (these are the critical points)
 3. Evaluates the interpolant at all critical points and both domain endpoints
 4. Returns the best value and its location
+
+The location is less precise when the function varies little around a large constant, because
+rounding hides part of the variation.
 
 When the derivative roots are recovered numerically, this searches all critical
 points and endpoints of the represented 1D interpolant, so it returns the global

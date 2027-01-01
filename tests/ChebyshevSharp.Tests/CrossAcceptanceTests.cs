@@ -46,20 +46,32 @@ public class CrossAcceptanceTests
     [Fact]
     public void SeparateSampleCanRejectAnApparentSuccess()
     {
-        // Only the upper right corner is nonzero. Seed 0 misses it during selection.
-        var tt = new ChebyshevTT(x => x.Min() > 0.95 ? 1 : 0, 2,
-            [[-1, 1], [-1, 1]], [9, 9], maxRank: 1);
-        tt.Build(verbose: false, seed: 0);
+        var tt = new ChebyshevTT(x => 1 / (1 + Math.Pow(x.Sum(), 2)), 3,
+            [[-1, 1], [-1, 1], [-1, 1]], [9, 9, 9], maxRank: 20, maxSweeps: 1, tolerance: 1e-8);
+        tt.Build(verbose: false, seed: 15);
         var report = Assert.IsType<CrossDiagnostics>(tt.CrossDiagnostics);
         Assert.Equal("verification_failed", report.StopReason);
         Assert.Contains(report.StopReason, tt.BuildWarning);
         Assert.Equal(32, report.SelectionCount);
         Assert.Equal(32, report.VerificationCount);
-        Assert.Equal(0, report.SelectionError);
-        Assert.Equal(1.0, report.VerificationError);
+        Assert.InRange(report.SelectionError, 0, 1e-14);
+        Assert.InRange(report.VerificationError!.Value, 1e-4, 1e-3);
         tt.Build(verbose: false, method: "svd");
         Assert.Null(tt.CrossDiagnostics);
         Assert.Null(tt.BuildWarning);
+    }
+
+    [Fact]
+    public void RejectedSuccessUsesTheRemainingSweeps()
+    {
+        // Only the upper right corner is nonzero. Seed 3 misses it during selection.
+        static double F(double[] x) => x.Min() > 0.95 ? 1 : 0;
+        var tt = new ChebyshevTT(F, 2, [[-1, 1], [-1, 1]], [9, 9], maxRank: 2);
+        tt.Build(verbose: false, seed: 3);
+        double corner = Math.Cos(Math.PI / 18);
+        Assert.Equal(1, tt.Eval([corner, corner]), 12);
+        // 64 of the 81 grid points guide selection. The other 17 verify the fit.
+        Assert.Equal(new CrossDiagnostics("tolerance", 0, 64, 0, 17), tt.CrossDiagnostics);
     }
 
     [Theory]

@@ -95,5 +95,6 @@ public static class Program
         }
 
         Console.WriteLine($"Build evaluations: {model.BuildEvaluations}");
+        Console.WriteLine($"Lookups outside the state range: {model.ClampedLookups}");
     }
 }
