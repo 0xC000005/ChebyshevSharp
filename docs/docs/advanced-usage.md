@@ -19,10 +19,8 @@ double[][] points = new[]
 double[] values = cheb.VectorizedEvalBatch(points, new[] { 0, 0, 0 });
 ```
 
-`VectorizedEvalBatch` loops over points internally, calling `VectorizedEval` for
-each. It is usually preferable to a user-written loop when many points share the
-same derivative order; benchmark latency-sensitive workloads because the exact
-speedup depends on dimension, node count, and hardware (see [Performance](performance.md)).
+`VectorizedEvalBatch` loops over the points. For a derivative at many points it differentiates
+the grid once and reuses it, so it costs less than your own loop.
 
 ## Which Method
 

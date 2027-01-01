@@ -113,7 +113,7 @@ See [Which Class Should I Use?](which-class.md) for the other cases.
 - [Evaluation Methods](advanced-usage.md) — evaluating many points or several derivatives
 - [Error Estimation](error-estimation.md) — measuring interpolation accuracy via DCT-II
 - [Serialization & Construction](serialization.md) — `Save`, `Load`, `FromValues`, `Nodes`
-- [Performance](performance.md) — how evaluation works, and benchmark results
+- [Performance](performance.md) — how evaluation works and how long it takes
 - [Testing & Validation](testing-and-validation.md) — local quality gates, property tests, and mutation testing
 - [Citations](citations.md) — references used by the algorithms and documentation
 - [API Reference](../api/ChebyshevSharp.yml) — full class and method documentation

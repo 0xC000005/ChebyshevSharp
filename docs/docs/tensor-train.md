@@ -319,14 +319,14 @@ Evaluation contracts the Chebyshev polynomial basis vectors $T_0(x), T_1(x), \ld
 ### Batch evaluation
 
 ```csharp
-// Evaluate at N points simultaneously
+// Evaluate at N points
 double[,] points = new double[1000, 5];
 // ... fill points ...
 
 double[] values = tt.EvalBatch(points);
 ```
 
-`EvalBatch` vectorizes the contraction across all points, avoiding repeated allocation of intermediate vectors. It can be materially faster than calling `Eval` in a loop, especially for many points, but benchmark your point count and rank profile before treating the speedup as fixed.
+`EvalBatch` takes about as long as calling `Eval` in a loop.
 
 ### Derivatives
 

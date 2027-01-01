@@ -473,9 +473,7 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Evaluate at multiple points simultaneously.
-    /// Vectorized TT inner product that shares allocation and contraction work
-    /// across query points.
+    /// Evaluate at multiple points. Takes about as long as calling <see cref="Eval"/> in a loop.
     /// </summary>
     /// <param name="points">Query points inside the declared domain, shape (N, numDimensions).</param>
     /// <returns>Interpolated values, length N.</returns>
