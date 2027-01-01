@@ -426,6 +426,10 @@ Frobenius inner product of two TTs' Chebyshev coefficient tensors:
 double ip = ttA.InnerProduct(ttB);  // sum_i C_a[i] * C_b[i]
 ```
 
+It is the sum of the products of matching Chebyshev coefficients. Use it to compare two models. It
+is not the integral of $f \cdot g$: it ignores the size of the domain and the integral of each
+polynomial. For $f = g = x - 1$ on $[0, 2] \times [0, 3]$ it returns 1, while the integral is 2.
+
 Both TTs must share the same `NumDimensions`, `Domain`, `NNodes`, and `DimOrder`.
 
 ## Static Factories — `Nodes` / `FromValues`
