@@ -71,6 +71,10 @@ how-to guides, and API reference.
 - At a knot, `ChebyshevSpline` now returns derivatives along the other axes, from the
   right-hand piece. It used to refuse them, which blocked vega and theta at the strike.
 
+- **Breaking change.** `ChebyshevTT.FromValues` limits ranks to the largest node count by
+  default, not to 10, which could be far less accurate than the requested tolerance. `maxRank`
+  is now `int?`, so recompile code that calls it.
+
 ### Removed
 
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full

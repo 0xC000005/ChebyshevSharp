@@ -274,4 +274,21 @@ public class WrongAnswerTests
             Assert.Empty(sliced);
         }
     }
+
+    private static double Peak(double[] x) => 1 / (1 + 25 * Math.Pow(x[0] - x[1], 2));
+
+    private static double[] Sample(Func<double[], double> f, params int[] counts) =>
+        ChebyshevApproximation.Nodes(counts.Length, Cube(counts.Length), counts).FullGrid.Select(f).ToArray();
+
+    private static double GridError(ChebyshevTT tt, double[] exact) =>
+        tt.ToDense().Zip(exact, (a, b) => Math.Abs(a - b)).Max();
+
+    [Fact]
+    public void FromValues_keeps_the_ranks_that_the_tolerance_needs()
+    {
+        double[] values = Sample(Peak, 30, 30);
+        var tt = ChebyshevTT.FromValues(values, 2, Cube(2), [30, 30]);
+        Assert.Equal(30, tt.MaxRank);
+        Assert.InRange(GridError(tt, values), 0, 1e-5);
+    }
 }

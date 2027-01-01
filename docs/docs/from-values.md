@@ -354,7 +354,7 @@ Each `SplinePieceNodeInfo` contains:
 | `numDimensions` | `int` | Number of dimensions |
 | `domain` | `double[][]` | Bounds per dimension |
 | `nNodes` | `int[]` | Nodes per dimension |
-| `maxRank` | `int` (default 10) | Maximum TT rank |
+| `maxRank` | `int?` (default: the largest node count) | Maximum TT rank |
 | `tolerance` | `double` (default `1e-6`) | Non-negative TT-SVD truncation tolerance |
 
 **Returns** `ChebyshevTT` with no callable function and `Method = "svd"`.
