@@ -1078,7 +1078,7 @@ public class ChebyshevTT
     /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Bounds [lo, hi] per dimension.</param>
     /// <param name="nNodes">Number of nodes per dimension.</param>
-    /// <param name="maxRank">Maximum positive TT rank (default: the largest node count).</param>
+    /// <param name="maxRank">Maximum positive TT rank (default: the largest node count, but at least 10).</param>
     /// <param name="tolerance">Finite non-negative SVD truncation tolerance (default 1e-6).</param>
     /// <exception cref="ArgumentException">If tensorValues length doesn't match Π nNodes, or contains NaN/Infinity.</exception>
     public static ChebyshevTT FromValues(
@@ -1091,7 +1091,7 @@ public class ChebyshevTT
     {
         ArgumentNullException.ThrowIfNull(tensorValues);
         ValidateFixedGridArguments(numDimensions, domain, nNodes);
-        int cap = maxRank ?? nNodes.Max();
+        int cap = maxRank ?? Math.Max(10, nNodes.Max());
         ValidatePositiveRank(cap, nameof(maxRank));
         ValidateNonNegativeFiniteTolerance(tolerance, nameof(tolerance));
         long expected = TensorShape.CheckedProduct(nNodes, nameof(FromValues));

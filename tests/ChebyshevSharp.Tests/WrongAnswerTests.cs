@@ -365,4 +365,22 @@ public class WrongAnswerTests
         Assert.Empty(slider.Slice((1, 0.37)).Slice((1, 0)).Roots());
         Assert.Equal(0, slider.Slice((1, 0.37), (2, 0)).Eval([0.5]));
     }
+
+    [Fact]
+    public void FromValues_keeps_rank_10_on_a_small_grid()
+    {
+        ChebyshevTT Fit(Func<double[], double> f)
+        {
+            var dense = new ChebyshevApproximation((x, _) => f(x), 4, Cube(4), [5, 5, 5, 5]);
+            dense.Build(verbose: false);
+            var tt = ChebyshevTT.FromValues(dense.TensorValues!, 4, Cube(4), [5, 5, 5, 5]);
+            Assert.Null(tt.BuildWarning);
+            return tt;
+        }
+
+        double[] x = [0.3, -0.7, 0.9, 0.5];
+        var a = Fit(x => 1 / (3 + x[0] * x[2]));
+        var b = Fit(x => 1 / (3 + x[1] * x[3]));
+        Assert.Equal(a.Eval(x) + b.Eval(x), (a + b).Eval(x), 1e-12);
+    }
 }
