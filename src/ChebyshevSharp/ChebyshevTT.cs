@@ -473,7 +473,7 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Evaluate at multiple points. Takes about as long as calling <see cref="Eval"/> in a loop.
+    /// Evaluate at multiple points. Takes about as long as calling <c>Eval</c> in a loop.
     /// </summary>
     /// <param name="points">Query points inside the declared domain, shape (N, numDimensions).</param>
     /// <returns>Interpolated values, length N.</returns>
