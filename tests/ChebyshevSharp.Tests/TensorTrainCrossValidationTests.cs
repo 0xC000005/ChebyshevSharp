@@ -142,10 +142,7 @@ public class TensorTrainCrossValidationTests
     [Fact]
     public void SVD_Batch_Eval_Matches_Single()
     {
-        double[,] pts = new double[SinSvdRef.Length, 3];
-        for (int i = 0; i < SinSvdRef.Length; i++)
-            for (int j = 0; j < 3; j++)
-                pts[i, j] = SinSvdRef[i].pt[j];
+        double[][] pts = Array.ConvertAll(SinSvdRef, r => r.pt);
 
         double[] batch = _ttSvd3DSin.EvalBatch(pts);
         for (int i = 0; i < SinSvdRef.Length; i++)

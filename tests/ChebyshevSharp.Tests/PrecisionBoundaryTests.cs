@@ -93,7 +93,7 @@ public class PrecisionBoundaryTests
         Assert.Equal(0.5, slice.Eval([0]), tolerance: 1e-12);
         var t = new ChebyshevTT(p => p[0] / w + p[1], [[0, w], [-1, 1]], [8, 3]);
         t.Build(method: "svd");
-        Assert.Equal(0.5, t.Slice(0, w / 2).Eval([0]), tolerance: 1e-12);
+        Assert.Equal(0.5, t.Slice((0, w / 2)).Eval([0]), tolerance: 1e-12);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class PrecisionBoundaryTests
     public void ExtrudeRequiresBuiltTrain()
     {
         var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [4, 4]);
-        Assert.Throws<InvalidOperationException>(() => t.Extrude(1, (0, 1), 3));
+        Assert.Throws<InvalidOperationException>(() => t.Extrude((1, [0, 1], 3)));
     }
 
     [Theory]
@@ -165,6 +165,6 @@ public class PrecisionBoundaryTests
         var a = new ChebyshevTT(p => 1 + p[0] + p[1],
             [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
         a.Build(method: "svd");
-        Assert.Equal(1.25, a.Slice(0, 1e-310).Eval([0.25]), tolerance: 1e-12);
+        Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);
     }
 }

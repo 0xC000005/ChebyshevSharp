@@ -128,15 +128,15 @@ public class TensorTrainBatchTests
         var tt = TestFixtures.TtSin3D;
         var rng = new Random(77);
         int N = 50;
-        double[,] pts = new double[N, 3];
+        double[][] pts = Enumerable.Range(0, N).Select(_ => new double[3]).ToArray();
         for (int i = 0; i < N; i++)
             for (int j = 0; j < 3; j++)
-                pts[i, j] = -1.0 + 2.0 * rng.NextDouble();
+                pts[i][j] = -1.0 + 2.0 * rng.NextDouble();
 
         double[] batch = tt.EvalBatch(pts);
         for (int i = 0; i < N; i++)
         {
-            double[] pt = { pts[i, 0], pts[i, 1], pts[i, 2] };
+            double[] pt = { pts[i][0], pts[i][1], pts[i][2] };
             double loop = tt.Eval(pt);
             Assert.True(Math.Abs(batch[i] - loop) < 1e-12,
                 $"Batch vs loop mismatch at i={i}: {Math.Abs(batch[i] - loop):E2}");
@@ -149,20 +149,20 @@ public class TensorTrainBatchTests
         var tt = TestFixtures.TtBs5D;
         var rng = new Random(88);
         int N = 20;
-        double[,] pts = new double[N, 5];
+        double[][] pts = Enumerable.Range(0, N).Select(_ => new double[5]).ToArray();
         for (int i = 0; i < N; i++)
             for (int d = 0; d < 5; d++)
             {
                 double lo = TestFixtures.TT_5D_BS_DOMAIN[d][0];
                 double hi = TestFixtures.TT_5D_BS_DOMAIN[d][1];
-                pts[i, d] = lo + rng.NextDouble() * (hi - lo);
+                pts[i][d] = lo + rng.NextDouble() * (hi - lo);
             }
 
         double[] batch = tt.EvalBatch(pts);
         for (int i = 0; i < N; i++)
         {
             double[] pt = new double[5];
-            for (int d = 0; d < 5; d++) pt[d] = pts[i, d];
+            for (int d = 0; d < 5; d++) pt[d] = pts[i][d];
             double loop = tt.Eval(pt);
             Assert.True(Math.Abs(batch[i] - loop) < 1e-12,
                 $"Batch vs loop mismatch at i={i}: {Math.Abs(batch[i] - loop):E2}");
@@ -296,7 +296,7 @@ public class TensorTrainInfrastructureTests
             new[] { 5, 5, 5 });
 
         Assert.Throws<InvalidOperationException>(() => tt.Eval(new[] { 0.0, 0.0, 0.0 }));
-        Assert.Throws<InvalidOperationException>(() => tt.EvalBatch(new double[1, 3]));
+        Assert.Throws<InvalidOperationException>(() => tt.EvalBatch([new double[3]]));
         Assert.Throws<InvalidOperationException>(() => tt.EvalMulti(new[] { 0.0, 0.0, 0.0 }, new[] { new[] { 0, 0, 0 } }));
         Assert.Throws<InvalidOperationException>(() => _ = tt.TtRanks);
         Assert.Throws<InvalidOperationException>(() => tt.ErrorEstimate());

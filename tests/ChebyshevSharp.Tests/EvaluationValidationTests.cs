@@ -233,7 +233,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_non_finite_point()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0, 0.0 }, { double.NegativeInfinity, 0.0 } };
+        var points = new double[][] { [0.0, 0.0], [double.NegativeInfinity, 0.0] };
 
         Assert.Throws<ArgumentException>(() => tt.EvalBatch(points));
     }
@@ -242,7 +242,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_out_of_domain_point()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0, 0.0 }, { 1.1, 0.0 } };
+        var points = new double[][] { [0.0, 0.0], [1.1, 0.0] };
 
         Assert.Throws<ArgumentOutOfRangeException>(() => tt.EvalBatch(points));
     }
@@ -251,7 +251,7 @@ public class EvaluationValidationTests
     public void TensorTrain_batch_eval_rejects_wrong_column_count()
     {
         var tt = BuildTensorTrain();
-        var points = new double[,] { { 0.0 } };
+        var points = new double[][] { [0.0] };
 
         Assert.Throws<ArgumentException>(() => tt.EvalBatch(points));
     }

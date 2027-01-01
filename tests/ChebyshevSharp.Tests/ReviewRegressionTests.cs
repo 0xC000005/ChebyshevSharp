@@ -49,7 +49,7 @@ public class ReviewRegressionTests
         var t = new ChebyshevTT(p => Math.Exp(-1.5 * (p[0] - Epoch)) + p[1],
             [[Epoch, Epoch + 1], [-1, 1]], [16, 4]);
         t.Build(method: "svd");
-        Assert.Equal(1.25, t.Slice(0, Epoch).Eval([0.25]), tolerance: 1e-12);
+        Assert.Equal(1.25, t.Slice((0, Epoch)).Eval([0.25]), tolerance: 1e-12);
     }
 
     [Fact]

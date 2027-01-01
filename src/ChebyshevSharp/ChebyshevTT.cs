@@ -55,11 +55,11 @@ public class ChebyshevTT
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions => _numDimensions;
 
-    /// <summary>Bounds [(lo, hi), ...] for each dimension.</summary>
-    public double[][] Domain => _domain.Select(d => (double[])d.Clone()).ToArray();
+    /// <summary>Bounds [lo, hi] for each dimension, in the caller's order.</summary>
+    public double[][] Domain => CloneDomain(ToCallerOrder(_domain));
 
-    /// <summary>Number of Chebyshev nodes per dimension.</summary>
-    public int[] NNodes => (int[])_nNodes.Clone();
+    /// <summary>Number of Chebyshev nodes per dimension, in the caller's order.</summary>
+    public int[] NNodes => ToCallerOrder(_nNodes);
 
     /// <summary>Largest derivative order accepted by the constructor. Evaluation goes up to order 2.</summary>
     public int MaxDerivativeOrder { get; }
@@ -364,6 +364,17 @@ public class ChebyshevTT
         return true;
     }
 
+    // The public members use the caller's dimensions; the cores, _domain and _nNodes use storage order.
+    private T[] ToStorageOrder<T>(T[] items) => Array.ConvertAll(_dimOrder, dim => items[dim]);
+
+    private T[] ToCallerOrder<T>(T[] items)
+    {
+        var result = new T[items.Length];
+        for (int k = 0; k < items.Length; k++)
+            result[_dimOrder[k]] = items[k];
+        return result;
+    }
+
     // ------------------------------------------------------------------
     // Eval
     // ------------------------------------------------------------------
@@ -377,17 +388,28 @@ public class ChebyshevTT
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     public double Eval(double[] point)
     {
+        CheckPoint(point);
+        return EvalCore(ToStorageOrder(point));
+    }
+
+    /// <summary>
+    /// Evaluate a value or a derivative at a single point.
+    /// </summary>
+    /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension: 0 for the value, 1 or 2.</param>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    public double Eval(double[] point, int[] derivativeOrder)
+    {
+        CheckPoint(point);
+        EvaluationArguments.ValidateDerivativeOrder(
+            derivativeOrder, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+        return EvalCore(ToStorageOrder(point), ToStorageOrder(derivativeOrder));
+    }
+
+    private void CheckPoint(double[] point)
+    {
         CheckBuilt();
-        EvaluationArguments.ValidatePointInDomain(point, _numDimensions, UserFrameDomain());
-        // Remap user coordinates to internal TT storage order when a non-identity
-        // dim_order was set by Reorder() or WithAutoOrder(). Identity order is a no-op.
-        if (!IsIdentityDimOrder())
-        {
-            var permPoint = new double[_numDimensions];
-            for (int k = 0; k < _numDimensions; k++) permPoint[k] = point[_dimOrder[k]];
-            point = permPoint;
-        }
-        return EvalCore(point);
+        EvaluationArguments.ValidatePointInDomain(point, _numDimensions, ToCallerOrder(_domain));
     }
 
     /// <summary>
@@ -451,89 +473,21 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Evaluate at multiple points. Takes about as long as calling <c>Eval</c> in a loop.
+    /// Evaluate a value or a derivative at many points. Takes as long as calling <c>Eval</c> in a loop.
     /// </summary>
-    /// <param name="points">Query points inside the declared domain, shape (N, numDimensions).</param>
-    /// <returns>Interpolated values, length N.</returns>
+    /// <param name="points">Query points inside the declared domain, one coordinate per dimension.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension: 0 for the value, 1 or 2. Null gives the values.</param>
+    /// <returns>One result per point.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    public double[] EvalBatch(double[,] points)
+    public double[] EvalBatch(double[][] points, int[]? derivativeOrder = null)
     {
         CheckBuilt();
-        EvaluationArguments.ValidatePointBatchInDomain(points, _numDimensions, UserFrameDomain());
-
-        // Remap columns from user's original dim order to internal storage order.
-        if (!IsIdentityDimOrder())
-        {
-            int n = points.GetLength(0);
-            var permPoints = new double[n, _numDimensions];
-            for (int i = 0; i < n; i++)
-                for (int k = 0; k < _numDimensions; k++)
-                    permPoints[i, k] = points[i, _dimOrder[k]];
-            points = permPoints;
-        }
-
-        int N = points.GetLength(0);
-        // result[n] is a flat vector of length resultCols (starts at 1)
-        // result shape: (N, 1, 1) → after each dim: (N, 1, r_d)
-        // We store as flat: result[n * resultCols + col]
-        double[] result = new double[N];
-        for (int i = 0; i < N; i++) result[i] = 1.0;
-        int resultCols = 1;
-
-        for (int d = 0; d < _numDimensions; d++)
-        {
-            double a = _domain[d][0], b = _domain[d][1];
-            int nk = _nNodes[d];
-            var core = _coeffCores![d];
-            int rLeft = core.RLeft; // should == resultCols
-            int rRight = core.RRight;
-
-            // Compute Q[n, j] = T_j(scaled_n) for all n
-            int qLength = TensorShape.Length([N, nk], nameof(EvalBatch));
-            double[] Q = new double[qLength]; // Q[n * nk + j]
-            for (int nn = 0; nn < N; nn++)
-            {
-                double scaled = 2.0 * (points[nn, d] - a) / (b - a) - 1.0;
-                double[] q = ChebyshevPolynomials(scaled, nk);
-                for (int j = 0; j < nk; j++)
-                    Q[nn * nk + j] = q[j];
-            }
-
-            // V[n,i,k] = sum_j Q[n,j] * core[i,j,k]
-            int vLength = TensorShape.Length([N, rLeft, rRight], nameof(EvalBatch));
-            double[] V = new double[vLength];
-            for (int nn = 0; nn < N; nn++)
-                for (int i = 0; i < rLeft; i++)
-                    for (int k = 0; k < rRight; k++)
-                    {
-                        double sum = 0;
-                        for (int j = 0; j < nk; j++)
-                            sum += Q[nn * nk + j] * core[i, j, k];
-                        V[nn * rLeft * rRight + i * rRight + k] = sum;
-                    }
-
-            // newResult[n, k] = sum_j result[n, j] * V[n, j, k]
-            // result is (N, resultCols), V is (N, rLeft, rRight), rLeft == resultCols
-            int newResultLength = TensorShape.Length([N, rRight], nameof(EvalBatch));
-            double[] newResult = new double[newResultLength];
-            for (int nn = 0; nn < N; nn++)
-                for (int k = 0; k < rRight; k++)
-                {
-                    double sum = 0;
-                    for (int j = 0; j < resultCols; j++)
-                        sum += result[nn * resultCols + j] * V[nn * rLeft * rRight + j * rRight + k];
-                    newResult[nn * rRight + k] = sum;
-                }
-
-            result = newResult;
-            resultCols = rRight;
-        }
-
-        // Extract scalar results
-        double[] output = new double[N];
-        for (int i = 0; i < N; i++)
-            output[i] = result[i]; // resultCols should be 1 at this point
-        return output;
+        EvaluationArguments.ValidatePointsInDomain(points, _numDimensions, ToCallerOrder(_domain));
+        derivativeOrder ??= new int[_numDimensions];
+        EvaluationArguments.ValidateDerivativeOrder(
+            derivativeOrder, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+        int[] order = ToStorageOrder(derivativeOrder);
+        return Array.ConvertAll(points, point => EvalCore(ToStorageOrder(point), order));
     }
 
     // ------------------------------------------------------------------
@@ -556,38 +510,11 @@ public class ChebyshevTT
     /// </remarks>
     public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
-        CheckBuilt();
-        EvaluationArguments.ValidatePointInDomain(point, _numDimensions, UserFrameDomain());
+        CheckPoint(point);
         EvaluationArguments.ValidateDerivativeOrders(
-            derivativeOrders,
-            _numDimensions,
-            maxDerivativeOrder: EffectiveMaxDerivativeOrder);
-
-        // v0.21.1: race-safe because EvalCore always operates in storage
-        // frame. Public EvalMulti permutes user-frame inputs once into
-        // local arrays — no mutation of self._dimOrder.
-        double[] storagePoint = point;
-        int[][] storageOrders = derivativeOrders;
-
-        if (!IsIdentityDimOrder())
-        {
-            storagePoint = new double[_numDimensions];
-            for (int s = 0; s < _numDimensions; s++)
-                storagePoint[s] = point[_dimOrder[s]];
-
-            storageOrders = new int[derivativeOrders.Length][];
-            for (int i = 0; i < derivativeOrders.Length; i++)
-            {
-                storageOrders[i] = new int[_numDimensions];
-                for (int s = 0; s < _numDimensions; s++)
-                    storageOrders[i][s] = derivativeOrders[i][_dimOrder[s]];
-            }
-        }
-
-        var results = new double[storageOrders.Length];
-        for (int i = 0; i < storageOrders.Length; i++)
-            results[i] = EvalCore(storagePoint, storageOrders[i]);
-        return results;
+            derivativeOrders, _numDimensions, maxDerivativeOrder: EffectiveMaxDerivativeOrder);
+        double[] stored = ToStorageOrder(point);
+        return Array.ConvertAll(derivativeOrders, order => EvalCore(stored, ToStorageOrder(order)));
     }
 
     // ------------------------------------------------------------------
@@ -645,7 +572,7 @@ public class ChebyshevTT
     /// <summary>Integrate over a box inside the domain.</summary>
     /// <param name="bounds">One pair per dimension, in dimension order.</param>
     public double Integrate((double lo, double hi)[] bounds) =>
-        IntegrateAll(Calculus.AllRanges(bounds, UserFrameDomain()));
+        IntegrateAll(Calculus.AllRanges(bounds, ToCallerOrder(_domain)));
 
     /// <summary>Integrate out some dimensions over their whole domain.</summary>
     /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
@@ -657,7 +584,7 @@ public class ChebyshevTT
     /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
     /// <returns>A tensor train over the remaining dimensions.</returns>
     public ChebyshevTT IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
-        IntegrateOut(Calculus.SomeRanges(dims, UserFrameDomain()));
+        IntegrateOut(Calculus.SomeRanges(dims, ToCallerOrder(_domain)));
 
     /// <summary>Quadrature weights by storage position. The ranges use the caller's dimensions.</summary>
     private SortedDictionary<int, double[]> StorageWeights(SortedDictionary<int, (double Lo, double Hi)?> ranges)
@@ -691,10 +618,16 @@ public class ChebyshevTT
         foreach (var (k, w) in weights.Reverse())
             newCores = TensorTrainExtrude.ContractCore(newCores, k, w);
 
-        int[] kept = Enumerable.Range(0, _numDimensions).Where(k => !weights.ContainsKey(k)).ToArray();
+        return WithoutPositions(weights.Keys, newCores);
+    }
+
+    /// <summary>The model that remains when <paramref name="cores"/> lack the given storage positions.</summary>
+    private ChebyshevTT WithoutPositions(ICollection<int> removed, TensorTrainKernel.TtCore[] cores)
+    {
+        int[] kept = Enumerable.Range(0, _numDimensions).Where(k => !removed.Contains(k)).ToArray();
         int[] keptDims = kept.Select(k => _dimOrder[k]).ToArray();
         var result = BuildResultFromCores(
-            newCores, kept.Select(k => (double[])_domain[k].Clone()).ToArray(), kept.Select(k => _nNodes[k]).ToArray());
+            cores, kept.Select(k => (double[])_domain[k].Clone()).ToArray(), kept.Select(k => _nNodes[k]).ToArray());
         result._dimOrder = keptDims.Select(d => keptDims.Count(other => other < d)).ToArray();
         return result;
     }
@@ -725,24 +658,6 @@ public class ChebyshevTT
     // ------------------------------------------------------------------
     // Roots / Minimize / Maximize
     // ------------------------------------------------------------------
-
-    /// <summary>
-    /// Return Domain reordered into user-frame indexing. For canonical
-    /// _dimOrder, this returns an array semantically equivalent to Domain.
-    /// For non-identity _dimOrder, _domain[s] is the storage-frame domain at
-    /// storage position s; user-frame dim u lives at storage position
-    /// Array.IndexOf(_dimOrder, u).
-    /// </summary>
-    private double[][] UserFrameDomain()
-    {
-        var result = new double[_numDimensions][];
-        for (int u = 0; u < _numDimensions; u++)
-        {
-            int s = Array.IndexOf(_dimOrder, u);
-            result[u] = _domain[s];
-        }
-        return result;
-    }
 
     /// <summary>
     /// Build a 1-D ChebyshevApproximation from this 1-D TT. Uses ToDense() to
@@ -791,19 +706,9 @@ public class ChebyshevTT
         CheckBuilt();
 
         var (_, sliceParams) =
-            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, UserFrameDomain());
+            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, ToCallerOrder(_domain));
 
-        // Sort descending by dim index so that each sequential Slice call sees
-        // valid user-frame indices even after earlier dims are removed.
-        var sortedParams = ((int dimIndex, double value)[])sliceParams.Clone();
-        Array.Sort(sortedParams, (a, b) => b.dimIndex.CompareTo(a.dimIndex));
-
-        ChebyshevTT sliced = this;
-        foreach (var (sliceDim, sliceValue) in sortedParams)
-            sliced = sliced.Slice(sliceDim, sliceValue);
-
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Roots();
+        return Slice(sliceParams).To1DChebyshev().Roots();
     }
 
     /// <summary>
@@ -821,17 +726,9 @@ public class ChebyshevTT
         CheckBuilt();
 
         var (_, sliceParams) =
-            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, UserFrameDomain());
+            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, ToCallerOrder(_domain));
 
-        var sortedParams = ((int dimIndex, double value)[])sliceParams.Clone();
-        Array.Sort(sortedParams, (a, b) => b.dimIndex.CompareTo(a.dimIndex));
-
-        ChebyshevTT sliced = this;
-        foreach (var (sliceDim, sliceValue) in sortedParams)
-            sliced = sliced.Slice(sliceDim, sliceValue);
-
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Minimize();
+        return Slice(sliceParams).To1DChebyshev().Minimize();
     }
 
     /// <summary>
@@ -849,17 +746,9 @@ public class ChebyshevTT
         CheckBuilt();
 
         var (_, sliceParams) =
-            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, UserFrameDomain());
+            Internal.Calculus.ValidateCalculusArgs(_numDimensions, dim, fixedDims, ToCallerOrder(_domain));
 
-        var sortedParams = ((int dimIndex, double value)[])sliceParams.Clone();
-        Array.Sort(sortedParams, (a, b) => b.dimIndex.CompareTo(a.dimIndex));
-
-        ChebyshevTT sliced = this;
-        foreach (var (sliceDim, sliceValue) in sortedParams)
-            sliced = sliced.Slice(sliceDim, sliceValue);
-
-        var cheb1D = sliced.To1DChebyshev();
-        return cheb1D.Maximize();
+        return Slice(sliceParams).To1DChebyshev().Maximize();
     }
 
     // ------------------------------------------------------------------
@@ -926,23 +815,21 @@ public class ChebyshevTT
         if (other._numDimensions != _numDimensions)
             throw new ArgumentException(
                 $"InnerProduct requires matching numDimensions; got {_numDimensions} vs {other._numDimensions}");
-        for (int d = 0; d < _numDimensions; d++)
-        {
-            if (other._nNodes[d] != _nNodes[d])
-                throw new ArgumentException(
-                    $"InnerProduct requires matching nNodes; got [{string.Join(", ", _nNodes)}] vs [{string.Join(", ", other._nNodes)}]");
-            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
-                throw new ArgumentException(
-                    $"InnerProduct requires matching domain at dim {d}; got [{_domain[d][0]}, {_domain[d][1]}] vs [{other._domain[d][0]}, {other._domain[d][1]}]");
-        }
-        // Strict _dimOrder check. Two TTs with different _dimOrder represent
-        // the same underlying interpolant under different storage permutations; the
-        // raw core-by-core contraction is not the inner product of the interpolants.
+        // Contracting cores of different dimensions does not give the inner product.
         if (!_dimOrder.SequenceEqual(other._dimOrder))
             throw new ArgumentException(
                 $"InnerProduct requires matching _dimOrder; " +
                 $"got [{string.Join(", ", _dimOrder)}] vs [{string.Join(", ", other._dimOrder)}]. " +
                 $"Call other.Reorder(self.DimOrder) first.");
+        for (int d = 0; d < _numDimensions; d++)
+        {
+            if (other._nNodes[d] != _nNodes[d])
+                throw new ArgumentException(
+                    $"InnerProduct requires matching nNodes; got [{string.Join(", ", NNodes)}] vs [{string.Join(", ", other.NNodes)}]");
+            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
+                throw new ArgumentException(
+                    $"InnerProduct requires matching domain at dim {_dimOrder[d]}; got [{_domain[d][0]}, {_domain[d][1]}] vs [{other._domain[d][0]}, {other._domain[d][1]}]");
+        }
         return TensorTrainAlgebra.InnerProductCores(_coeffCores!, other._coeffCores!);
     }
 
@@ -1087,145 +974,86 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Insert a new dimension at index <paramref name="dim"/> where the function
-    /// is constant. The extruded TT evaluates identically to the original over
-    /// the existing dimensions, regardless of the new dimension's coordinate.
+    /// Add one or more dimensions where the function is constant.
     /// </summary>
-    /// <param name="dim">Insertion index, 0 &lt;= dim &lt;= NumDimensions.</param>
-    /// <param name="newDomain">Domain (lo, hi) for the new dimension.</param>
-    /// <param name="newN">Number of nodes for the new dimension.</param>
+    /// <param name="extrudeParams">Index in the result, domain bounds and node count of every new dimension.</param>
+    /// <returns>A tensor train with the new dimensions and no source function.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If dim is outside [0, NumDimensions].</exception>
-    /// <exception cref="ArgumentException">If newDomain.Lo >= newDomain.Hi, or newN &lt; 2.</exception>
-    public ChebyshevTT Extrude(int dim, (double Lo, double Hi) newDomain, int newN)
+    /// <exception cref="ArgumentOutOfRangeException">If an index lies outside the result.</exception>
+    /// <exception cref="ArgumentException">If an index repeats, bounds are not finite and increasing, or a node count is below 2.</exception>
+    public ChebyshevTT Extrude(params (int dimIndex, double[] bounds, int nNodes)[] extrudeParams)
     {
         CheckBuilt();
-        if (dim < 0 || dim > _numDimensions)
-            throw new ArgumentOutOfRangeException(nameof(dim), "Insertion index must lie between zero and the dimension count.");
-        if (newN < 2)
-            throw new ArgumentException("Extrusion needs at least two nodes.", nameof(newN));
-        if (!double.IsFinite(newDomain.Lo) || !double.IsFinite(newDomain.Hi))
-            throw new ArgumentException(
-                $"newDomain bounds must be finite; got ({newDomain.Lo}, {newDomain.Hi})",
-                nameof(newDomain));
-        if (newDomain.Lo >= newDomain.Hi)
-            throw new ArgumentException(
-                $"newDomain bounds must satisfy lo < hi; got ({newDomain.Lo}, {newDomain.Hi})",
-                nameof(newDomain));
+        ArgumentNullException.ThrowIfNull(extrudeParams);
+        foreach (var (dim, _, _) in extrudeParams)
+            if (dim < 0 || dim >= _numDimensions + extrudeParams.Length)
+                throw new ArgumentOutOfRangeException(nameof(extrudeParams),
+                    $"dim={dim} out of range [0, {_numDimensions + extrudeParams.Length - 1}]");
 
-        TensorTrainKernel.TtCore[] newCores;
-        double[][] newDomainArr;
-        int[] newNNodes;
-        int[] newDimOrder;
+        var result = Clone();
+        foreach (var (dim, bounds, n) in ExtrudeSlice.NormalizeExtrusionParams(extrudeParams, _numDimensions))
+            result = result.ExtrudeOne(dim, bounds, n);
+        return result;
+    }
 
-        if (IsIdentityDimOrder())
-        {
-            // Identity path: insert at storage position dim (preserves v0.18 canonical behavior).
-            newCores = TensorTrainExtrude.ExtrudeCores(_coeffCores!, dim, newN);
-            newDomainArr = new double[_numDimensions + 1][];
-            for (int k = 0; k < dim; k++) newDomainArr[k] = (double[])_domain[k].Clone();
-            newDomainArr[dim] = new[] { newDomain.Lo, newDomain.Hi };
-            for (int k = dim; k < _numDimensions; k++) newDomainArr[k + 1] = (double[])_domain[k].Clone();
-            newNNodes = new int[_numDimensions + 1];
-            for (int k = 0; k < dim; k++) newNNodes[k] = _nNodes[k];
-            newNNodes[dim] = newN;
-            for (int k = dim; k < _numDimensions; k++) newNNodes[k + 1] = _nNodes[k];
-            newDimOrder = Enumerable.Range(0, _numDimensions + 1).ToArray();
-        }
-        else
-        {
-            // Non-identity path: append the new core at storage end; encode
-            // user's dim via _dimOrder.
-            int storagePos = _numDimensions; // append at end
-            newCores = TensorTrainExtrude.ExtrudeCores(_coeffCores!, storagePos, newN);
-            newDomainArr = new double[_numDimensions + 1][];
-            for (int k = 0; k < _numDimensions; k++) newDomainArr[k] = (double[])_domain[k].Clone();
-            newDomainArr[storagePos] = new[] { newDomain.Lo, newDomain.Hi };
-            newNNodes = new int[_numDimensions + 1];
-            for (int k = 0; k < _numDimensions; k++) newNNodes[k] = _nNodes[k];
-            newNNodes[storagePos] = newN;
-            // Update _dimOrder: increment existing entries >= dim by 1, then append dim.
-            newDimOrder = new int[_numDimensions + 1];
-            for (int k = 0; k < _numDimensions; k++)
-                newDimOrder[k] = _dimOrder[k] < dim ? _dimOrder[k] : _dimOrder[k] + 1;
-            newDimOrder[_numDimensions] = dim;
-        }
+    private ChebyshevTT ExtrudeOne(int dim, double[] bounds, int n)
+    {
+        // After a reorder the position of a core says nothing about its dimension, so the end is
+        // as good as any place.
+        int position = IsIdentityDimOrder() ? dim : _numDimensions;
+        var domain = _domain.Select(d => (double[])d.Clone()).ToList();
+        var nNodes = _nNodes.ToList();
+        var order = _dimOrder.Select(d => d < dim ? d : d + 1).ToList();
+        domain.Insert(position, (double[])bounds.Clone());
+        nNodes.Insert(position, n);
+        order.Insert(position, dim);
 
-        var extruded = BuildResultFromCores(newCores, newDomainArr, newNNodes);
-        extruded._dimOrder = newDimOrder;
-        return extruded;
+        var result = BuildResultFromCores(
+            TensorTrainExtrude.ExtrudeCores(_coeffCores!, position, n), domain.ToArray(), nNodes.ToArray());
+        result._dimOrder = order.ToArray();
+        return result;
     }
 
     /// <summary>
-    /// Fix dimension <paramref name="dim"/> at <paramref name="value"/>, returning
-    /// a TT over the remaining (NumDimensions - 1) dimensions.
+    /// Fix one or more dimensions at given values.
     /// </summary>
-    /// <param name="dim">Dimension to slice, 0 &lt;= dim &lt; NumDimensions.</param>
-    /// <param name="value">Value at which to fix the dimension; must lie within the domain.</param>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If dim is out of range or value is outside the domain.</exception>
-    /// <exception cref="InvalidOperationException">If NumDimensions == 1 (would produce 0D result).</exception>
-    public ChebyshevTT Slice(int dim, double value)
+    /// <param name="sliceParams">Dimension index and value of every dimension to fix. At least one dimension must stay.</param>
+    /// <returns>A tensor train over the remaining dimensions, with no source function.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called, or no dimension would stay.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If an index is out of range or a value is outside the domain.</exception>
+    /// <exception cref="ArgumentException">If an index repeats.</exception>
+    public ChebyshevTT Slice(params (int dimIndex, double value)[] sliceParams)
     {
         CheckBuilt();
-        if (dim < 0 || dim >= _numDimensions)
-            throw new ArgumentOutOfRangeException(nameof(dim),
-                $"dim={dim} out of range [0, {_numDimensions - 1}]");
-
-        // dim is in user (original) frame; translate to storage position.
-        // Cores/_domain/_nNodes are all in storage frame after Reorder().
-        int storagePos = !IsIdentityDimOrder() ? Array.IndexOf(_dimOrder, dim) : dim;
-
-        double lo = _domain[storagePos][0], hi = _domain[storagePos][1];
-        if (!double.IsFinite(value))
-            throw new ArgumentOutOfRangeException(nameof(value),
-                $"Slice value {value} for dim {dim} must be finite");
-        if (value < lo || value > hi)
-            throw new ArgumentOutOfRangeException(nameof(value),
-                $"Slice value {value} for dim {dim} is outside domain [{lo}, {hi}]");
-
-        if (_numDimensions == 1)
-            throw new InvalidOperationException("Cannot slice a 1D TT (would produce 0D result).");
-
-        double[] nodes = BarycentricKernel.MakeNodesForDim(lo, hi, _nNodes[storagePos]);
-        var newCores = TensorTrainExtrude.SliceCores(_coeffCores!, storagePos, value, nodes);
-
-        var newDomain = new double[_numDimensions - 1][];
-        var newNNodes = new int[_numDimensions - 1];
-        int writeIdx = 0;
-        for (int k = 0; k < _numDimensions; k++)
+        ArgumentNullException.ThrowIfNull(sliceParams);
+        double[][] domain = ToCallerOrder(_domain);
+        foreach (var (dim, value) in sliceParams)
         {
-            if (k == storagePos) continue;
-            newDomain[writeIdx] = (double[])_domain[k].Clone();
-            newNNodes[writeIdx] = _nNodes[k];
-            writeIdx++;
+            if (dim < 0 || dim >= _numDimensions)
+                throw new ArgumentOutOfRangeException(nameof(sliceParams),
+                    $"dim={dim} out of range [0, {_numDimensions - 1}]");
+            if (!double.IsFinite(value))
+                throw new ArgumentOutOfRangeException(nameof(sliceParams),
+                    $"Slice value {value} for dim {dim} must be finite");
+            if (value < domain[dim][0] || value > domain[dim][1])
+                throw new ArgumentOutOfRangeException(nameof(sliceParams),
+                    $"Slice value {value} for dim {dim} is outside domain [{domain[dim][0]}, {domain[dim][1]}]");
         }
+        if (sliceParams.Length >= _numDimensions)
+            throw new InvalidOperationException(
+                $"Cannot slice all dimensions of a {_numDimensions}D TT (would produce 0D result).");
 
-        // Build result _dimOrder: drop storagePos from _dimOrder, then renumber so
-        // surviving original-dim indices form a permutation of [0, n-2].
-        // dropped original-dim index: _dimOrder[storagePos]
-        int droppedOrigDim = _dimOrder[storagePos];
-        var survivingOrigDims = new int[_numDimensions - 1];
-        int si = 0;
-        for (int k = 0; k < _numDimensions; k++)
-            if (k != storagePos) survivingOrigDims[si++] = _dimOrder[k];
+        var result = Clone();
+        foreach (var (dim, value) in ExtrudeSlice.NormalizeSlicingParams(sliceParams, _numDimensions))
+            result = result.SliceOne(dim, value);
+        return result;
+    }
 
-        // Renumber: for each surviving original-dim, its new index = count of
-        // original-dims < it that are NOT the dropped one.
-        int counter = 0;
-        var newDimIndex = new int[_numDimensions];
-        for (int origDim = 0; origDim < _numDimensions; origDim++)
-        {
-            if (origDim == droppedOrigDim) continue;
-            newDimIndex[origDim] = counter++;
-        }
-        var newDimOrder = new int[_numDimensions - 1];
-        for (int k = 0; k < newDimOrder.Length; k++)
-            newDimOrder[k] = newDimIndex[survivingOrigDims[k]];
-
-        var sliced = BuildResultFromCores(newCores, newDomain, newNNodes);
-        sliced._dimOrder = newDimOrder;
-        return sliced;
+    private ChebyshevTT SliceOne(int dim, double value)
+    {
+        int k = Array.IndexOf(_dimOrder, dim);
+        double[] nodes = BarycentricKernel.MakeNodesForDim(_domain[k][0], _domain[k][1], _nNodes[k]);
+        return WithoutPositions([k], TensorTrainExtrude.SliceCores(_coeffCores!, k, value, nodes));
     }
 
     /// <summary>
@@ -1343,21 +1171,21 @@ public class ChebyshevTT
         if (a._numDimensions != b._numDimensions)
             throw new ArgumentException(
                 $"Dimension mismatch: {a._numDimensions} vs {b._numDimensions}");
-        for (int d = 0; d < a._numDimensions; d++)
-        {
-            if (a._nNodes[d] != b._nNodes[d])
-                throw new ArgumentException(
-                    $"nNodes mismatch at dim {d}: {a._nNodes[d]} vs {b._nNodes[d]}");
-            if (!Algebra.SameInterval(a._domain[d], b._domain[d]))
-                throw new ArgumentException(
-                    $"Domain mismatch at dim {d}: [{a._domain[d][0]}, {a._domain[d][1]}] vs [{b._domain[d][0]}, {b._domain[d][1]}]");
-        }
-        // _dimOrder mismatch: refuse with a hint at Reorder (mirrors Python v0.20.1).
+        // Before the grids: these differ too when only the order does.
         for (int k = 0; k < a._numDimensions; k++)
             if (a._dimOrder[k] != b._dimOrder[k])
                 throw new ArgumentException(
                     $"dim_order mismatch at storage position {k}: {a._dimOrder[k]} vs {b._dimOrder[k]}. " +
                     "Call Reorder() on one operand to align before adding/subtracting.");
+        for (int d = 0; d < a._numDimensions; d++)
+        {
+            if (a._nNodes[d] != b._nNodes[d])
+                throw new ArgumentException(
+                    $"nNodes mismatch at dim {a._dimOrder[d]}: {a._nNodes[d]} vs {b._nNodes[d]}");
+            if (!Algebra.SameInterval(a._domain[d], b._domain[d]))
+                throw new ArgumentException(
+                    $"Domain mismatch at dim {a._dimOrder[d]}: [{a._domain[d][0]}, {a._domain[d][1]}] vs [{b._domain[d][0]}, {b._domain[d][1]}]");
+        }
     }
 
     /// <summary>Binary addition: <c>a + b</c>. Result is rounded to the larger of the two TTs' maxRank.</summary>
@@ -1576,17 +1404,19 @@ public class ChebyshevTT
 
         int maxDisplay = 6;
         string nodesStr, domainStr;
+        int[] nNodes = NNodes;
+        double[][] domain = Domain;
 
         if (_numDimensions > maxDisplay)
         {
-            nodesStr = "[" + string.Join(", ", _nNodes.Take(maxDisplay)) + ", ...]";
+            nodesStr = "[" + string.Join(", ", nNodes.Take(maxDisplay)) + ", ...]";
             domainStr = string.Join(" x ",
-                _domain.Take(maxDisplay).Select(d => $"[{d[0]}, {d[1]}]")) + " x ...";
+                domain.Take(maxDisplay).Select(d => $"[{d[0]}, {d[1]}]")) + " x ...";
         }
         else
         {
-            nodesStr = "[" + string.Join(", ", _nNodes) + "]";
-            domainStr = string.Join(" x ", _domain.Select(d => $"[{d[0]}, {d[1]}]"));
+            nodesStr = "[" + string.Join(", ", nNodes) + "]";
+            domainStr = string.Join(" x ", domain.Select(d => $"[{d[0]}, {d[1]}]"));
         }
 
         var sb = new StringBuilder();
@@ -1704,10 +1534,7 @@ public class ChebyshevTT
             throw new ArgumentOutOfRangeException(
                 nameof(derivativeId),
                 $"derivativeId {derivativeId} not registered. Call GetDerivativeId first.");
-        var orders = _registeredDerivativeOrders[derivativeId];
-        bool allZero = orders.All(o => o == 0);
-        if (allZero) return Eval(point);
-        return EvalMulti(point, new[] { orders })[0];
+        return Eval(point, _registeredDerivativeOrders[derivativeId]);
     }
 
     internal Dictionary<Internal.TupleKey, int> DerivativeIdRegistry => _derivativeIdRegistry;

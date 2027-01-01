@@ -73,7 +73,7 @@ public class TtPublicStateOwnershipTests
         double[] sourcePoint = [0.25, -0.4];
         double before = source.Eval(sourcePoint);
 
-        ChebyshevTT extruded = source.Extrude(dim: 1, newDomain: (0.0, 1.0), newN: 4);
+        ChebyshevTT extruded = source.Extrude((1, [0.0, 1.0], 4));
         extruded.ScalarMulInPlace(2.0);
 
         Assert.Equal(before, source.Eval(sourcePoint), precision: 12);
@@ -92,7 +92,7 @@ public class TtPublicStateOwnershipTests
         double[] sourcePoint = [0.2, 0.1, -0.3];
         double before = source.Eval(sourcePoint);
 
-        ChebyshevTT sliced = source.Slice(dim: 1, value: 0.25);
+        ChebyshevTT sliced = source.Slice((1, 0.25));
         sliced.NegateInPlace();
 
         Assert.Equal(before, source.Eval(sourcePoint), precision: 12);
@@ -103,7 +103,7 @@ public class TtPublicStateOwnershipTests
     {
         var source = BuildThreeDimensionalTt();
 
-        ChebyshevTT sliced = source.Slice(dim: 0, value: 0.25);
+        ChebyshevTT sliced = source.Slice((0, 0.25));
 
         Assert.NotSame(source.GetCoreShape(2).Data, sliced.GetCoreShape(1).Data);
     }
@@ -113,7 +113,7 @@ public class TtPublicStateOwnershipTests
     {
         var source = BuildThreeDimensionalTt();
 
-        ChebyshevTT sliced = source.Slice(dim: 2, value: -0.25);
+        ChebyshevTT sliced = source.Slice((2, -0.25));
 
         Assert.NotSame(source.GetCoreShape(0).Data, sliced.GetCoreShape(0).Data);
     }

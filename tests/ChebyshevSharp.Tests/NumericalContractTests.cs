@@ -233,7 +233,7 @@ public class NumericalContractTests
     {
         var a = Model(2);
         var b = Model(5);
-        foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude(1, (0, 1), 3), a.Slice(0, 0.2) })
+        foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude((1, [0, 1], 3)), a.Slice((0, 0.2)) })
         {
             Assert.Equal("sum", t.Descriptor);
             Assert.Equal(1, t.MaxDerivativeOrder);
@@ -259,7 +259,7 @@ public class NumericalContractTests
     [InlineData(-1, 3)]
     [InlineData(0, 1)]
     public void ReorderedExtrusionValidatesAxisAndCount(int axis, int n) =>
-        Assert.ThrowsAny<ArgumentException>(() => Model(2).Extrude(axis, (0, 1), n));
+        Assert.ThrowsAny<ArgumentException>(() => Model(2).Extrude((axis, [0, 1], n)));
 
     [Theory]
     [InlineData("dense")]

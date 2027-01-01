@@ -32,11 +32,11 @@ public class TestTtDimOrderThreading
     public void Test_eval_batch_respects_dimorder()
     {
         var (canonical, reord) = Pair();
-        var pts = new double[,]
+        var pts = new double[][]
         {
-            { 0.3, -0.4, 0.5 },
-            { -0.7, 0.1, 0.2 },
-            { 0.0, 0.0, 0.0 },
+            [0.3, -0.4, 0.5],
+            [-0.7, 0.1, 0.2],
+            [0.0, 0.0, 0.0],
         };
         var canonicalRes = canonical.EvalBatch(pts);
         var reordRes = reord.EvalBatch(pts);
@@ -61,7 +61,7 @@ public class TestTtDimOrderThreading
     {
         var (_, reord) = Pair();
         // reord has DimOrder = [2, 0, 1]; slice user-dim 0 → drop original dim 0.
-        var sliced = reord.Slice(0, 0.5);
+        var sliced = reord.Slice((0, 0.5));
         Assert.Equal(2, sliced.NumDimensions);
         // sliced.DimOrder should be the surviving original dims renumbered to a permutation of [0, 1].
         Assert.Equal(new HashSet<int> { 0, 1 }, new HashSet<int>(sliced.DimOrder));
@@ -71,7 +71,7 @@ public class TestTtDimOrderThreading
     public void Test_extrude_updates_dimorder()
     {
         var (_, reord) = Pair();
-        var extruded = reord.Extrude(0, (-1.0, 1.0), 4);
+        var extruded = reord.Extrude((0, [-1.0, 1.0], 4));
         Assert.Equal(4, extruded.NumDimensions);
         // Result DimOrder: a permutation of [0..3].
         Assert.Equal(new HashSet<int> { 0, 1, 2, 3 }, new HashSet<int>(extruded.DimOrder));

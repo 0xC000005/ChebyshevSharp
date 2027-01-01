@@ -288,7 +288,7 @@ public class WrongAnswerTests
                         model.Build();
                         return model;
                     }
-                    var tt = Train(F).Slice(1, c);
+                    var tt = Train(F).Slice((1, c));
                     roots = [Train(F).Roots(0, at), tt.Clone().Roots(), (-tt).Roots(), (tt + 2 * tt).Roots(),
                         Reload(path => tt.Save(path), ChebyshevTT.Load).Roots(),
                         Train(Odd).IntegrateOut(1).Roots()];
@@ -359,7 +359,7 @@ public class WrongAnswerTests
     {
         var tt = new ChebyshevTT(x => (x[0] - 0.3) * (2 + x[1]), Cube(2), [8, 7]);
         tt.Build();
-        var slice = tt.Slice(1, 0.37);
+        var slice = tt.Slice((1, 0.37));
         slice.ScalarMulInPlace(1e-20);
         Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
     }
