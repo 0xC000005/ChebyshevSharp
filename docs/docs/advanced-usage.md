@@ -20,7 +20,8 @@ double[] values = cheb.VectorizedEvalBatch(points, new[] { 0, 0, 0 });
 ```
 
 `VectorizedEvalBatch` loops over the points. For a derivative at many points it differentiates
-the grid once and reuses it, so it costs less than your own loop.
+the grid once and reuses it. That is much faster than your own loop in one dimension and can
+help in two. In three or more dimensions it takes about as long as your own loop.
 
 ## Which Method
 
