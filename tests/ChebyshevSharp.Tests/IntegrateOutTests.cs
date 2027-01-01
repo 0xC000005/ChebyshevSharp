@@ -44,6 +44,8 @@ public class IntegrateOutTests
             Assert.Throws<ArgumentException>(() => calls.Ranges([(0, 0, 1), (1, 0, 1)])).Message);
         Assert.Contains("more than once",
             Assert.Throws<ArgumentException>(() => calls.Ranges([(0, 0, 1), (0, 1, 2)])).Message);
-        Assert.Equal(7, calls.Whole([0, 0]), 12);
+        Assert.Contains("more than once",
+            Assert.Throws<ArgumentException>(() => calls.Whole([0, 0])).Message);
+        Assert.Equal(7, calls.Whole([0]), 12);
     }
 }

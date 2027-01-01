@@ -217,7 +217,7 @@ double partial = tt.Integrate(new[] { (-0.5, 0.5), (0.0, 1.0) });
   `fixedDims` for every other dimension.
 - `fixedDims` and integration `bounds` must be finite and inside the domain.
 - `Integrate(bounds)` needs one pair for every dimension, in dimension order.
-- `IntegrateOut` needs at least one dimension to stay. With bounds, each dimension can be given only once.
+- `IntegrateOut` needs at least one dimension to stay, and each dimension can be given only once.
 - A lower-dimensional result has `Function = null`; it can be evaluated,
   saved, or further transformed, but it cannot be rebuilt from the original
   function.

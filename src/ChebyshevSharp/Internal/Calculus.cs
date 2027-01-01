@@ -148,7 +148,8 @@ internal static class Calculus
         foreach (int d in dims)
         {
             CheckDim(d, count);
-            ranges[d] = null;
+            if (!ranges.TryAdd(d, null))
+                throw new ArgumentException($"dim {d} is given more than once");
         }
         return KeepsADimension(ranges, count);
     }

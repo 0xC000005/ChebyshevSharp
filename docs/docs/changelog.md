@@ -52,6 +52,7 @@ These changes give other results or behave differently **without a compile error
 - **Exceptions.** With `nWorkers`, an exception from your function or progress callback reaches you
   unchanged, not inside an `AggregateException`. `Load()` raises `InvalidDataException` for every
   invalid JSON file, where it could raise `JsonException` or `InvalidOperationException`.
+  A dimension given twice in an integral is an error. It used to count once.
 - **`AutoKnots` without a descriptor** leaves `Descriptor` null. It used to be an empty string.
 
 | Old call | New call |
