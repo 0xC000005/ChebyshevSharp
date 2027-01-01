@@ -83,6 +83,10 @@ how-to guides, and API reference.
   values too, and the API reference says what happens outside the range.
 - The American-option example compares every method on the same exercise dates and splits
   its integrals at the exercise boundary, so Gamma converges there. Its page is rewritten.
+- The fixed-rate bond example recommended a "Chebyshev" pricer that never used the library and
+  only approximated an exponential. It now uses the exact cashflow formula with exact
+  derivatives, and its page says that this bond needs no surrogate. One `--compare` mode replaces
+  nine research modes.
 - The callable-bond example's Dynamic Chebyshev pricer discounted with a wrong forward rate
   and was up to 2.8 points off. It now agrees with a 1,600-step tree to 0.005. The three-factor
   fit projected curves wrongly. Eleven approximations that failed even after these fixes are

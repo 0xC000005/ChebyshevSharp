@@ -20,9 +20,8 @@ study end to end.
 
 ## Technical Case Studies
 
-- [Fixed-Rate Bond Case Study](fixed-rate-bond-surrogate.md) shows how a
-  request-level fixed-rate bond wrapper can be decomposed into smooth discount
-  kernels instead of cloned as one global high-dimensional tensor.
+- [Fixed-Rate Bond Case Study](fixed-rate-bond-surrogate.md) shows when
+  not to use a surrogate: the exact cashflow formula beats every fit.
 - [Callable Bond Case Study](callable-bond-surrogate.md) interpolates the value of
   not calling the bond, and shows how far a coarse pricing tree can be off.
 - [American Option Case Study](american-option-dynamic-chebyshev.md) compares
