@@ -173,9 +173,10 @@ public class KernelReferenceTests
             return p[0];
         }, 1, [[2, 6]], errorThreshold: 1e-6, maxN: 3);
         fit.Build(false);
-        // Roots are 4 - sqrt(3), 4, 4 + sqrt(3). Probe every gap once.
+        // Roots are 4 - sqrt(3), 4, 4 + sqrt(3). Probe every gap once,
+        // before the two irregular points.
         double[] edges = [2, 4 - Math.Sqrt(3), 4, 4 + Math.Sqrt(3), 6];
         for (int i = 1; i < edges.Length; i++)
-            Assert.Single(samples, x => x > edges[i - 1] + 1e-12 && x < edges[i] - 1e-12);
+            Assert.Single(samples.SkipLast(2), x => x > edges[i - 1] + 1e-12 && x < edges[i] - 1e-12);
     }
 }

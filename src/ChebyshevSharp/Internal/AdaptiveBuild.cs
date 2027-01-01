@@ -7,6 +7,9 @@ namespace ChebyshevSharp.Internal;
 /// </summary>
 internal static class AdaptiveBuild
 {
+    // Chebfun's sampleTest points -0.357998918959666 and 0.036785641195074 on [0, 1].
+    private static readonly double[] Probes = [0.321000540520167, 0.518392820597537];
+
     internal static void ValidateErrorThreshold(double? errorThreshold)
     {
         if (errorThreshold is { } value && (!double.IsFinite(value) || value <= 0.0))
@@ -200,10 +203,15 @@ internal static class AdaptiveBuild
             }
         }
 
-        // A product of hidden modes can vanish on every single-axis probe.
-        if (autoDims.Length > 1 && perDim.Max() <= approx.ErrorThreshold)
+        // Nested roots can alias the same mode, and a product of modes can vanish
+        // on every single axis. Check Chebfun's two irregular points as well.
+        for (int shift = 0; shift < 2 && perDim.Max() <= approx.ErrorThreshold; shift++)
         {
-            var probe = approx.DomainStorage.Select(b => 0.25 * b[0] + 0.75 * b[1]).ToArray();
+            var probe = approx.DomainStorage.Select((b, d) =>
+            {
+                double t = Probes[(shift + d) % 2];
+                return (1 - t) * b[0] + t * b[1];
+            }).ToArray();
             double diff = Residual(probe, approx.Function!(probe, approx.AdditionalData));
             evaluations = checked(evaluations + 1);
             if (diff > approx.ErrorThreshold)

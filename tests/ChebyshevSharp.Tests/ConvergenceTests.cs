@@ -63,8 +63,8 @@ public class ConvergenceTests
         fit.Build(false);
         Assert.Equal(new[] { 6, 6 }, fit.NNodes);
         Assert.Equal(1 + weight, fit.Eval([1, -1]), 9);
-        // Initial grid, three pairs of validation grids and one mixed probe.
-        Assert.Equal(9 + 36 + 72 + 144 + 1, fit.NEvaluations);
+        // Initial grid, three pairs of validation grids and two irregular probes.
+        Assert.Equal(9 + 36 + 72 + 144 + 2, fit.NEvaluations);
     }
 
     private static double T24(double x) => Math.Cos(24 * Math.Acos(Math.Clamp(x, -1, 1)));
@@ -104,7 +104,8 @@ public class ConvergenceTests
         var fit = new ChebyshevApproximation(F, 2, [[2, 6], [2, 6]], errorThreshold: 1e-8, maxN: 12);
         fit.Build(false);
         Assert.Equal(2, fit.Eval([6, 6]), 9);
-        int probe = samples.FindIndex(p => p[0] == 5 && p[1] == 5);
+        int probe = samples.FindIndex(p =>
+            Math.Abs(p[0] - (4 - 2 * 0.357998918959666)) < 1e-9 && Math.Abs(p[1] - (4 + 2 * 0.036785641195074)) < 1e-9);
         Assert.True(probe >= 0);
         var next = samples.Skip(probe + 1).Take(36);
         Assert.Equal(6, next.Select(p => p[1]).Distinct().Count());
@@ -189,9 +190,9 @@ public class ConvergenceTests
     public void ExactAxisThresholdStillChecksTheInteraction()
     {
         // At three roots the fit is zero. The first axis reaches the threshold
-        // exactly, while only the joint probe sees the larger interaction.
+        // exactly, while only an irregular probe sees the larger interaction.
         var fit = new ChebyshevApproximation((p, _) =>
-            Math.Abs(p[0] - 0.5) < 0.1 && Math.Abs(p[1] - 0.5) < 0.1 ? 3 :
+            Math.Abs(p[0] + 0.358) < 0.1 && Math.Abs(p[1] - 0.037) < 0.1 ? 3 :
             Math.Abs(p[0]) > 0.9 ? 1 : 0, 2, [[-1, 1], [-1, 1]], errorThreshold: 1, maxN: 3);
         fit.Build(false);
         Assert.Equal(3, fit.ErrorEstimate());
@@ -217,6 +218,6 @@ public class ConvergenceTests
             errorThreshold: fixedGrid.ErrorEstimate(), maxN: 6);
         fit.Build(false);
         Assert.Equal(3, fit.NNodes[0]);
-        Assert.Equal(9, fit.NEvaluations);
+        Assert.Equal(3 + 6 + 2, fit.NEvaluations);
     }
 }

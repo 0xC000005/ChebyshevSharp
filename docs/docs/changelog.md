@@ -30,7 +30,8 @@ how-to guides, and API reference.
   where ε is double-precision machine epsilon. Reuse identical bounds when
   combining models.
 - Adaptive construction now checks for interactions that can vanish on
-  every single-axis probe. Earlier off-grid checks could miss these terms.
+  every single-axis probe, and for modes aliased by the doubling grids. Earlier
+  off-grid checks could miss these terms. Evaluation counts may increase.
 
 - **Breaking numerical change.** Sobol variance now uses the normalized
   arcsine distribution on each interval.
