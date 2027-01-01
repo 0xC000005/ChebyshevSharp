@@ -1025,7 +1025,7 @@ public class ChebyshevSpline
         Internal.ModelFile.LoadJson<SplineSerializationState, ChebyshevSpline>(path, state =>
         {
             if (state.Type != "ChebyshevSpline")
-                throw new InvalidOperationException($"Expected type ChebyshevSpline, got {state.Type}");
+                throw new ArgumentException($"Expected type ChebyshevSpline, got {state.Type}");
 
             int numDimensions = state.NumDimensions;
             ValidateKnots(numDimensions, state.Domain, state.Knots);

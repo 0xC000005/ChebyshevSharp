@@ -713,7 +713,7 @@ public class TestCoverageGaps
         try
         {
             File.WriteAllText(path, "this is not json at all");
-            Assert.Throws<System.Text.Json.JsonException>(() =>
+            Assert.Throws<InvalidDataException>(() =>
                 ChebyshevApproximation.Load(path));
         }
         finally
@@ -1008,7 +1008,7 @@ public class TestSerializationEdgeCases
     }
 
     /// <summary>
-    /// Load from an empty file should throw a JSON deserialization exception.
+    /// Load from an empty file should throw InvalidDataException.
     /// </summary>
     [Fact]
     public void Test_load_empty_file_throws()
@@ -1017,7 +1017,7 @@ public class TestSerializationEdgeCases
         try
         {
             File.WriteAllText(path, "");
-            Assert.Throws<System.Text.Json.JsonException>(() =>
+            Assert.Throws<InvalidDataException>(() =>
                 ChebyshevApproximation.Load(path));
         }
         finally

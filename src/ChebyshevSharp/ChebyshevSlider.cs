@@ -838,7 +838,7 @@ public class ChebyshevSlider
         Internal.ModelFile.LoadJson<SliderSerializationState, ChebyshevSlider>(path, state =>
         {
             if (state.Type != "ChebyshevSlider")
-                throw new InvalidOperationException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
+                throw new ArgumentException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
 
             ValidateConstructionArguments(
                 state.NumDimensions, state.Domain, state.NNodes, state.Partition, state.PivotPoint);

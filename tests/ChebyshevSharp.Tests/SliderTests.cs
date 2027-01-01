@@ -808,7 +808,7 @@ public class TestSliderCoverageGaps
         try
         {
             File.WriteAllText(path, """{"Type":"NotASlider"}""");
-            var ex = Assert.Throws<InvalidOperationException>(() =>
+            var ex = Assert.Throws<InvalidDataException>(() =>
                 ChebyshevSlider.Load(path));
             Assert.Contains("ChebyshevSlider", ex.Message);
         }
@@ -828,7 +828,7 @@ public class TestSliderCoverageGaps
         try
         {
             File.WriteAllText(path, """{"Type":"WrongVersion"}""");
-            var ex = Assert.Throws<InvalidOperationException>(() =>
+            var ex = Assert.Throws<InvalidDataException>(() =>
                 ChebyshevSlider.Load(path));
             Assert.Contains("ChebyshevSlider", ex.Message);
         }
@@ -1061,7 +1061,7 @@ public class TestSliderSerializationCSharp
         try
         {
             File.WriteAllText(path, "");
-            Assert.Throws<System.Text.Json.JsonException>(() => ChebyshevSlider.Load(path));
+            Assert.Throws<InvalidDataException>(() => ChebyshevSlider.Load(path));
         }
         finally
         {
@@ -1076,7 +1076,7 @@ public class TestSliderSerializationCSharp
         try
         {
             File.WriteAllText(path, "not valid json {{{");
-            Assert.Throws<System.Text.Json.JsonException>(() => ChebyshevSlider.Load(path));
+            Assert.Throws<InvalidDataException>(() => ChebyshevSlider.Load(path));
         }
         finally
         {
@@ -1094,7 +1094,7 @@ public class TestSliderSerializationCSharp
         try
         {
             spline.Save(path);
-            var ex = Assert.Throws<InvalidOperationException>(() =>
+            var ex = Assert.Throws<InvalidDataException>(() =>
                 ChebyshevSlider.Load(path));
             Assert.Contains("ChebyshevSlider", ex.Message);
         }

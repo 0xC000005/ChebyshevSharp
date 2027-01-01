@@ -85,6 +85,9 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- **Breaking change.** `Load()` raises `InvalidDataException` for every invalid JSON file, on all
+  four classes. Damaged JSON raised `JsonException`, and loading another class's file could
+  raise `InvalidOperationException`.
 - **Breaking change.** With `nWorkers`, an exception from your function or progress callback
   reaches you unchanged. It used to arrive inside an `AggregateException`.
 - TT-Cross uses its remaining sweeps when the final check rejects a fit. It used to stop

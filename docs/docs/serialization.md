@@ -30,8 +30,8 @@ compose algebraically, and save again.
 Loaded interpolants cannot call `Build()` since they do not retain the original
 function reference.
 
-Each JSON file has a `JsonVersion`. A file from a newer format is refused with an
-`InvalidDataException`. Long-term compatibility between releases is not
+Each JSON file has a `JsonVersion`. A file from a newer format, damaged JSON and a file of
+another model class all raise `InvalidDataException`. Long-term compatibility between releases is not
 guaranteed before version 1.0, so keep the code that builds your models.
 
 Loading also refuses a file whose differentiation matrices would need more than

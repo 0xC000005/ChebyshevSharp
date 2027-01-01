@@ -578,7 +578,7 @@ public class TestSplineSerialization
         {
             // Write a JSON object with wrong Type field
             File.WriteAllText(path, """{"Type":"NotASpline"}""");
-            var ex = Assert.Throws<InvalidOperationException>(() =>
+            var ex = Assert.Throws<InvalidDataException>(() =>
                 ChebyshevSpline.Load(path));
             Assert.Contains("ChebyshevSpline", ex.Message);
         }

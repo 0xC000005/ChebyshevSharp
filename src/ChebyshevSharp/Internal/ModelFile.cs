@@ -30,17 +30,17 @@ internal static class ModelFile
         where TState : SavedModel
     {
         using var file = File.OpenRead(path);
-        var state = JsonSerializer.Deserialize<TState>(file)
-            ?? throw new InvalidDataException("The file contains no model.");
-        if (state.JsonVersion > JsonVersion)
-            throw new InvalidDataException(
-                $"The file uses format version {state.JsonVersion}, saved by a newer version of ChebyshevSharp. " +
-                $"This version reads up to {JsonVersion}.");
         try
         {
+            var state = JsonSerializer.Deserialize<TState>(file)
+                ?? throw new InvalidDataException("The file contains no model.");
+            if (state.JsonVersion > JsonVersion)
+                throw new InvalidDataException(
+                    $"The file uses format version {state.JsonVersion}, saved by a newer version of ChebyshevSharp. " +
+                    $"This version reads up to {JsonVersion}.");
             return restore(state);
         }
-        catch (Exception ex) when (ex is ArgumentException or OverflowException)
+        catch (Exception ex) when (ex is JsonException or ArgumentException or OverflowException)
         {
             throw new InvalidDataException($"Malformed {typeof(TModel).Name} file: {ex.Message}", ex);
         }
