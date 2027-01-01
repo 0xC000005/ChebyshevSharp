@@ -160,9 +160,9 @@ These fields are dropped on `format="binary"`:
 | Build telemetry (`BuildTime`, `NEvaluations`) | not preserved |
 | Descriptors and special-point labels | not preserved |
 | Adaptive or nested-node construction intent | unsupported; use JSON |
-| `MaxDerivativeOrder` | resets to default `2` on load |
+| `MaxDerivativeOrder` | `2` unless you pass it: `Load("model.pcb", maxDerivativeOrder: 3)` |
 
-If you need any of those preserved, use JSON.
+If you need the others preserved, use JSON.
 
 ## Validation and Error Behavior
 

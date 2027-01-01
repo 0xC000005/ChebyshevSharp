@@ -23,6 +23,10 @@ how-to guides, and API reference.
   the validation residual.
 - `ChebyshevSpline.Eval(point)` and `ChebyshevSlider.Eval(point)` return the function value
   without an array of zero orders.
+- **Breaking change.** `Load(path, maxDerivativeOrder: 3)` sets the derivative limit of a dense
+  model or spline.
+  `.pcb` files don't store it, so a model built for third derivatives came back with a limit of 2.
+  Recompile code that calls `Load`.
 
 ### Changed
 

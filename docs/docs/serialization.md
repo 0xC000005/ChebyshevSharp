@@ -53,7 +53,7 @@ throws a class-tag error.
 | Format | Use when | Main limits |
 |---|---|---|
 | JSON | You want full .NET state for the same ChebyshevSharp class. | Not a cross-language schema; no source function is saved. |
-| `.pcb` binary | You need a compact, documented layout for dense approximations or flat-node splines. | No slider or TT support; drops metadata such as build telemetry, descriptors, and `MaxDerivativeOrder`. |
+| `.pcb` binary | You need a compact, documented layout for dense approximations or flat-node splines. | No slider or TT support; drops metadata such as build telemetry, descriptors, and `MaxDerivativeOrder`, which you can pass to `Load()`. |
 | `FromValues()` | You have values from another process or language. | Values must be sampled on ChebyshevSharp Type I nodes in row-major order. |
 
 See [Portable Binary Format (.pcb)](binary-format.md) for format details,

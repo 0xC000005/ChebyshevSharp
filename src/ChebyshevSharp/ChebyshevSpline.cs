@@ -984,17 +984,20 @@ public class ChebyshevSpline
     /// (.pcb magic) vs JSON format.
     /// </summary>
     /// <param name="path">Path to the saved file.</param>
+    /// <param name="maxDerivativeOrder">Derivative limit of the loaded model. By default, the limit
+    /// saved in a JSON file, or 2 for a .pcb file, which does not store it.</param>
     /// <returns>The restored spline.</returns>
     /// <exception cref="InvalidDataException">If a .pcb file has a non-spline class tag
     /// or if the serialized state is malformed.</exception>
-    public static ChebyshevSpline Load(string path)
+    public static ChebyshevSpline Load(string path, int? maxDerivativeOrder = null)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder ?? 0, nameof(maxDerivativeOrder));
         if (Internal.PcbFormat.IsBinary(path))
-            return LoadBinary(path);
-        return LoadJson(path);
+            return LoadBinary(path, maxDerivativeOrder ?? 2);
+        return LoadJson(path, maxDerivativeOrder);
     }
 
-    private static ChebyshevSpline LoadBinary(string path)
+    private static ChebyshevSpline LoadBinary(string path, int maxDerivativeOrder)
     {
         using var fs = File.OpenRead(path);
         using var r = new BinaryReader(fs);
@@ -1007,14 +1010,15 @@ public class ChebyshevSpline
 
         var (domain, nNodes, knots, pieceTensors) = Internal.PcbFormat.ReadSplineBody(r);
         Internal.ModelFile.CheckMatrixSize(Enumerable.Repeat(nNodes, pieceTensors.Length));
-        var spline = FromValues(pieceTensors, domain.Length, domain, nNodes, knots);
+        var spline = FromValues(pieceTensors, domain.Length, domain, nNodes, knots, maxDerivativeOrder);
         spline._constructorType = "load";
         return spline;
     }
 
-    private static ChebyshevSpline LoadJson(string path) =>
+    private static ChebyshevSpline LoadJson(string path, int? maxDerivativeOrder) =>
         Internal.ModelFile.LoadJson<SplineSerializationState, ChebyshevSpline>(path, state =>
         {
+            state.MaxDerivativeOrder = maxDerivativeOrder ?? state.MaxDerivativeOrder;
             if (state.Type != "ChebyshevSpline")
                 throw new ArgumentException($"Expected type ChebyshevSpline, got {state.Type}");
 

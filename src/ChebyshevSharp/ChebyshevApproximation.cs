@@ -750,17 +750,20 @@ public class ChebyshevApproximation
     /// .pcb by sniffing the first 4 bytes for the PCB\0 magic.
     /// </summary>
     /// <param name="path">Path to the saved file.</param>
+    /// <param name="maxDerivativeOrder">Derivative limit of the loaded model. By default, the limit
+    /// saved in a JSON file, or 2 for a .pcb file, which does not store it.</param>
     /// <returns>The restored interpolant.</returns>
     /// <exception cref="InvalidDataException">If a .pcb file has a non-approximation class tag
     /// or if the serialized state is malformed.</exception>
-    public static ChebyshevApproximation Load(string path)
+    public static ChebyshevApproximation Load(string path, int? maxDerivativeOrder = null)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder ?? 0, nameof(maxDerivativeOrder));
         if (Internal.PcbFormat.IsBinary(path))
-            return LoadBinary(path);
-        return LoadJson(path);
+            return LoadBinary(path, maxDerivativeOrder ?? 2);
+        return LoadJson(path, maxDerivativeOrder);
     }
 
-    private static ChebyshevApproximation LoadBinary(string path)
+    private static ChebyshevApproximation LoadBinary(string path, int maxDerivativeOrder)
     {
         using var fs = File.OpenRead(path);
         using var r = new BinaryReader(fs);
@@ -773,14 +776,15 @@ public class ChebyshevApproximation
 
         var (domain, nNodes, tensor) = Internal.PcbFormat.ReadApproximationBody(r);
         Internal.ModelFile.CheckMatrixSize([nNodes]);
-        var obj = FromValues(tensor, domain.Length, domain, nNodes);
+        var obj = FromValues(tensor, domain.Length, domain, nNodes, maxDerivativeOrder);
         obj._constructorType = "load";
         return obj;
     }
 
-    private static ChebyshevApproximation LoadJson(string path) =>
+    private static ChebyshevApproximation LoadJson(string path, int? maxDerivativeOrder) =>
         Internal.ModelFile.LoadJson<SerializationState, ChebyshevApproximation>(path, state =>
         {
+            state.MaxDerivativeOrder = maxDerivativeOrder ?? state.MaxDerivativeOrder;
             Internal.ModelFile.CheckMatrixSize([state.NNodes]);
             var obj = FromValues(
                 state.TensorValues, state.NumDimensions, state.Domain, state.NNodes, state.MaxDerivativeOrder);

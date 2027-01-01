@@ -213,4 +213,32 @@ public sealed class ApiConsistencyTests : IDisposable
         Assert.Equal(3, spline.MaxDerivativeOrder);
         Assert.Equal([4, 5], ChebyshevTT.WithAutoOrder(x => F(x, null), 2, Square, nNodes: [4, 5]).NNodes);
     }
+
+    [Fact]
+    public void DerivativeLimitCanBeRestoredWhenLoading()
+    {
+        double[] x = [0.1, 0.7];
+        var dense = new ChebyshevApproximation(F, 2, Square, [9, 5], maxDerivativeOrder: 3);
+        dense.Build(false);
+        dense.Save(_path, "binary");
+        Assert.Equal(2, ChebyshevApproximation.Load(_path).MaxDerivativeOrder);
+        var loaded = ChebyshevApproximation.Load(_path, maxDerivativeOrder: 3);
+        Assert.Equal(dense.Eval(x, [3, 0]), loaded.Eval(x, [3, 0]));
+        Assert.Equal(2 * dense.Eval(x), (dense + loaded).Eval(x), 1e-13);
+
+        var spline = new ChebyshevSpline(F, 2, Square, [9, 5], [[0.3], []], maxDerivativeOrder: 3);
+        spline.Build(false);
+        spline.Save(_path, "binary");
+        Assert.Equal(2, ChebyshevSpline.Load(_path).MaxDerivativeOrder);
+        Assert.Equal(spline.Eval(x, [3, 0]), ChebyshevSpline.Load(_path, maxDerivativeOrder: 3).Eval(x, [3, 0]));
+
+        dense.Save(_path);
+        Assert.Equal(3, ChebyshevApproximation.Load(_path).MaxDerivativeOrder);
+        Assert.Equal(4, ChebyshevApproximation.Load(_path, maxDerivativeOrder: 4).MaxDerivativeOrder);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ChebyshevApproximation.Load(_path, maxDerivativeOrder: -1));
+        spline.Save(_path);
+        Assert.Equal(3, ChebyshevSpline.Load(_path).MaxDerivativeOrder);
+        Assert.Equal(4, ChebyshevSpline.Load(_path, maxDerivativeOrder: 4).MaxDerivativeOrder);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ChebyshevSpline.Load(_path, maxDerivativeOrder: -1));
+    }
 }
