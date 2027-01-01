@@ -63,6 +63,21 @@ var restored = ChebyshevSpline.Load("spline.pcb");
 All multi-byte fields are **little-endian**. Numeric arrays are raw `f64`
 blobs in C-order (row-major).
 
+Tensor values are stored on **ascending** nodes. For bounds `lo` and `hi` and `n` nodes,
+node `k` (from 0 to n − 1) is
+
+```
+x[k] = (lo + hi)/2 - (hi - lo)/2 * cos((2k + 1)π / (2n))
+```
+
+The usual formula, with a plus sign, runs in descending order and would mirror the model.
+
+- Every number is finite, `lo < hi`, and every node count is at least 1.
+- Knots are strictly ascending and lie strictly between `lo` and `hi`.
+- Along each dimension, piece `i` runs from one break point to the next, where the break points
+  are `lo`, the knots and `hi`. Its nodes use those bounds in the formula above.
+- Pieces are stored in row-major order, so the last dimension changes fastest.
+
 ### File layout
 
 ```
@@ -131,7 +146,7 @@ Offset  Size  Value           Field
 36      4     01 00 00 00     num_knots[0] = 1
 40      8     0.0             knots[0][0] = 0.0
 48      4     02 00 00 00     num_pieces = 2
-52      24    2 × 3 × f64     piece tensors
+52      48    2 × 3 × f64     piece tensors
 ```
 
 Total: 12 + 4 + 8 + 8 + 4 + 4 + 8 + 4 + 48 = **100 bytes**.

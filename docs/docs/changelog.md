@@ -21,6 +21,7 @@ how-to guides, and API reference.
 - `CrossDiagnostics` records TT-Cross residuals and the reason the build stopped.
   `BuildWarning` reports an unmet tolerance. Adaptive `ErrorEstimate()` includes
   the validation residual.
+- A symbol package is published with each release, so a debugger can step into the source.
 
 ### Changed
 
