@@ -195,6 +195,16 @@ public class TestTtPartialIntegrate
     }
 
     [Fact]
+    public void Test_sub_interval_bounds_away_from_zero()
+    {
+        // ∫_3^4 x^2 y dx at y = 2 is 74/3.
+        var tt = new ChebyshevTT(x => x[0] * x[0] * x[1], 2, [[2, 5], [1, 3]], [5, 4]);
+        tt.Build(verbose: false, seed: 42);
+        var result = (ChebyshevTT)tt.Integrate(dims: [0], bounds: [(3.0, 4.0)]);
+        Assert.Equal(74.0 / 3.0, result.Eval([2.0]), tolerance: 1e-9);
+    }
+
+    [Fact]
     public void Test_descriptor_preserved_on_partial_result()
     {
         static double F(double[] x) => x[0] * x[1];

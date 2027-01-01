@@ -488,7 +488,7 @@ public class TensorTrainCorrectnessTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void FD_Derivative_Of_Linear_Function_Is_Exact()
+    public void Derivative_Of_Linear_Function_Is_Exact()
     {
         // f(x,y,z) = 3x + 2y - z. All first derivatives are exact constants.
         var tt = new ChebyshevTT(
