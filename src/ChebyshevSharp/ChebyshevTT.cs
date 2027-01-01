@@ -870,7 +870,7 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Find all real roots of the TT-approximated function along a specified dimension.
+    /// Find the real roots of the TT-approximated function along a specified dimension.
     /// Reduces to a 1-D problem by slicing all other dimensions to their fixed
     /// values, then delegates to <see cref="ChebyshevApproximation.Roots"/>.
     /// </summary>

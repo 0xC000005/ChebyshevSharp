@@ -199,8 +199,8 @@ Both use 12,000 paths and estimate the value of waiting from simulated prices.
 | `106` | `4.0008` | `4.0205` | `3.9839` | `0.0179` | `-0.0422` | `-0.0382` |
 | `114` | `2.1980` | `2.1729` | `2.2273` | `0.0118` | `-0.0585` | `0.0527` |
 
-Longstaff-Schwartz prices are close. LSPI prices are up to about 6% too
-low, at spot 94. A likely reason is that one small set of weights has to cover every date. At
+Longstaff-Schwartz prices are close. Over all ten spots, LSPI prices are up
+to about 6% too low, the worst at spot 94. A likely reason is that one small set of weights has to cover every date. At
 82 its price is even below today's payoff of 18, so the learned rule gives up value by waiting.
 
 Neither gives a usable Gamma this way. It is a second difference of noisy prices with a

@@ -62,7 +62,7 @@ how-to guides, and API reference.
   values by π^d for d dimensions, and for splines also by the domain volume. The indices do not
   change.
 - TT-Cross finds better fits. A fixed seed can give different values, ranks and evaluation
-  counts than before. It can still pass a bad fit of a function with a kink without a warning:
+  counts than before. It can pass a bad fit of a function with a kink without a warning:
   51 of 100 seeds did in one test. Check such fits on separate points.
 - **Breaking change.** `ChebyshevTT.WithAutoOrder` no longer takes `method`.
   The random option is gone because the new search found better orders in tests. It runs on

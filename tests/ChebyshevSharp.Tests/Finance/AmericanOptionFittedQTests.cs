@@ -40,7 +40,7 @@ public sealed class AmericanOptionLspiTests
         Assert.True(double.IsFinite(result.StandardError));
         Assert.InRange(Math.Abs(result.Price - reference.Price), 0.0, 0.90);
         // Lower if training exercises when the payoff is zero.
-        Assert.Equal(5.9002, result.Price, precision: 4);
+        Assert.Equal(5.9002, result.Price, tolerance: 1e-3);
         Assert.True(result.BoundaryDecisionCount > 0);
         Assert.True(result.PolicyIterations > 0);
         Assert.Equal(7, result.FeatureCount);

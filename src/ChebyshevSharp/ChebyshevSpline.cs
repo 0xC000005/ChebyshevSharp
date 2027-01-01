@@ -1669,7 +1669,7 @@ public class ChebyshevSpline
     }
 
     /// <summary>
-    /// Find all roots of the spline along a specified dimension.
+    /// Find the roots of the spline along a specified dimension.
     /// </summary>
     /// <param name="dim">Dimension along which to find roots.</param>
     /// <param name="fixedDims">For multi-D, dict of dim_index -&gt; value for all other dims.</param>
