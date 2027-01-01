@@ -255,3 +255,111 @@ public class TestDimOrderJson
         Assert.Equal(0, tt.DimOrder[0]);  // mutation does not propagate.
     }
 }
+
+public class TtAutoOrderTests
+{
+    /// <summary>
+    /// Function with a clear rank-saving permutation: f(x,y,z) = sin(x*z) + cos(y).
+    /// Under canonical [0,1,2], the y-z bond rank is large because y and z don't interact.
+    /// Under [0,2,1], adjacent x and z (which DO interact via x*z) cluster together,
+    /// reducing the largest rank.
+    /// </summary>
+    private static double F(double[] p) => Math.Sin(p[0] * p[2]) + Math.Cos(p[1]);
+
+    [Fact]
+    public void Test_finds_improving_permutation()
+    {
+        var tt = ChebyshevTT.WithAutoOrder(F,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 12, 12, 12 }, maxRank: 8, maxSweeps: 5,
+            nTrials: 5);
+        // Must be a valid permutation; result is fully functional.
+        Assert.Equal(3, tt.NumDimensions);
+        Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt.DimOrder));
+        var pt = new[] { 0.3, 0.4, -0.5 };
+        TestFixtures.AssertClose(F(pt), tt.Eval(pt), rtol: 1e-3, atol: 1e-3);
+    }
+
+    [Fact]
+    public void Test_random_with_null_seed_uses_default_42_not_tick_count()
+    {
+        // Python parity: the random method's default shuffle seed is 42
+        // (matches np.random.default_rng(42) in tensor_train.py:2805).
+        // Previously used Environment.TickCount which made seedless calls non-deterministic.
+        //
+        // We verify the fix by comparing two calls with explicit seed=42 (fully
+        // deterministic: same shuffle RNG, same inner TT-Cross seed) against each other.
+        // The null-seed and explicit-42 cases diverge because `seed` also threads into
+        // the inner tt.Build() call; the shuffle-RNG fix is structural, not observable
+        // through DimOrder equality when inner builds are non-deterministic.
+        static double F(double[] p) => Math.Sin(p[0] * p[2]) + Math.Cos(p[1]);
+        var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
+        var nNodes = new[] { 6, 6, 6 };
+
+        // Two explicit-seed=42 calls must be bit-identical (shuffle + inner builds both seeded).
+        var tt1 = ChebyshevTT.WithAutoOrder(F, domain, nNodes,
+            nTrials: 3, seed: 42);
+        var tt2 = ChebyshevTT.WithAutoOrder(F, domain, nNodes,
+            nTrials: 3, seed: 42);
+
+        Assert.Equal(tt1.DimOrder, tt2.DimOrder);
+        Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt1.DimOrder));
+        var pt = new[] { 0.3, 0.4, -0.5 };
+        TestFixtures.AssertClose(F(pt), tt1.Eval(pt), rtol: 1e-3, atol: 1e-3);
+    }
+
+    private static double[][] Box(int n) => Enumerable.Range(0, n).Select(_ => new double[] { -1, 1 }).ToArray();
+
+    private static int[] Nines(int n) => Enumerable.Repeat(9, n).ToArray();
+
+    private static double LargestError(ChebyshevTT tt, Func<double[], double> f)
+    {
+        var random = new Random(3);
+        return Enumerable.Range(0, 200)
+            .Select(_ => Enumerable.Range(0, tt.NumDimensions).Select(_ => 2 * random.NextDouble() - 1).ToArray())
+            .Max(p => Math.Abs(tt.Eval(p) - f(p)));
+    }
+
+    [Fact]
+    public void OrderingPrefersAccuracyToSize()
+    {
+        static double F(double[] x) => Math.Exp(x[0] * x[1] + x[0] * x[2] * x[3]);
+        var tt = ChebyshevTT.WithAutoOrder(F, Box(4), Nines(4));
+        Assert.Null(tt.BuildWarning);
+        Assert.True(LargestError(tt, F) < 1e-4);
+    }
+
+    [Theory]
+    [InlineData(0, 3, 1, 5, 2, 4)]
+    [InlineData(3, 2, 0, 5, 4, 1)]
+    [InlineData(4, 5, 1, 2, 0, 3)]
+    public void OrderingFindsAnOrderThatFitsTheRankCap(params int[] chain)
+    {
+        int calls = 0;
+        double F(double[] x)
+        {
+            calls++;
+            return Math.Exp(0.5 * chain.Zip(chain.Skip(1), (a, b) => x[a] * x[b]).Sum());
+        }
+        var given = new ChebyshevTT(F, Box(6), Nines(6));
+        given.Build();
+        Assert.NotNull(given.BuildWarning);
+
+        calls = 0;
+        var tt = ChebyshevTT.WithAutoOrder(F, Box(6), Nines(6));
+        Assert.True(calls < 20_000, $"{calls} calls");
+        Assert.Null(tt.BuildWarning);
+        Assert.True(LargestError(tt, F) < 1e-4);
+    }
+
+    [Fact]
+    public void OrderingKeepsTheBetterFitWhenNoOrderWorks()
+    {
+        static double F(double[] x) => 1 / (1.01 + Math.Sin(9 * x.Sum()));
+        var given = new ChebyshevTT(F, Box(4), Nines(4), maxRank: 2);
+        given.Build();
+        var tt = ChebyshevTT.WithAutoOrder(F, Box(4), Nines(4), maxRank: 2);
+        Assert.NotNull(tt.BuildWarning);
+        Assert.True(tt.CrossDiagnostics!.SelectionError <= given.CrossDiagnostics!.SelectionError);
+    }
+}

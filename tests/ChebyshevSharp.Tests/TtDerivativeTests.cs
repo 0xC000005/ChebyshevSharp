@@ -1,3 +1,4 @@
+using ChebyshevSharp.Internal;
 namespace ChebyshevSharp.Tests;
 
 /// <summary>Tensor-train derivatives against closed forms the grid represents exactly.</summary>
@@ -77,5 +78,49 @@ public class TtDerivativeTests
     {
         var tt = Fit(p => p[1], [[-1, 1], [-1, 1]], [1, 3]);
         Assert.Equal(0, tt.EvalMulti([0.2, 0.5], [[1, 0]])[0]);
+    }
+
+    private static ChebyshevTT Model(int rank)
+    {
+        var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [5, 5],
+            maxRank: rank, maxDerivativeOrder: 1);
+        t.Build(method: "svd");
+        return t.Reorder([1, 0]);
+    }
+
+    [Fact]
+    public void DerivedTrainsKeepTheDerivativeLimit()
+    {
+        var a = Model(2);
+        var b = Model(5);
+        foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude((1, [0, 1], 3)), a.Slice((0, 0.2)) })
+            Assert.Equal(1, t.MaxDerivativeOrder);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void TrainsDifferentiateUpToTheGivenOrder(int order)
+    {
+        var t = new ChebyshevTT(p => Math.Pow(p[0], 5) * p[1], [[0, 2], [1, 3]], [7, 3], maxDerivativeOrder: order);
+        t.Build();
+        double expected = (order == 3 ? 60 * 1.5 * 1.5 : 120 * 1.5) * 2.5;
+        Assert.Equal(expected, t.Reorder([1, 0]).Eval([1.5, 2.5], [order, 0]), tolerance: 1e-8);
+        Assert.Equal(expected, t.Eval([1.5, 2.5], t.GetDerivativeId([order, 0])), tolerance: 1e-8);
+        Assert.Throws<ArgumentOutOfRangeException>(() => t.Eval([1.5, 2.5], [order + 1, 0]));
+    }
+
+    [Fact]
+    public void MixedPartialsUseBothPhysicalStepSizes()
+    {
+        // For f = x²y + 3xy² the mixed partials are 2x + 6y, 2 and 6.
+        var fit = new ChebyshevTT(p => p[0] * p[1] * (p[0] + 3 * p[1]),
+            [[-2, 2], [-1, 1]], [4, 4]);
+        fit.Build(method: "svd");
+        var derivatives = fit.EvalMulti([0.25, -0.25], [[1, 1], [2, 1], [1, 2]]);
+        Assert.Equal(-1, derivatives[0], tolerance: 1e-6);
+        // The nested third differences amplify roundoff by 1 / (hx² hy) or 1 / (hx hy²).
+        Assert.Equal(2, derivatives[1], tolerance: 1e-3);
+        Assert.Equal(6, derivatives[2], tolerance: 1e-3);
     }
 }

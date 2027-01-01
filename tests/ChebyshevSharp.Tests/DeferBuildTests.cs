@@ -184,4 +184,26 @@ public class DeferBuildTests
         Assert.Throws<InvalidOperationException>(() =>
             deferred.SetOriginalFunctionValues([4.0, 3.0, 2.0, 1.0, 0.0]));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DeferredGridCanBeQueriedThenPopulated(bool supplyValues)
+    {
+        var a = new ChebyshevApproximation(x => x[0], [[0, 1]], [5], deferBuild: true);
+        double[] nodes = a.GetEvaluationPoints();
+        Assert.Equal(5, nodes.Length);
+        if (supplyValues) a.SetOriginalFunctionValues(nodes);
+        else a.Build();
+        Assert.Equal(0.3, a.Eval([0.3]), 12);
+    }
+
+    [Fact]
+    public void AdaptiveGridNeedsResolvedCountsBeforeQuery()
+    {
+        var a = new ChebyshevApproximation(x => x[0], [[0, 1]], errorThreshold: 1e-6);
+        Assert.Throws<InvalidOperationException>(() => a.GetEvaluationPoints());
+        a.Build();
+        Assert.Equal(a.GetNumEvaluationPoints(), a.GetEvaluationPoints().Length);
+    }
 }

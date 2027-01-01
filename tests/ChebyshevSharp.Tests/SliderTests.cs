@@ -1430,3 +1430,19 @@ public class TestSliderErrorEstimationCSharp
         Assert.True(SliderFixtures.SliderBs3D.ErrorEstimate() >= 0);
     }
 }
+
+public class SliderTests
+{
+    private static double[][] Cube(int d) =>
+        Enumerable.Range(0, d).Select(_ => new[] { -1.0, 1.0 }).ToArray();
+
+    [Fact]
+    public void Slider_pivot_survives_a_function_that_edits_its_argument()
+    {
+        static double F(double[] x) { x[0] *= 2; return x[0] + x[1]; }
+        var slider = new ChebyshevSlider(F, Cube(2), [6, 6], [[0], [1]], [0.3, 0.2]);
+        slider.Build();
+        Assert.Equal([0.3, 0.2], slider.PivotPoint);
+        Assert.Equal(1.5, slider.Eval([0.5, 0.5], [0, 0]), 1e-14);
+    }
+}

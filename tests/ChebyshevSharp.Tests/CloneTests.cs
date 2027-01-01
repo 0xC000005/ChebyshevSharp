@@ -1,3 +1,4 @@
+using ChebyshevSharp.Internal;
 // tests/ChebyshevSharp.Tests/CloneTests.cs
 using System.Linq;
 using System.Reflection;
@@ -130,5 +131,41 @@ public class CloneTests
                 Assert.False(ReferenceEquals(srcVal, copyVal),
                     $"Field {f.Name} is reference-aliased between src and clone");
         }
+    }
+
+    [Fact]
+    public void Test_clone_preserves_dim_order_after_reorder()
+    {
+        // Clone at ChebyshevTT.cs:2123 copies _dimOrder. The _dimOrder branch
+        // matters for clone-of-Reorder-result fidelity.
+        static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]) + p[2];
+        var tt = new ChebyshevTT(F,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
+        tt.Build(seed: 42);
+        var reord = tt.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
+        var cloned = reord.Clone();
+        Assert.Equal(reord.DimOrder, cloned.DimOrder);
+        Assert.Equal(new[] { 2, 0, 1 }, cloned.DimOrder);
+    }
+
+    [Fact]
+    public void Test_clone_preserves_derivative_id_registry()
+    {
+        // Clone at ChebyshevTT.cs:2125 (foreach _registeredDerivativeOrders) — covers
+        // the registry-copy loop which is empty in most prior tests.
+        static double F(double[] p) => Math.Sin(p[0]) * Math.Cos(p[1]);
+        var tt = new ChebyshevTT(F,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 8, 8 }, maxRank: 5, maxSweeps: 3);
+        tt.Build(seed: 42);
+        int idValue = tt.GetDerivativeId(new[] { 0, 0 });
+        int idDerivX = tt.GetDerivativeId(new[] { 1, 0 });
+
+        var cloned = tt.Clone();
+        // Cloned TT should evaluate via derivative-id with the same registered orders.
+        var pt = new[] { 0.3, -0.4 };
+        TestFixtures.AssertClose(tt.Eval(pt, idValue), cloned.Eval(pt, idValue), rtol: 1e-10, atol: 1e-10);
+        TestFixtures.AssertClose(tt.Eval(pt, idDerivX), cloned.Eval(pt, idDerivX), rtol: 1e-3, atol: 1e-3);
     }
 }

@@ -1,3 +1,4 @@
+using ChebyshevSharp.Internal;
 using ChebyshevSharp.Tests.Helpers;
 
 namespace ChebyshevSharp.Tests;
@@ -1176,5 +1177,220 @@ public class TestSliderExtrudeSliceCSharpEdgeCases
         double actual = sl2.Eval(new[] { 0.5, -1.0 }, new[] { 0, 0 });
         Assert.True(Math.Abs(actual - expected) < 1e-6,
             $"Coupled slice value: {actual} vs {expected}");
+    }
+}
+
+public class ExtrudeSliceTests
+{
+    private static double[][] Cube(int d) =>
+        Enumerable.Range(0, d).Select(_ => new[] { -1.0, 1.0 }).ToArray();
+
+    public static TheoryData<string, double> ZeroSlices
+    {
+        get
+        {
+            var data = new TheoryData<string, double>();
+            foreach (string kind in new[] { "dense", "spline", "tt", "slider" })
+                foreach (double size in new[] { 1e-16, 1, 1e6 })
+                    data.Add(kind, size);
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ZeroSlices))]
+    public void Slices_and_integrals_that_are_zero_up_to_rounding_have_no_roots(string kind, double size)
+    {
+        for (int i = 1; i < 20; i++)
+        {
+            double c = 0.097 * i - 0.95;
+            double F(double[] x) => size * (x[1] - c) * Math.Cos(2 * x[0] + 1);
+            double Odd(double[] x) => size * x[1] * Math.Cos(2 * x[0] + 0.3 * i);
+            var at = new Dictionary<int, double> { [1] = c };
+            double[][] roots;
+            switch (kind)
+            {
+                case "dense":
+                    ChebyshevApproximation Dense(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevApproximation(x => f(x), Cube(2), [20, 9]);
+                        model.Build();
+                        return model;
+                    }
+                    var dense = Dense(F).Slice((1, c));
+                    roots = [Dense(F).Roots(0, at), dense.Clone().Roots(), (-dense).Roots(), (dense + 2 * dense).Roots(),
+                        Reload(path => dense.Save(path), path => ChebyshevApproximation.Load(path)).Roots(),
+                        Dense(Odd).IntegrateOut(1).Roots()];
+                    break;
+                case "spline":
+                    ChebyshevSpline Spline(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevSpline(x => f(x), Cube(2), [20, 9], [[0.1], [-0.2, 0.3]]);
+                        model.Build();
+                        return model;
+                    }
+                    var spline = Spline(F).Slice((1, c));
+                    roots = [Spline(F).Roots(0, at), spline.Roots(), (-spline).Roots(), (spline + 2 * spline).Roots(),
+                        Reload(path => spline.Save(path), path => ChebyshevSpline.Load(path)).Roots(),
+                        Spline(Odd).IntegrateOut(1).Roots()];
+                    break;
+                case "tt":
+                    ChebyshevTT Train(Func<double[], double> f)
+                    {
+                        var model = new ChebyshevTT(f, Cube(2), [20, 9]);
+                        model.Build();
+                        return model;
+                    }
+                    var tt = Train(F).Slice((1, c));
+                    roots = [Train(F).Roots(0, at), tt.Clone().Roots(), (-tt).Roots(), (tt + 2 * tt).Roots(),
+                        Reload(path => tt.Save(path), ChebyshevTT.Load).Roots(),
+                        Train(Odd).IntegrateOut(1).Roots()];
+                    break;
+                default:
+                    ChebyshevSlider Slider(Func<double[], double> f, params int[][] groups)
+                    {
+                        var model = new ChebyshevSlider(x => f(x), Cube(2), [20, 9], groups, [0.1, 0.2]);
+                        model.Build();
+                        return model;
+                    }
+                    double Separate(double[] x) => size * (Math.Cos(x[1]) - Math.Cos(c));
+                    var slider = Slider(Separate, [0], [1]).Slice((1, c));
+                    roots = [Slider(Separate, [0], [1]).Roots(0, at), Slider(F, [0, 1]).Roots(0, at),
+                        slider.Roots(), (-slider).Roots(), (slider + 2 * slider).Roots(),
+                        Reload(path => slider.Save(path), ChebyshevSlider.Load).Roots(),
+                        Slider(Odd, [0, 1]).IntegrateOut(1).Roots(),
+                        Slider(x => size * x[1], [0], [1]).IntegrateOut(1).Roots()];
+                    break;
+            }
+            Assert.All(roots, Assert.Empty);
+        }
+    }
+
+    private static T Reload<T>(Action<string> save, Func<string, T> load)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            save(path);
+            return load(path);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void A_slice_at_a_node_keeps_its_values_and_root_however_small_they_are()
+    {
+        var model = new ChebyshevApproximation(x => Math.Exp(30 * x[1]) * (x[0] - 0.3), Cube(2), [8, 33]);
+        model.Build();
+        double y = model.NodeArrays[1][0];
+        var slice = model.Slice((1, y));
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
+        Assert.Equal(1, slice.Eval([0.8]) / (0.5 * Math.Exp(30 * y)), 1e-13);
+    }
+
+    [Fact]
+    public void A_slice_scaled_in_place_keeps_its_root()
+    {
+        var tt = new ChebyshevTT(x => (x[0] - 0.3) * (2 + x[1]), Cube(2), [8, 7]);
+        tt.Build();
+        var slice = tt.Slice((1, 0.37));
+        slice.ScalarMulInPlace(1e-20);
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
+    }
+
+    [Fact]
+    public void Successive_slices_of_a_slider_cancel_to_exact_zeros()
+    {
+        var slider = new ChebyshevSlider(x => Math.Exp(x[1]) - Math.Exp(0.37) + Math.Sin(x[2]),
+            Cube(3), [9, 20, 20], [[0], [1], [2]], [0.1, 0.2, 0.3]);
+        slider.Build();
+        Assert.Empty(slider.Slice((1, 0.37)).Slice((1, 0)).Roots());
+        Assert.Equal(0, slider.Slice((1, 0.37), (2, 0)).Eval([0.5]));
+    }
+
+    [Fact]
+    public void A_slice_of_three_axes_keeps_a_small_value_and_its_root()
+    {
+        var model = new ChebyshevApproximation(x => Math.Exp(-10 * (x[0] + x[1] + x[2])) * (x[3] - 0.3),
+            [[0, 1], [0, 1], [0, 1], [0, 1]], [20, 20, 20, 3]);
+        model.Build();
+        var slice = model.Slice((0, 1), (1, 1), (2, 1));
+        Assert.Equal(1, slice.Eval([1]) / (0.7 * Math.Exp(-30)), 1e-6);
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-6);
+    }
+
+    private const double Epoch = 1.7e9;
+
+    [Fact]
+    public void TensorTrainSliceUsesStoredTimestampGrid()
+    {
+        var t = new ChebyshevTT(p => Math.Exp(-1.5 * (p[0] - Epoch)) + p[1],
+            [[Epoch, Epoch + 1], [-1, 1]], [16, 4]);
+        t.Build(method: "svd");
+        Assert.Equal(1.25, t.Slice((0, Epoch)).Eval([0.25]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void ExtrudedTimestampAxisHasWeightsForStoredNodes()
+    {
+        var a = new ChebyshevApproximation(p => p[0], [[0, 1]], [3]);
+        a.Build();
+        var b = a.Extrude((1, [Epoch, Epoch + 1], 16));
+        // Barycentric weights annihilate polynomials through degree n - 2.
+        var weights = b.Weights![1];
+        double moment = weights.Zip(b.NodeArrays[1], (w, x) => w * (x - Epoch)).Sum();
+        Assert.True(Math.Abs(moment) <= 1e-13 * weights.Sum(Math.Abs));
+    }
+
+    [Fact]
+    public void ExtrudeRequiresBuiltTrain()
+    {
+        var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [4, 4]);
+        Assert.Throws<InvalidOperationException>(() => t.Extrude((1, [0, 1], 3)));
+    }
+
+    // Place the last type-I root at zero so adjacent floats are subnormal.
+    private static double[] IntervalWithZeroRoot()
+    {
+        double r = Math.Cos(Math.PI / 8);
+        return [-1 - r, 1 - r];
+    }
+
+    [Fact]
+    public void DenseSliceNextToZeroNode()
+    {
+        var a = new ChebyshevApproximation(p => 1 + p[0] + p[1],
+            [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
+        a.Build();
+        Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void TensorSliceNextToZeroNode()
+    {
+        var a = new ChebyshevTT(p => 1 + p[0] + p[1],
+            [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
+        a.Build(method: "svd");
+        Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void SliceAtFirstNodePicksFirstPlane()
+    {
+        double[] data = [1, 2, 3, 10, 20, 30];
+        var (plane, _) = ExtrudeSlice.SliceTensor(data, new double[6], [2, 3], 0, [-1, 1], [-1, 1], -1);
+        Assert.Equal(new double[] { 1, 2, 3 }, plane);
+    }
+
+    [Fact]
+    public void RejectDegenerateExtrusionsAndInvalidSlices()
+    {
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(2, [0, 1], 3)], 1));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(1, [1, 1], 3)], 1));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(2, 0)], [[-1, 1], [-1, 1]]));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(0, 0), (0, 1)], [[-1, 1], [-1, 1], [-1, 1]]));
     }
 }

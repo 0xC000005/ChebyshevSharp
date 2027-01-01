@@ -186,4 +186,28 @@ public class TtCalculusTests
         Assert.Equal(-1.0, value, precision: 6);
         Assert.Equal(-1.0, location, precision: 6);
     }
+
+    [Fact]
+    public void Test_tt_roots_dim_out_of_range_throws()
+    {
+        Func<double[], double> f = (p) => p[0] + p[1];
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+        Assert.Throws<ArgumentException>(() => tt.Roots(dim: 5,
+            fixedDims: new Dictionary<int, double> { { 1, 0.0 } }));
+    }
+
+    [Fact]
+    public void Test_tt_user_frame_domain_validation_on_roots()
+    {
+        // Custom domains: Roots should correctly validate against user-frame bounds.
+        Func<double[], double> f = (p) => p[0] + p[1];
+        var tt = new ChebyshevTT(f, new[] { new[] { -2.0, 3.0 }, new[] { 5.0, 7.0 } },
+            new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+        // Verify Roots correctly validates against [5, 7] for dim 1:
+        Assert.Throws<ArgumentException>(() => tt.Roots(dim: 0,
+            fixedDims: new Dictionary<int, double> { { 1, 100.0 } }));  // 100 outside [5, 7]
+    }
 }
