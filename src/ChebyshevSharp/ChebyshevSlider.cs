@@ -803,44 +803,28 @@ public class ChebyshevSlider
         if (!Built)
             throw new InvalidOperationException("Cannot save an unbuilt slider. Call Build() first.");
 
-        var slideStates = new SlideState[Slides.Length];
-        for (int i = 0; i < Slides.Length; i++)
+        Internal.ModelFile.WriteJson(path, new SliderSerializationState
         {
-            var s = Slides[i];
-            slideStates[i] = new SlideState
-            {
-                NumDimensions = s.NumDimensions,
-                Domain = s.DomainStorage.Select(d => (double[])d.Clone()).ToArray(),
-                NNodes = (int[])s.NNodesStorage.Clone(),
-                MaxDerivativeOrder = s.MaxDerivativeOrder,
-                NodeArrays = s.NodeArraysStorage.Select(a => (double[])a.Clone()).ToArray(),
-                TensorValues = (double[])s.TensorValuesStorage!.Clone(),
-                Weights = s.WeightsStorage!.Select(a => (double[])a.Clone()).ToArray(),
-                DiffMatrices = s.DiffMatricesStorage!.Select(m => ChebyshevApproximation.Flatten2D(m)).ToArray(),
-                DiffMatrixSizes = s.DiffMatricesStorage!.Select(m => new[] { m.GetLength(0), m.GetLength(1) }).ToArray(),
-                BuildTime = s.BuildTime,
-                NEvaluations = s.NEvaluations,
-            };
-        }
-
-        var state = new SliderSerializationState
-        {
+            JsonVersion = Internal.ModelFile.JsonVersion,
             NumDimensions = NumDimensions,
-            Domain = _domain.Select(d => (double[])d.Clone()).ToArray(),
-            NNodes = (int[])_nNodes.Clone(),
+            Domain = _domain,
+            NNodes = _nNodes,
             MaxDerivativeOrder = MaxDerivativeOrder,
-            Partition = _partition.Select(g => (int[])g.Clone()).ToArray(),
-            PivotPoint = (double[])_pivotPoint.Clone(),
+            Partition = _partition,
+            PivotPoint = _pivotPoint,
             PivotValue = PivotValue,
             BuildTime = BuildTime,
-            Slides = slideStates,
+            Slides = Slides.Select(s => new SlideState
+            {
+                TensorValues = s.TensorValuesStorage!,
+                BuildTime = s.BuildTime,
+                NEvaluations = s.NEvaluations,
+            }).ToArray(),
             Descriptor = _descriptor,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
-                ? _registeredDerivativeOrders.Select(o => (int[])o.Clone()).ToArray()
+                ? _registeredDerivativeOrders.ToArray()
                 : null,
-        };
-
-        Internal.ModelFile.WriteJson(path, state);
+        });
     }
 
     /// <summary>
@@ -849,293 +833,55 @@ public class ChebyshevSlider
     /// <param name="path">Path to the saved file.</param>
     /// <returns>A fully functional slider with no callable source function attached.</returns>
     /// <exception cref="InvalidDataException">If the file contains a malformed ChebyshevSlider state.</exception>
-    public static ChebyshevSlider Load(string path)
-    {
-        string json = File.ReadAllText(path);
-        var state = JsonSerializer.Deserialize<SliderSerializationState>(json)
-            ?? throw new InvalidOperationException("Failed to deserialize slider.");
-
-        if (state.Type != "ChebyshevSlider")
-            throw new InvalidOperationException(
-                $"Expected type 'ChebyshevSlider', got '{state.Type}'");
-
-        ValidateSerializedState(state);
-
-        var slides = new ChebyshevApproximation[state.Slides.Length];
-        for (int i = 0; i < state.Slides.Length; i++)
+    public static ChebyshevSlider Load(string path) =>
+        Internal.ModelFile.LoadJson<SliderSerializationState, ChebyshevSlider>(path, state =>
         {
-            var ss = state.Slides[i];
-            var diffMatrices = new double[ss.NumDimensions][,];
-            for (int d = 0; d < ss.NumDimensions; d++)
-            {
-                int rows = ss.DiffMatrixSizes[d][0];
-                int cols = ss.DiffMatrixSizes[d][1];
-                diffMatrices[d] = ChebyshevApproximation.Unflatten2D(ss.DiffMatrices[d], rows, cols);
-            }
+            if (state.Type != "ChebyshevSlider")
+                throw new InvalidOperationException($"Expected type 'ChebyshevSlider', got '{state.Type}'");
 
-            var slide = new ChebyshevApproximation
+            ValidateConstructionArguments(
+                state.NumDimensions, state.Domain, state.NNodes, state.Partition, state.PivotPoint);
+            if (!double.IsFinite(state.PivotValue))
+                throw new ArgumentException("PivotValue must be finite.");
+            if (state.Slides?.Length != state.Partition.Length || state.Slides.Any(s => s is null))
+                throw new ArgumentException("Slides must hold one slide per partition group.");
+            Internal.ModelFile.CheckMatrixSize([state.NNodes]);
+
+            var slides = state.Partition.Zip(state.Slides, (group, saved) =>
             {
-                Function = null,
-                NumDimensions = ss.NumDimensions,
-                DomainStorage = ss.Domain,
-                NNodesStorage = ss.NNodes,
-                MaxDerivativeOrder = ss.MaxDerivativeOrder,
-                NodeArraysStorage = ss.NodeArrays,
-                TensorValuesStorage = ss.TensorValues,
-                WeightsStorage = ss.Weights,
-                DiffMatricesStorage = diffMatrices,
-                BuildTime = ss.BuildTime,
-                NEvaluations = ss.NEvaluations,
+                var slide = ChebyshevApproximation.FromValues(
+                    saved.TensorValues, group.Length,
+                    group.Select(d => state.Domain[d]).ToArray(),
+                    group.Select(d => state.NNodes[d]).ToArray(),
+                    state.MaxDerivativeOrder);
+                slide.BuildTime = saved.BuildTime;
+                slide.NEvaluations = saved.NEvaluations;
+                return slide;
+            }).ToArray();
+
+            var slider = new ChebyshevSlider
+            {
+                NumDimensions = state.NumDimensions,
+                DomainStorage = state.Domain,
+                NNodesStorage = state.NNodes,
+                MaxDerivativeOrder = state.MaxDerivativeOrder,
+                PartitionStorage = state.Partition,
+                PivotPointStorage = state.PivotPoint,
+                PivotValue = state.PivotValue,
+                Slides = slides,
+                DimToSlide = BuildDimToSlide(state.Partition),
+                Built = true,
+                BuildTime = state.BuildTime,
+                _descriptor = state.Descriptor,
+                _constructorType = "load",
+                _isConstructionFinished = true,
             };
-            slides[i] = slide;
-        }
+            Internal.ModelFile.RestoreDerivatives(
+                state.RegisteredDerivativeOrders, state.NumDimensions, state.MaxDerivativeOrder,
+                slider._registeredDerivativeOrders, slider._derivativeIdRegistry);
+            return slider;
+        });
 
-        var slider = new ChebyshevSlider
-        {
-            Function = null,
-            NumDimensions = state.NumDimensions,
-            DomainStorage = state.Domain,
-            NNodesStorage = state.NNodes,
-            MaxDerivativeOrder = state.MaxDerivativeOrder,
-            PartitionStorage = state.Partition,
-            PivotPointStorage = state.PivotPoint,
-            PivotValue = state.PivotValue,
-            Slides = slides,
-            DimToSlide = BuildDimToSlide(state.Partition),
-            Built = true,
-            BuildTime = state.BuildTime,
-        };
-        // v0.8.0 migration: Descriptor may be absent in older files.
-        slider._descriptor = state.Descriptor;
-        // ConstructorType is intentionally NOT restored from state — Load always sets "load".
-        slider._constructorType = "load";
-        slider._isConstructionFinished = true;
-        if (state.RegisteredDerivativeOrders != null)
-        {
-            foreach (var orders in state.RegisteredDerivativeOrders)
-            {
-                var key = new Internal.TupleKey(orders);
-                int id = slider._registeredDerivativeOrders.Count;
-                slider._registeredDerivativeOrders.Add((int[])orders.Clone());
-                slider._derivativeIdRegistry[key] = id;
-            }
-        }
-        return slider;
-    }
-
-    private static void ValidateSerializedState(SliderSerializationState state)
-    {
-        int d = state.NumDimensions;
-        if (d <= 0)
-            throw new InvalidDataException($"NumDimensions must be positive, got {d}.");
-
-        ValidateDomain(state.Domain, d, nameof(SliderSerializationState.Domain));
-        ValidatePositiveVector(state.NNodes, d, nameof(SliderSerializationState.NNodes));
-        if (state.MaxDerivativeOrder < 0)
-            throw new InvalidDataException($"MaxDerivativeOrder must be non-negative, got {state.MaxDerivativeOrder}.");
-        if (!double.IsFinite(state.PivotValue))
-            throw new InvalidDataException($"PivotValue must be finite, got {state.PivotValue}.");
-        if (!double.IsFinite(state.BuildTime) || state.BuildTime < 0.0)
-            throw new InvalidDataException($"BuildTime must be finite and non-negative, got {state.BuildTime}.");
-
-        ValidateFiniteVector(state.PivotPoint, d, nameof(SliderSerializationState.PivotPoint));
-        ValidatePartitionForLoad(state.Partition, d);
-        ValidateDerivativeRegistry(state.RegisteredDerivativeOrders, d, state.MaxDerivativeOrder);
-
-        if (state.Slides is null)
-            throw new InvalidDataException("Slides must be present.");
-        if (state.Slides.Length != state.Partition.Length)
-            throw new InvalidDataException(
-                $"Slides has length {state.Slides.Length}, expected Partition length {state.Partition.Length}.");
-
-        for (int i = 0; i < state.Slides.Length; i++)
-            ValidateSlideState(state.Slides[i], state.Partition[i], state, i);
-    }
-
-    private static void ValidateSlideState(
-        SlideState? slide, int[] partitionGroup, SliderSerializationState parent, int slideIndex)
-    {
-        if (slide is null)
-            throw new InvalidDataException($"Slides[{slideIndex}] must be present.");
-        if (slide.NumDimensions <= 0)
-            throw new InvalidDataException(
-                $"Slides[{slideIndex}].NumDimensions must be positive, got {slide.NumDimensions}.");
-        if (slide.NumDimensions != partitionGroup.Length)
-            throw new InvalidDataException(
-                $"Slides[{slideIndex}].NumDimensions={slide.NumDimensions} does not match " +
-                $"Partition[{slideIndex}] length {partitionGroup.Length}.");
-        if (slide.MaxDerivativeOrder < 0)
-            throw new InvalidDataException(
-                $"Slides[{slideIndex}].MaxDerivativeOrder must be non-negative, got {slide.MaxDerivativeOrder}.");
-        if (!double.IsFinite(slide.BuildTime) || slide.BuildTime < 0.0)
-            throw new InvalidDataException(
-                $"Slides[{slideIndex}].BuildTime must be finite and non-negative, got {slide.BuildTime}.");
-        if (slide.NEvaluations < 0)
-            throw new InvalidDataException(
-                $"Slides[{slideIndex}].NEvaluations must be non-negative, got {slide.NEvaluations}.");
-
-        ValidateDomain(slide.Domain, slide.NumDimensions, $"Slides[{slideIndex}].Domain");
-        ValidatePositiveVector(slide.NNodes, slide.NumDimensions, $"Slides[{slideIndex}].NNodes");
-        ValidateApproxVectorArray(slide.NodeArrays, slide.NNodes, $"Slides[{slideIndex}].NodeArrays");
-        ValidateApproxVectorArray(slide.Weights, slide.NNodes, $"Slides[{slideIndex}].Weights");
-        ValidateDiffMatrices(slide.DiffMatrices, slide.DiffMatrixSizes, slide.NNodes, slideIndex);
-
-        int expectedTensorLength = TensorShape.SavedLength(slide.NNodes, $"Slides[{slideIndex}].TensorValues");
-        ValidateFiniteVector(
-            slide.TensorValues,
-            expectedTensorLength,
-            $"Slides[{slideIndex}].TensorValues");
-
-        for (int localDim = 0; localDim < partitionGroup.Length; localDim++)
-        {
-            int parentDim = partitionGroup[localDim];
-            if (slide.NNodes[localDim] != parent.NNodes[parentDim])
-                throw new InvalidDataException(
-                    $"Slides[{slideIndex}].NNodes[{localDim}]={slide.NNodes[localDim]} does not match " +
-                    $"NNodes[{parentDim}]={parent.NNodes[parentDim]}.");
-
-            double slideLo = slide.Domain[localDim][0];
-            double slideHi = slide.Domain[localDim][1];
-            double parentLo = parent.Domain[parentDim][0];
-            double parentHi = parent.Domain[parentDim][1];
-            if (slideLo != parentLo || slideHi != parentHi)
-                throw new InvalidDataException(
-                    $"Slides[{slideIndex}].Domain[{localDim}] does not match Domain[{parentDim}].");
-        }
-    }
-
-    private static void ValidatePartitionForLoad(int[][]? partition, int numDimensions)
-    {
-        if (partition is null)
-            throw new InvalidDataException("Partition must be present.");
-
-        var allDims = new List<int>();
-        for (int i = 0; i < partition.Length; i++)
-        {
-            int[] group = partition[i]
-                ?? throw new InvalidDataException($"Partition[{i}] must be present.");
-            allDims.AddRange(group);
-        }
-
-        allDims.Sort();
-        var expected = Enumerable.Range(0, numDimensions).ToArray();
-        if (!allDims.SequenceEqual(expected))
-        {
-            throw new InvalidDataException(
-                $"Partition must cover all dimensions 0..{numDimensions - 1} exactly once. " +
-                $"Got dimensions: [{string.Join(", ", allDims)}]");
-        }
-    }
-
-    private static void ValidateDomain(double[][]? domain, int numDimensions, string name)
-    {
-        if (domain is null)
-            throw new InvalidDataException($"{name} must be present.");
-        if (domain.Length != numDimensions)
-            throw new InvalidDataException($"{name} has length {domain.Length}, expected {numDimensions}.");
-
-        for (int i = 0; i < numDimensions; i++)
-        {
-            double[] bounds = domain[i]
-                ?? throw new InvalidDataException($"{name}[{i}] must be present.");
-            if (bounds.Length != 2)
-                throw new InvalidDataException($"{name}[{i}] must contain exactly two bounds.");
-            if (!double.IsFinite(bounds[0]) || !double.IsFinite(bounds[1]))
-                throw new InvalidDataException($"{name}[{i}] bounds must be finite.");
-            if (bounds[0] >= bounds[1])
-                throw new InvalidDataException($"{name}[{i}] lower bound must be less than upper bound.");
-        }
-    }
-
-    private static void ValidatePositiveVector(int[]? values, int expectedLength, string name)
-    {
-        if (values is null)
-            throw new InvalidDataException($"{name} must be present.");
-        if (values.Length != expectedLength)
-            throw new InvalidDataException($"{name} has length {values.Length}, expected {expectedLength}.");
-
-        for (int i = 0; i < values.Length; i++)
-            if (values[i] <= 0)
-                throw new InvalidDataException($"{name}[{i}] must be positive, got {values[i]}.");
-    }
-
-    private static void ValidateFiniteVector(double[]? values, int expectedLength, string name)
-    {
-        if (values is null)
-            throw new InvalidDataException($"{name} must be present.");
-        if (values.Length != expectedLength)
-            throw new InvalidDataException($"{name} has length {values.Length}, expected {expectedLength}.");
-
-        for (int i = 0; i < values.Length; i++)
-            if (!double.IsFinite(values[i]))
-                throw new InvalidDataException($"{name}[{i}] must be finite.");
-    }
-
-    private static void ValidateApproxVectorArray(double[][]? arrays, int[] nNodes, string name)
-    {
-        if (arrays is null)
-            throw new InvalidDataException($"{name} must be present.");
-        if (arrays.Length != nNodes.Length)
-            throw new InvalidDataException($"{name} has length {arrays.Length}, expected {nNodes.Length}.");
-
-        for (int i = 0; i < arrays.Length; i++)
-            ValidateFiniteVector(arrays[i], nNodes[i], $"{name}[{i}]");
-    }
-
-    private static void ValidateDiffMatrices(
-        double[][]? matrices, int[][]? matrixSizes, int[] nNodes, int slideIndex)
-    {
-        string matrixName = $"Slides[{slideIndex}].DiffMatrices";
-        string sizeName = $"Slides[{slideIndex}].DiffMatrixSizes";
-        if (matrices is null)
-            throw new InvalidDataException($"{matrixName} must be present.");
-        if (matrixSizes is null)
-            throw new InvalidDataException($"{sizeName} must be present.");
-        if (matrices.Length != nNodes.Length)
-            throw new InvalidDataException($"{matrixName} has length {matrices.Length}, expected {nNodes.Length}.");
-        if (matrixSizes.Length != nNodes.Length)
-            throw new InvalidDataException($"{sizeName} has length {matrixSizes.Length}, expected {nNodes.Length}.");
-
-        for (int i = 0; i < nNodes.Length; i++)
-        {
-            int[] size = matrixSizes[i]
-                ?? throw new InvalidDataException($"{sizeName}[{i}] must be present.");
-            if (size.Length != 2)
-                throw new InvalidDataException($"{sizeName}[{i}] must contain exactly two dimensions.");
-            if (size[0] != nNodes[i] || size[1] != nNodes[i])
-                throw new InvalidDataException(
-                    $"{sizeName}[{i}] must equal [{nNodes[i]},{nNodes[i]}], got [{string.Join(",", size)}].");
-
-            int expectedLength = TensorShape.SavedLength(size, $"{matrixName}[{i}]");
-            ValidateFiniteVector(matrices[i], expectedLength, $"{matrixName}[{i}]");
-        }
-    }
-
-    private static void ValidateDerivativeRegistry(
-        int[][]? registeredDerivativeOrders,
-        int numDimensions,
-        int maxDerivativeOrder)
-    {
-        if (registeredDerivativeOrders is null) return;
-
-        for (int i = 0; i < registeredDerivativeOrders.Length; i++)
-        {
-            int[] orders = registeredDerivativeOrders[i]
-                ?? throw new InvalidDataException($"RegisteredDerivativeOrders[{i}] must be present.");
-            if (orders.Length != numDimensions)
-                throw new InvalidDataException(
-                    $"RegisteredDerivativeOrders[{i}] has length {orders.Length}, expected {numDimensions}.");
-            for (int j = 0; j < orders.Length; j++)
-            {
-                if (orders[j] < 0)
-                    throw new InvalidDataException(
-                        $"RegisteredDerivativeOrders[{i}][{j}] must be non-negative, got {orders[j]}.");
-                if (orders[j] > maxDerivativeOrder)
-                    throw new InvalidDataException(
-                        $"RegisteredDerivativeOrders[{i}][{j}]={orders[j]} exceeds MaxDerivativeOrder {maxDerivativeOrder}.");
-            }
-        }
-    }
 
     // ------------------------------------------------------------------
     // Internal factory for arithmetic operators
@@ -1838,35 +1584,19 @@ public class ChebyshevSlider
     // Serialization state classes
     // ------------------------------------------------------------------
 
-    internal class SliderSerializationState
+    internal class SliderSerializationState : Internal.SavedModel
     {
         public string Type { get; set; } = "ChebyshevSlider";
-        public int NumDimensions { get; set; }
-        public double[][] Domain { get; set; } = Array.Empty<double[]>();
-        public int[] NNodes { get; set; } = Array.Empty<int>();
-        public int MaxDerivativeOrder { get; set; } = 2;
-        public int[][] Partition { get; set; } = Array.Empty<int[]>();
-        public double[] PivotPoint { get; set; } = Array.Empty<double>();
+        public int[][] Partition { get; set; } = [];
+        public double[] PivotPoint { get; set; } = [];
         public double PivotValue { get; set; }
-        public double BuildTime { get; set; }
-        public SlideState[] Slides { get; set; } = Array.Empty<SlideState>();
-        // v0.8.0 ergonomics fields (absent in pre-v0.8.0 JSON; null == not set)
-        public string? Descriptor { get; set; }
-        public string? ConstructorType { get; set; }
-        public int[][]? RegisteredDerivativeOrders { get; set; }
+        public SlideState[] Slides { get; set; } = [];
     }
 
+    /// <summary>A saved slide. Its grid follows from the partition.</summary>
     internal class SlideState
     {
-        public int NumDimensions { get; set; }
-        public double[][] Domain { get; set; } = Array.Empty<double[]>();
-        public int[] NNodes { get; set; } = Array.Empty<int>();
-        public int MaxDerivativeOrder { get; set; } = 2;
-        public double[][] NodeArrays { get; set; } = Array.Empty<double[]>();
-        public double[] TensorValues { get; set; } = Array.Empty<double>();
-        public double[][] Weights { get; set; } = Array.Empty<double[]>();
-        public double[][] DiffMatrices { get; set; } = Array.Empty<double[]>();
-        public int[][] DiffMatrixSizes { get; set; } = Array.Empty<int[]>();
+        public double[] TensorValues { get; set; } = [];
         public double BuildTime { get; set; }
         public int NEvaluations { get; set; }
     }

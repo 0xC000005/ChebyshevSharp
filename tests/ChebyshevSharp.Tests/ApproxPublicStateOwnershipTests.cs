@@ -256,10 +256,7 @@ public class ApproxPublicStateOwnershipTests
           "Domain": [[-1.0, 1.0]],
           "NNodes": [2],
           "MaxDerivativeOrder": 2,
-          "NodeArrays": [[-0.5, 0.5]],
           "TensorValues": [1.0, 2.0],
-          "Weights": [[-1.0, 1.0]],
-          "DiffMatrices": [[0.0, 0.0, 0.0, 0.0]],
           "SpecialPoints": [[0.0]]
         }
         """;

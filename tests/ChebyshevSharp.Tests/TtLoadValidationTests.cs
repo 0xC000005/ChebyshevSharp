@@ -29,13 +29,12 @@ public class TtLoadValidationTests
             yield return Case("non-positive max rank", s => s.MaxRank = 0);
             yield return Case("negative tolerance", s => s.Tolerance = -1e-6);
             yield return Case("negative max sweeps", s => s.MaxSweeps = -1);
-            yield return Case("negative build time", s => s.BuildTime = -1.0);
-            yield return Case("negative build eval count", s => s.TotalBuildEvals = -1);
             yield return Case("negative max derivative order", s => s.MaxDerivativeOrder = -1);
             yield return Case("null ranks", s => s.TtRanks = null);
             yield return Case("short ranks", s => s.TtRanks = new[] { 1, 1 });
             yield return Case("non-positive rank", s => s.TtRanks![1] = 0);
             yield return Case("bad rank endpoints", s => s.TtRanks![0] = 2);
+            yield return Case("missing dim order", s => s.DimOrder = null);
             yield return Case("short dim order", s => s.DimOrder = new[] { 0 });
             yield return Case("duplicate dim order", s => s.DimOrder = new[] { 0, 0 });
             yield return Case("out-of-range dim order", s => s.DimOrder = new[] { 0, 2 });
@@ -54,6 +53,12 @@ public class TtLoadValidationTests
             yield return Case("core rank mismatch", s => s.Cores![1].RLeft = 3);
             yield return Case("core node mismatch", s => s.Cores![0].NNodes = 3);
             yield return Case("null core data", s => s.Cores![0].Data = null);
+            yield return Case("rank shared by two cores is zero", s =>
+            {
+                s.TtRanks![1] = 0;
+                s.Cores![0].RRight = s.Cores[1].RLeft = 0;
+                s.Cores[0].Data = s.Cores[1].Data = [];
+            });
             yield return Case("wrong core data length", s => s.Cores![0].Data = new[] { 1.0, 2.0 });
             yield return Case("oversized core shape", MakeOversizedCoreShape);
         }
@@ -85,7 +90,6 @@ public class TtLoadValidationTests
 
     private static State ValidState() => new()
     {
-        Version = "0.0.0-test",
         NumDimensions = 2,
         Domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
         NNodes = new[] { 2, 2 },
@@ -125,7 +129,6 @@ public class TtLoadValidationTests
 
     private sealed class State
     {
-        public string? Version { get; set; }
         public int NumDimensions { get; set; }
         public double[][]? Domain { get; set; }
         public int[]? NNodes { get; set; }

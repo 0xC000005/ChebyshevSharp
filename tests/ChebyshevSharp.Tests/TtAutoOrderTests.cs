@@ -162,7 +162,7 @@ public class TestReorder
 }
 
 // ======================================================================
-// TestWithAutoOrder + TestJsonMigration (Phase 6 Task 10)
+// TestWithAutoOrder + TestDimOrderJson
 // ======================================================================
 
 public class TestWithAutoOrder
@@ -238,7 +238,7 @@ public class TestWithAutoOrder
     }
 }
 
-public class TestJsonMigrationDimOrder
+public class TestDimOrderJson
 {
     [Fact]
     public void Test_save_writes_jsonversion_2_and_dimorder()
@@ -277,21 +277,6 @@ public class TestJsonMigrationDimOrder
             Assert.Equal(perm, loaded.DimOrder);
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
-    }
-
-    [Fact]
-    public void Test_load_v0_9_0_fixture_backfills_identity()
-    {
-        // The fixture file is committed at tests/ChebyshevSharp.Tests/fixtures/v0.9.0_sin3d_tt.json.
-        // It was saved with v0.9.0 (no JsonVersion or DimOrder fields).
-        // Load must succeed and DimOrder must default to identity [0, 1, 2].
-        string fixturePath = Path.Combine(
-            AppContext.BaseDirectory,
-            "..", "..", "..", "..", "..", "tests", "ChebyshevSharp.Tests", "fixtures",
-            "v0.9.0_sin3d_tt.json");
-        var loaded = ChebyshevTT.Load(fixturePath);
-        Assert.Equal(new[] { 0, 1, 2 }, loaded.DimOrder);
-        Assert.Equal(3, loaded.NumDimensions);
     }
 
     [Fact]

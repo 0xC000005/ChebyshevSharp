@@ -509,48 +509,7 @@ public class TensorTrainCoverageTests
         {
             // Write a non-TT JSON file (e.g. a ChebyshevApproximation save)
             File.WriteAllText(path, "{\"NotAChebyshevTT\": true}");
-            Assert.Throws<InvalidOperationException>(() => ChebyshevTT.LoadStrict(path));
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
-
-    [Fact]
-    public void Test_Version_Mismatch_Warning()
-    {
-        var tt = TestFixtures.TtSin3D;
-        string path = Path.GetTempFileName();
-        try
-        {
-            tt.Save(path);
-            // Manipulate the JSON to change the version
-            string json = File.ReadAllText(path);
-            json = json.Replace(
-                "\"Version\":",
-                "\"Version\":\"0.0.0-fake\",\"OrigVersion\":");
-            // Actually, let's just replace the version value
-            // The saved version will be the assembly version; replace it with "0.0.0-fake"
-            var doc = System.Text.Json.JsonDocument.Parse(json);
-            using var ms = new MemoryStream();
-            using var writer = new System.Text.Json.Utf8JsonWriter(ms);
-            writer.WriteStartObject();
-            foreach (var prop in doc.RootElement.EnumerateObject())
-            {
-                if (prop.Name == "Version")
-                    writer.WriteString("Version", "0.0.0-fake");
-                else
-                    prop.WriteTo(writer);
-            }
-            writer.WriteEndObject();
-            writer.Flush();
-            string modifiedJson = System.Text.Encoding.UTF8.GetString(ms.ToArray());
-            File.WriteAllText(path, modifiedJson);
-
-            var loaded = ChebyshevTT.Load(path);
-            Assert.NotNull(loaded.LoadWarning);
-            Assert.Contains("0.0.0-fake", loaded.LoadWarning);
+            Assert.Throws<InvalidDataException>(() => ChebyshevTT.Load(path));
         }
         finally
         {

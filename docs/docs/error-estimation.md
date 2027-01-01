@@ -16,7 +16,7 @@ Adaptive builds also check the function between nodes. The reported estimate
 includes the observed validation error, which can be much larger than the
 coefficient tail on an under-resolved grid. Dense `Clone()` preserves this
 estimate. JSON saves it for dense fits and for each adaptive spline piece.
-The portable binary format and older JSON files without the estimate can
+The portable binary format does not store the estimate, so those files can
 only recover the coefficient tail.
 Neither diagnostic bounds the error across the whole domain.
 

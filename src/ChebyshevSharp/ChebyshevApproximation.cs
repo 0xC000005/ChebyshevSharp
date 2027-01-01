@@ -686,21 +686,18 @@ public class ChebyshevApproximation
     {
         var state = new SerializationState
         {
+            JsonVersion = Internal.ModelFile.JsonVersion,
             NumDimensions = NumDimensions,
             Domain = _domain,
             NNodes = _nNodes,
             MaxDerivativeOrder = MaxDerivativeOrder,
-            NodeArrays = _nodeArrays,
             TensorValues = _tensorValues!,
-            Weights = _weights!,
-            DiffMatrices = _diffMatrices!.Select(Flatten2D).ToArray(),
             BuildTime = BuildTime,
             NEvaluations = NEvaluations,
             OriginalNNodes = OriginalNNodes,
             ErrorThreshold = ErrorThreshold,
             AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
             MaxN = MaxN,
-            Version = "0.8.0",
             Descriptor = _descriptor,
             SpecialPoints = _specialPoints,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
@@ -759,196 +756,42 @@ public class ChebyshevApproximation
                 $"call ChebyshevSpline.Load instead if class_tag={Internal.PcbFormat.ClassTagSpline}");
 
         var (domain, nNodes, tensor) = Internal.PcbFormat.ReadApproximationBody(r);
+        Internal.ModelFile.CheckMatrixSize([nNodes]);
         var obj = FromValues(tensor, domain.Length, domain, nNodes);
         obj._constructorType = "load";
         return obj;
     }
 
-    private static ChebyshevApproximation LoadJson(string path)
-    {
-        string json = File.ReadAllText(path);
-        var state = JsonSerializer.Deserialize<SerializationState>(json)
-            ?? throw new InvalidOperationException("Failed to deserialize");
-
-        ValidateJsonState(state);
-
-        var obj = new ChebyshevApproximation
+    private static ChebyshevApproximation LoadJson(string path) =>
+        Internal.ModelFile.LoadJson<SerializationState, ChebyshevApproximation>(path, state =>
         {
-            Function = null,
-            NumDimensions = state.NumDimensions,
-            _domain = state.Domain,
-            _nNodes = state.NNodes,
-            MaxDerivativeOrder = state.MaxDerivativeOrder ?? 2,
-            _nodeArrays = state.NodeArrays,
-            _tensorValues = state.TensorValues,
-            _weights = state.Weights,
-            BuildTime = state.BuildTime,
-            NEvaluations = state.NEvaluations,
-            _cachedErrorEstimate = state.AdaptiveErrorEstimate,
-        };
+            Internal.ModelFile.CheckMatrixSize([state.NNodes]);
+            var obj = FromValues(
+                state.TensorValues, state.NumDimensions, state.Domain, state.NNodes, state.MaxDerivativeOrder);
 
-        // Reconstruct diff matrices from flat arrays
-        obj._diffMatrices = new double[state.NumDimensions][,];
-        for (int d = 0; d < state.NumDimensions; d++)
-        {
-            int n = state.NNodes[d];
-            obj._diffMatrices[d] = Unflatten2D(state.DiffMatrices[d], n, n);
-        }
-
-
-        // v0.5.0 migration: OriginalNNodes / ErrorThreshold / MaxN may be absent in older files.
-        if (state.OriginalNNodes != null)
-            obj.OriginalNNodes = state.OriginalNNodes;
-        else
-            obj.OriginalNNodes = obj._nNodes.Select(n => (int?)n).ToArray();
-        obj.ErrorThreshold = state.ErrorThreshold;
-        obj.MaxN = state.MaxN ?? 64;
-
-        // v0.8.0 migration: Descriptor, SpecialPoints, RegisteredDerivativeOrders may be absent in older files.
-        obj._descriptor = state.Descriptor;
-        obj._specialPoints = state.SpecialPoints;
-        if (state.RegisteredDerivativeOrders != null)
-        {
-            foreach (var orders in state.RegisteredDerivativeOrders)
+            if (state.OriginalNNodes is { Length: > 0 } requested)
             {
-                var key = new Internal.TupleKey(orders);
-                int id = obj._registeredDerivativeOrders.Count;
-                obj._registeredDerivativeOrders.Add((int[])orders.Clone());
-                obj._derivativeIdRegistry[key] = id;
+                if (requested.Length != state.NumDimensions || requested.Any(n => n < 1))
+                    throw new ArgumentException("OriginalNNodes must be null or at least 1 for every dimension.");
+                obj.OriginalNNodes = requested;
             }
-        }
+            if (state.SpecialPoints is { } points &&
+                (points.Length != state.NumDimensions || points.Any(p => p is null || !p.All(double.IsFinite))))
+                throw new ArgumentException("SpecialPoints must hold finite values for every dimension.");
 
-        // ConstructorType is intentionally NOT restored from state — Load always sets "load".
-        obj._constructorType = "load";
-        obj._isConstructionFinished = true;
-
-        return obj;
-    }
-
-    private static void ValidateJsonState(SerializationState state)
-    {
-        int ndim = state.NumDimensions;
-        if (ndim < 1)
-            throw MalformedJson($"NumDimensions must be >= 1, got {ndim}");
-        int maxDerivativeOrder = state.MaxDerivativeOrder ?? 2;
-        if (maxDerivativeOrder < 0)
-            throw MalformedJson($"MaxDerivativeOrder must be non-negative, got {maxDerivativeOrder}");
-
-        RequireLength(state.Domain, ndim, nameof(SerializationState.Domain));
-        RequireLength(state.NNodes, ndim, nameof(SerializationState.NNodes));
-        RequireLength(state.NodeArrays, ndim, nameof(SerializationState.NodeArrays));
-        RequireLength(state.Weights, ndim, nameof(SerializationState.Weights));
-        RequireLength(state.DiffMatrices, ndim, nameof(SerializationState.DiffMatrices));
-
-        int total = 1;
-        for (int d = 0; d < ndim; d++)
-        {
-            double[] domain = state.Domain[d]
-                ?? throw MalformedJson($"Domain[{d}] must not be null");
-            if (domain.Length != 2)
-                throw MalformedJson($"Domain[{d}] must have length 2, got {domain.Length}");
-            if (!double.IsFinite(domain[0]) || !double.IsFinite(domain[1]) || domain[0] >= domain[1])
-                throw MalformedJson($"Domain[{d}] must contain finite bounds with lo < hi");
-
-            int n = state.NNodes[d];
-            if (n < 1)
-                throw MalformedJson($"NNodes[{d}] must be >= 1, got {n}");
-            total = CheckedJsonProduct(total, n, "prod(NNodes)");
-
-            RequireFiniteLength(state.NodeArrays[d], n, $"NodeArrays[{d}]");
-            RequireFiniteLength(state.Weights[d], n, $"Weights[{d}]");
-            RequireFiniteLength(
-                state.DiffMatrices[d],
-                CheckedJsonProduct(n, n, $"DiffMatrices[{d}] size"),
-                $"DiffMatrices[{d}]");
-        }
-
-        RequireFiniteLength(state.TensorValues, total, nameof(SerializationState.TensorValues));
-
-        if (state.OriginalNNodes != null)
-        {
-            if (state.OriginalNNodes.Length != 0)
-                RequireLength(state.OriginalNNodes, ndim, nameof(SerializationState.OriginalNNodes));
-            for (int d = 0; d < state.OriginalNNodes.Length; d++)
-            {
-                int? n = state.OriginalNNodes[d];
-                if (n.HasValue && n.Value < 1)
-                    throw MalformedJson($"OriginalNNodes[{d}] must be null or >= 1, got {n.Value}");
-            }
-        }
-
-        if (state.SpecialPoints != null)
-        {
-            RequireLength(state.SpecialPoints, ndim, nameof(SerializationState.SpecialPoints));
-            for (int d = 0; d < state.SpecialPoints.Length; d++)
-                RequireFiniteArray(state.SpecialPoints[d], $"SpecialPoints[{d}]");
-        }
-
-        ValidateDerivativeRegistry(state.RegisteredDerivativeOrders, ndim, maxDerivativeOrder);
-    }
-
-    private static void ValidateDerivativeRegistry(
-        int[][]? registeredDerivativeOrders,
-        int numDimensions,
-        int maxDerivativeOrder)
-    {
-        if (registeredDerivativeOrders is null) return;
-
-        for (int i = 0; i < registeredDerivativeOrders.Length; i++)
-        {
-            int[]? orders = registeredDerivativeOrders[i];
-            RequireLength(
-                orders,
-                numDimensions,
-                $"{nameof(SerializationState.RegisteredDerivativeOrders)}[{i}]");
-            for (int j = 0; j < orders!.Length; j++)
-            {
-                if (orders[j] < 0)
-                    throw MalformedJson(
-                        $"{nameof(SerializationState.RegisteredDerivativeOrders)}[{i}][{j}] must be non-negative, got {orders[j]}");
-                if (orders[j] > maxDerivativeOrder)
-                    throw MalformedJson(
-                        $"{nameof(SerializationState.RegisteredDerivativeOrders)}[{i}][{j}]={orders[j]} exceeds MaxDerivativeOrder {maxDerivativeOrder}");
-            }
-        }
-    }
-
-    private static void RequireLength<T>(T[]? values, int expected, string name)
-    {
-        if (values == null)
-            throw MalformedJson($"{name} must not be null");
-        if (values.Length != expected)
-            throw MalformedJson($"{name} length {values.Length} does not match NumDimensions {expected}");
-    }
-
-    private static void RequireFiniteLength(double[]? values, int expected, string name)
-    {
-        RequireLength(values, expected, name);
-        RequireFiniteArray(values!, name);
-    }
-
-    private static void RequireFiniteArray(double[]? values, string name)
-    {
-        if (values == null)
-            throw MalformedJson($"{name} must not be null");
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (!double.IsFinite(values[i]))
-                throw MalformedJson($"{name}[{i}] must be finite");
-        }
-    }
-
-    private static int CheckedJsonProduct(int a, int b, string name)
-    {
-        try { return checked(a * b); }
-        catch (OverflowException)
-        {
-            throw MalformedJson($"{name} overflows int");
-        }
-    }
-
-    private static InvalidDataException MalformedJson(string message)
-        => new($"Malformed ChebyshevApproximation JSON: {message}");
+            obj.BuildTime = state.BuildTime;
+            obj.NEvaluations = state.NEvaluations;
+            obj._cachedErrorEstimate = state.AdaptiveErrorEstimate;
+            obj.ErrorThreshold = state.ErrorThreshold;
+            obj.MaxN = state.MaxN;
+            obj._descriptor = state.Descriptor;
+            obj._specialPoints = state.SpecialPoints;
+            Internal.ModelFile.RestoreDerivatives(
+                state.RegisteredDerivativeOrders, state.NumDimensions, state.MaxDerivativeOrder,
+                obj._registeredDerivativeOrders, obj._derivativeIdRegistry);
+            obj._constructorType = "load";
+            return obj;
+        });
 
     // ------------------------------------------------------------------
     // Static factories
@@ -1015,6 +858,7 @@ public class ChebyshevApproximation
         int maxDerivativeOrder = 2)
     {
         // Validation
+        ArgumentNullException.ThrowIfNull(tensorValues);
         ValidateFixedGridArguments(nameof(FromValues), numDimensions, domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
@@ -1572,27 +1416,6 @@ public class ChebyshevApproximation
         return slice;
     }
 
-    internal static double[] Flatten2D(double[,] matrix)
-    {
-        int rows = matrix.GetLength(0);
-        int cols = matrix.GetLength(1);
-        int flatLength = TensorShape.Length([rows, cols], nameof(Flatten2D));
-        double[] flat = new double[flatLength];
-        for (int i = 0; i < rows; i++)
-            for (int j = 0; j < cols; j++)
-                flat[i * cols + j] = matrix[i, j];
-        return flat;
-    }
-
-    internal static double[,] Unflatten2D(double[] flat, int rows, int cols)
-    {
-        double[,] matrix = new double[rows, cols];
-        for (int i = 0; i < rows; i++)
-            for (int j = 0; j < cols; j++)
-                matrix[i, j] = flat[i * cols + j];
-        return matrix;
-    }
-
     // ------------------------------------------------------------------
     // Metadata and workflow accessors
     // ------------------------------------------------------------------
@@ -1824,28 +1647,15 @@ public class ChebyshevApproximation
     // Serialization state
     // ------------------------------------------------------------------
 
-    internal class SerializationState
+    internal class SerializationState : Internal.SavedModel
     {
-        public int NumDimensions { get; set; }
-        public double[][] Domain { get; set; } = Array.Empty<double[]>();
-        public int[] NNodes { get; set; } = Array.Empty<int>();
-        public int? MaxDerivativeOrder { get; set; }
-        public double[][] NodeArrays { get; set; } = Array.Empty<double[]>();
-        public double[] TensorValues { get; set; } = Array.Empty<double>();
-        public double[][] Weights { get; set; } = Array.Empty<double[]>();
-        public double[][] DiffMatrices { get; set; } = Array.Empty<double[]>();
-        public double BuildTime { get; set; }
+        public double[] TensorValues { get; set; } = [];
         public int NEvaluations { get; set; }
         public int?[]? OriginalNNodes { get; set; }
         public double? ErrorThreshold { get; set; }
         public double? AdaptiveErrorEstimate { get; set; }
-        public int? MaxN { get; set; }
-        public string Version { get; set; } = "";
-        // v0.8.0 ergonomics fields (absent in pre-v0.8.0 JSON; null == not set)
-        public string? Descriptor { get; set; }
-        public string? ConstructorType { get; set; }
+        public int MaxN { get; set; } = 64;
         public double[][]? SpecialPoints { get; set; }
-        public int[][]? RegisteredDerivativeOrders { get; set; }
     }
 }
 

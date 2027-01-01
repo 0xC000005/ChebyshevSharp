@@ -1044,21 +1044,15 @@ public class TestSerializationEdgeCases
             numDimensions: "0",
             domain: "[]",
             nNodes: "[]",
-            nodeArrays: "[]",
-            tensorValues: "[]",
-            weights: "[]",
-            diffMatrices: "[]"));
+            tensorValues: "[]"));
 
         AssertMalformedApproxJson(MinimalApproxJson(domain: "[[-1.0]]"));
         AssertMalformedApproxJson(MinimalApproxJson(domain: "[[1e999, 1.0]]"));
         AssertMalformedApproxJson(MinimalApproxJson(domain: "[[1.0, -1.0]]"));
         AssertMalformedApproxJson(MinimalApproxJson(
             nNodes: "[0]",
-            nodeArrays: "[[]]",
-            tensorValues: "[]",
-            weights: "[[]]",
-            diffMatrices: "[[]]"));
-        AssertMalformedApproxJson(MinimalApproxJson(nodeArrays: "null"));
+            tensorValues: "[]"));
+        AssertMalformedApproxJson(MinimalApproxJson(tensorValues: "null"));
         AssertMalformedApproxJson(MinimalApproxJson(originalNNodes: "[0]"));
         AssertMalformedApproxJson(MinimalApproxJson(specialPoints: "[null]"));
         AssertMalformedApproxJson(MinimalApproxJson(maxDerivativeOrder: "-1"));
@@ -1095,26 +1089,11 @@ public class TestSerializationEdgeCases
         AssertMalformedApproxJson(MinimalApproxJson(specialPoints: "[[1e999]]"));
     }
 
-    [Fact]
-    public void Test_load_json_with_overflowing_matrix_size_throws_invalid_data()
-    {
-        string values = string.Join(",", Enumerable.Repeat("0.0", 50_000));
-        AssertMalformedApproxJson(MinimalApproxJson(
-            nNodes: "[50000]",
-            nodeArrays: $"[[{values}]]",
-            tensorValues: "[1.0]",
-            weights: $"[[{values}]]",
-            diffMatrices: "[[]]"));
-    }
-
     private static string MinimalApproxJson(
         string numDimensions = "1",
         string domain = "[[-1.0, 1.0]]",
         string nNodes = "[2]",
-        string nodeArrays = "[[-0.5, 0.5]]",
         string tensorValues = "[1.0, 2.0]",
-        string weights = "[[-1.0, 1.0]]",
-        string diffMatrices = "[[0.0, 0.0, 0.0, 0.0]]",
         string maxDerivativeOrder = "2",
         string? originalNNodes = null,
         string? specialPoints = null,
@@ -1126,10 +1105,7 @@ public class TestSerializationEdgeCases
           "Domain": {{domain}},
           "NNodes": {{nNodes}},
           "MaxDerivativeOrder": {{maxDerivativeOrder}},
-          "NodeArrays": {{nodeArrays}},
-          "TensorValues": {{tensorValues}},
-          "Weights": {{weights}},
-          "DiffMatrices": {{diffMatrices}}{{OptionalJsonProperty("OriginalNNodes", originalNNodes)}}{{OptionalJsonProperty("SpecialPoints", specialPoints)}}{{OptionalJsonProperty("RegisteredDerivativeOrders", registeredDerivativeOrders)}}
+          "TensorValues": {{tensorValues}}{{OptionalJsonProperty("OriginalNNodes", originalNNodes)}}{{OptionalJsonProperty("SpecialPoints", specialPoints)}}{{OptionalJsonProperty("RegisteredDerivativeOrders", registeredDerivativeOrders)}}
         }
         """;
     }
