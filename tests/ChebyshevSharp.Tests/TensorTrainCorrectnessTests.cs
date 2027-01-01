@@ -287,7 +287,6 @@ public class TensorTrainCorrectnessTests
 
     [Theory]
     [InlineData("svd", "TT-SVD")]
-    [InlineData("als", "TT-ALS")]
     public void Full_Tensor_Build_Methods_Throw_Clear_Overflow_When_Grid_Exceeds_Int(string method, string caller)
     {
         var tt = new ChebyshevTT(
@@ -305,7 +304,6 @@ public class TensorTrainCorrectnessTests
 
     [Theory]
     [InlineData("svd", "TT-SVD")]
-    [InlineData("als", "TT-ALS")]
     public void Full_Tensor_Build_Methods_Throw_Clear_Overflow_When_Grid_Exceeds_Long(string method, string caller)
     {
         const int dim = 5;

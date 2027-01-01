@@ -176,44 +176,9 @@ public class TestWithAutoOrder
         var tt = ChebyshevTT.WithAutoOrder(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 5, maxSweeps: 3,
-            nTrials: 3, method: "greedy_swap");
+            nTrials: 3);
         Assert.Equal(3, tt.DimOrder.Length);
         Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt.DimOrder));
-    }
-
-    [Fact]
-    public void Test_greedy_swap_deterministic()
-    {
-        static double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
-        var tt1 = ChebyshevTT.WithAutoOrder(F, 3,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 6, 6, 6 }, nTrials: 3, method: "greedy_swap", seed: 42);
-        var tt2 = ChebyshevTT.WithAutoOrder(F, 3,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 6, 6, 6 }, nTrials: 3, method: "greedy_swap", seed: 99);
-        // greedy_swap ignores seed (deterministic); both runs produce same DimOrder.
-        Assert.Equal(tt1.DimOrder, tt2.DimOrder);
-    }
-
-    [Fact]
-    public void Test_random_with_seed_reproducible()
-    {
-        static double F(double[] p) => p[0] * p[1] + p[2];
-        var tt1 = ChebyshevTT.WithAutoOrder(F, 3,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 6, 6, 6 }, nTrials: 3, method: "random", seed: 42);
-        var tt2 = ChebyshevTT.WithAutoOrder(F, 3,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 6, 6, 6 }, nTrials: 3, method: "random", seed: 42);
-        Assert.Equal(tt1.DimOrder, tt2.DimOrder);  // bit-exact for same seed.
-    }
-
-    [Fact]
-    public void Test_unknown_method_throws()
-    {
-        static double F(double[] p) => p[0];
-        Assert.Throws<ArgumentException>(() => ChebyshevTT.WithAutoOrder(F, 1,
-            new[] { new[] { 0.0, 1.0 } }, new[] { 5 }, method: "wat"));
     }
 
     [Fact]
@@ -232,7 +197,7 @@ public class TestWithAutoOrder
         static double F(double[] p) => Math.Sin(p[0]) + Math.Cos(p[1]);
         var tt = ChebyshevTT.WithAutoOrder(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 8, 8 }, nTrials: 2, method: "greedy_swap");
+            new[] { 8, 8 }, nTrials: 2);
         var pt = new[] { 0.3, -0.4 };
         TestFixtures.AssertClose(F(pt), tt.Eval(pt), rtol: 1e-3, atol: 1e-3);
     }

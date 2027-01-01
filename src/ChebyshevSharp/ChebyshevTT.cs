@@ -11,7 +11,7 @@ namespace ChebyshevSharp;
 /// Chebyshev interpolation in Tensor Train (TT) format.
 /// Useful when the dense tensor grid is too large but the sampled tensor has
 /// low numerical TT rank. The default TT-Cross build path samples adaptively;
-/// TT-SVD and ALS are dense-grid alternatives for intentionally small grids.
+/// TT-SVD is a dense-grid alternative for intentionally small grids.
 /// </summary>
 public class ChebyshevTT
 {
@@ -45,11 +45,11 @@ public class ChebyshevTT
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
-    /// <summary>Warning if TT-Cross missed tolerance or ALS reached its rank cap.</summary>
+    /// <summary>Warning if TT-Cross missed tolerance.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
-    /// Build method that produced the current cores: <c>"cross"</c>, <c>"svd"</c>, or <c>"als"</c>.
+    /// Build method that produced the current cores: <c>"cross"</c> or <c>"svd"</c>.
     /// <c>null</c> before <see cref="Build"/> is called.
     /// </summary>
     public string? Method { get; private set; }
@@ -109,7 +109,7 @@ public class ChebyshevTT
     /// <param name="domain">Bounds [lo, hi] for each dimension.</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxRank">Maximum positive TT rank. Default is 10.</param>
-    /// <param name="tolerance">Finite positive convergence tolerance for TT-Cross/ALS. Default is 1e-6.</param>
+    /// <param name="tolerance">Finite positive convergence tolerance for TT-Cross. Default is 1e-6.</param>
     /// <param name="maxSweeps">Maximum positive number of TT-Cross sweeps. Default is 10.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support. Default is 2.</param>
     /// <param name="additionalData">Optional user data object stored for introspection via <see cref="GetAdditionalData"/>. NOT threaded through build calls (TT function signature has no data arg).</param>
@@ -232,14 +232,14 @@ public class ChebyshevTT
     /// Build TT approximation and convert to Chebyshev coefficient cores.
     /// </summary>
     /// <param name="verbose">If true, print build progress.</param>
-    /// <param name="seed">Random seed for TT-Cross/ALS initialization. The default, 0, makes builds repeatable. Null starts at random. Ignored for method="svd".</param>
-    /// <param name="method">"cross" (default), "svd", or "als".</param>
-    /// <exception cref="ArgumentException">If method is not "cross", "svd", or "als", or if the function returns NaN or Infinity at a sampled grid point.</exception>
+    /// <param name="seed">Random seed for TT-Cross. The default, 0, makes builds repeatable. Null starts at random. Ignored for method="svd".</param>
+    /// <param name="method">"cross" (default) or "svd".</param>
+    /// <exception cref="ArgumentException">If method is not "cross" or "svd", or if the function returns NaN or Infinity at a sampled grid point.</exception>
     /// <exception cref="InvalidOperationException">If this TT was loaded or created from values without the original function.</exception>
     public void Build(bool verbose = true, int? seed = 0, string method = "cross")
     {
-        if (method != "cross" && method != "svd" && method != "als")
-            throw new ArgumentException($"method must be 'cross', 'svd', or 'als', got '{method}'");
+        if (method != "cross" && method != "svd")
+            throw new ArgumentException($"method must be 'cross' or 'svd', got '{method}'");
         var function = GetRequiredFunction(nameof(Build));
         string? warning = null;
         CrossDiagnostics? diagnostics = null;
@@ -272,21 +272,10 @@ public class ChebyshevTT
             if (diagnostics.StopReason != "tolerance")
                 warning = $"TT-Cross stopped ({diagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
-        else if (method == "svd")
+        else
         {
             (valueCores, nEvals) = TensorTrainKernel.TtSvd(
                 finiteFunction, grids, _maxRank, _tolerance, verbose);
-        }
-        else  // method == "als"
-        {
-            if (verbose) Console.WriteLine("  Running TT-ALS...");
-            bool hitCap;
-            (valueCores, nEvals, hitCap) = TensorTrainKernel.AlsAdaptiveRank(
-                finiteFunction, grids, _maxRank, _tolerance, seed, verbose);
-            if (hitCap)
-                warning =
-                    $"maxRank={_maxRank} reached before ALS tolerance={_tolerance:e2} satisfied. " +
-                    "Increase maxRank or relax tolerance.";
         }
 
         // Step 3: Convert value cores to coefficient cores via DCT-II
@@ -1156,58 +1145,6 @@ public class ChebyshevTT
         return TensorTrainAlgebra.InnerProductCores(_coeffCores!, other._coeffCores!);
     }
 
-    /// <summary>
-    /// Refine the TT at its current rank via ALS sweeps. Works on any built TT
-    /// (from "cross", "svd", or "als"). Rank does not grow; only per-core
-    /// coefficients are refined.
-    /// </summary>
-    /// <param name="tolerance">Stop when inner-sweep relative change falls below this.</param>
-    /// <param name="maxIter">Maximum number of outer ALS sweeps.</param>
-    /// <param name="verbose">Print per-sweep residuals.</param>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called or if <c>Function</c> is null (loaded TT).</exception>
-    /// <exception cref="ArgumentException">If the function returns NaN or Infinity at a sampled grid point.</exception>
-    public void RunCompletion(double tolerance = 1e-8, int maxIter = 50, bool verbose = false)
-    {
-        CheckBuilt();
-        ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
-        ValidatePositiveInteger(maxIter, nameof(maxIter));
-        var function = GetRequiredFunction(nameof(RunCompletion));
-
-        // Convert coefficient cores back to value cores at Chebyshev Type I nodes.
-        var valueCores = new TensorTrainKernel.TtCore[_numDimensions];
-        for (int k = 0; k < _numDimensions; k++)
-            valueCores[k] = TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![k]);
-
-        // Rebuild the grids that Build() used.
-        var grids = new double[_numDimensions][];
-        for (int k = 0; k < _numDimensions; k++)
-            grids[k] = BarycentricKernel.MakeNodesForDim(_domain[k][0], _domain[k][1], _nNodes[k]);
-
-        var cache = new Dictionary<Internal.TupleKey, double>();
-
-        Func<int[], double> evalsAt = idx =>
-        {
-            var key = new Internal.TupleKey(idx);
-            if (!cache.TryGetValue(key, out double v))
-            {
-                var pt = new double[_numDimensions];
-                for (int i = 0; i < _numDimensions; i++) pt[i] = grids[i][idx[i]];
-                v = EvaluateFiniteFunction(function, pt, nameof(RunCompletion));
-                cache[key] = v;
-            }
-            return v;
-        };
-
-        TensorTrainKernel.AlsFixedRankSweep(
-            valueCores, evalsAt, _nNodes, tolerance: tolerance, maxIter: maxIter, verbose: verbose);
-
-        // Convert back to coefficient cores.
-        _coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
-        _cachedErrorEstimate = null;
-        for (int i = 0; i < _numDimensions; i++)
-            _ttRanks![i + 1] = _coeffCores[i].RRight;
-    }
-
     // ------------------------------------------------------------------
     // Static factories
     // ------------------------------------------------------------------
@@ -1233,7 +1170,7 @@ public class ChebyshevTT
 
     /// <summary>
     /// Build a TT directly from a precomputed dense tensor (skips function evaluation).
-    /// Uses TT-SVD for compression. The resulting TT cannot be rebuilt or completed
+    /// Uses TT-SVD for compression. The resulting TT cannot be rebuilt
     /// because no callable source function is attached.
     /// </summary>
     /// <param name="tensorValues">Flat row-major dense tensor of length Π nNodes.</param>
@@ -1885,7 +1822,7 @@ public class ChebyshevTT
     /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
     public bool IsConstructionFinished() => _built;
 
-    /// <summary>Returns one of: "clone" (if cloned), "cross"/"svd"/"als" (build method used), or "function" if not yet built.</summary>
+    /// <summary>Returns one of: "clone" (if cloned), "cross"/"svd" (build method used), or "function" if not yet built.</summary>
     public string GetConstructorType() => _constructorType ?? Method ?? "function";
 
     /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
@@ -2150,24 +2087,31 @@ public class ChebyshevTT
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Build a TT trying multiple dim orderings, returning the lowest-rank result.
-    /// TT-Cross compression depends on dim order; different orderings yield different
-    /// ranks for the same function.
+    /// Build a TT, looking for a dimension order that needs smaller ranks. Inputs that
+    /// interact should sit next to each other. This builds the given order, searches for a
+    /// better one on the finished model, and builds the best order it finds.
     /// </summary>
-    /// <param name="function">f(point) → double in the original (user) dim order.</param>
-    /// <param name="numDimensions">Number of input dimensions.</param>
-    /// <param name="domain">Bounds for each dimension in original order.</param>
-    /// <param name="numNodes">Node counts per dimension in original order.</param>
-    /// <param name="maxRank">Maximum positive TT rank passed to each trial. Default 10.</param>
-    /// <param name="tolerance">Finite positive convergence tolerance for each trial. Default 1e-6.</param>
-    /// <param name="maxSweeps">Maximum positive TT-Cross sweeps per trial. Default 10.</param>
-    /// <param name="additionalData">Stored on the result for introspection; not threaded into f.</param>
-    /// <param name="nTrials">Number of swap iterations / random samples. Default 5.</param>
-    /// <param name="method">"greedy_swap" (default, deterministic) or "random".</param>
-    /// <param name="seed">Seed for every trial build and for the orders tried by "random". The default, 0, makes results repeatable.</param>
-    /// <param name="progress">Optional per-sweep progress reporter (forwarded to each trial's Build).</param>
-    /// <param name="verbose">If true, print per-trial diagnostics.</param>
-    /// <returns>The lowest-total-rank TT among the tried permutations, with <c>DimOrder</c> set.</returns>
+    /// <param name="function">Source function in original-dim order.</param>
+    /// <param name="numDimensions">Number of dimensions.</param>
+    /// <param name="domain">Domain in original-dim order.</param>
+    /// <param name="numNodes">Node counts in original-dim order.</param>
+    /// <param name="maxRank">TT rank cap. Default 10.</param>
+    /// <param name="tolerance">Finite positive TT-Cross tolerance. Default 1e-6.</param>
+    /// <param name="maxSweeps">TT-Cross max sweeps. Default 10.</param>
+    /// <param name="additionalData">Optional data stored on the result.</param>
+    /// <param name="nTrials">Maximum passes over the dimensions. The search stops earlier when a pass finds nothing better. 0 keeps the given order. Default 5.</param>
+    /// <param name="seed">Seed for the builds. The default, 0, makes results repeatable.</param>
+    /// <param name="progress">Optional per-sweep progress reporter, passed to each build.</param>
+    /// <param name="verbose">If true, print each build's diagnostics.</param>
+    /// <returns>
+    /// The build that met <paramref name="tolerance"/> with the smaller ranks, with <c>DimOrder</c>
+    /// set. If neither met it, the one with the smaller residual, with <c>BuildWarning</c> set.
+    /// </returns>
+    /// <remarks>
+    /// The search does not call <paramref name="function"/>. There are two full builds at most.
+    /// When the given order misses <paramref name="tolerance"/>, there is also one with at most
+    /// four nodes per dimension and a higher rank limit.
+    /// </remarks>
     public static ChebyshevTT WithAutoOrder(
         Func<double[], double> function,
         int numDimensions,
@@ -2178,7 +2122,6 @@ public class ChebyshevTT
         int maxSweeps = 10,
         object? additionalData = null,
         int nTrials = 5,
-        string method = "greedy_swap",
         int? seed = 0,
         IProgress<int>? progress = null,
         bool verbose = false)
@@ -2190,91 +2133,110 @@ public class ChebyshevTT
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
         if (nTrials < 0)
             throw new ArgumentOutOfRangeException(nameof(nTrials), nTrials, "nTrials must be non-negative.");
-        if (method != "greedy_swap" && method != "random")
-            throw new ArgumentException(
-                $"unknown method: '{method}' (use 'greedy_swap' or 'random')", nameof(method));
 
-        ChebyshevTT BuildWith(int[] order)
+        ChebyshevTT BuildWith(int[] order, int[] counts, int rank)
         {
-            var permDomain = order.Select(d => domain[d]).ToArray();
-            var permNNodes = order.Select(d => numNodes[d]).ToArray();
-            // Permuted f: caller passes a point in PERMUTED order; map back to original.
-            Func<double[], double> permF = (point) =>
+            // The build passes points in the new order. Map them back to the caller's.
+            double Permuted(double[] point)
             {
-                var orig = new double[numDimensions];
-                for (int k = 0; k < numDimensions; k++) orig[order[k]] = point[k];
-                return function(orig);
-            };
-            var tt = new ChebyshevTT(permF, numDimensions, permDomain, permNNodes,
-                maxRank: maxRank, tolerance: tolerance, maxSweeps: maxSweeps,
+                var original = new double[numDimensions];
+                for (int k = 0; k < numDimensions; k++) original[order[k]] = point[k];
+                return function(original);
+            }
+            var tt = new ChebyshevTT(Permuted, numDimensions,
+                order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
+                maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
                 additionalData: additionalData, progress: progress);
             tt.Build(verbose: verbose, seed: seed);
             tt._dimOrder = (int[])order.Clone();
             return tt;
         }
 
-        int RankSum(ChebyshevTT t)
+        int[] given = Enumerable.Range(0, numDimensions).ToArray();
+        var first = BuildWith(given, numNodes, maxRank);
+        if (nTrials == 0 || numDimensions <= 2) return first;
+
+        // The ranks of a fit that missed tolerance are not reliable, so search a coarser
+        // model with more room instead.
+        var model = first.BuildWarning == null ? first
+            : BuildWith(given, numNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
+        int[] found = Sift(model, nTrials);
+        if (found.SequenceEqual(given)) return first;
+
+        var second = BuildWith(found, numNodes, maxRank);
+        bool better = (first.BuildWarning, second.BuildWarning) switch
         {
-            int sum = 0;
-            foreach (int r in t.TtRanks) sum += r;
-            return sum;
-        }
-
-        int[] canonical = Enumerable.Range(0, numDimensions).ToArray();
-        var bestTt = BuildWith(canonical);
-        int bestScore = RankSum(bestTt);
-
-        if (nTrials <= 0) return bestTt;
-
-        if (method == "greedy_swap")
-        {
-            bool improved = true;
-            int iter = 0;
-            while (improved && iter < nTrials)
-            {
-                improved = false;
-                var currentDimOrder = (int[])bestTt.DimOrder.Clone();   // capture ONCE per outer iter
-                for (int i = 0; i < numDimensions - 1; i++)
-                {
-                    var trial = (int[])currentDimOrder.Clone();          // same baseline every inner iter
-                    (trial[i], trial[i + 1]) = (trial[i + 1], trial[i]);
-                    var candidateTt = BuildWith(trial);
-                    int candidateScore = RankSum(candidateTt);
-                    if (candidateScore < bestScore)
-                    {
-                        bestTt = candidateTt;
-                        bestScore = candidateScore;
-                        improved = true;
-                        break;                                            // restart outer loop on first improvement
-                    }
-                }
-                iter++;
-            }
-        }
-        else  // method == "random"
-        {
-            var rng = seed.HasValue ? new Random(seed.Value) : new Random();
-            for (int t = 0; t < nTrials; t++)
-            {
-                // Fisher-Yates shuffle of canonical order.
-                var trial = (int[])canonical.Clone();
-                for (int i = numDimensions - 1; i > 0; i--)
-                {
-                    int j = rng.Next(i + 1);
-                    (trial[i], trial[j]) = (trial[j], trial[i]);
-                }
-                var candidateTt = BuildWith(trial);
-                int candidateScore = RankSum(candidateTt);
-                if (candidateScore < bestScore)
-                {
-                    bestTt = candidateTt;
-                    bestScore = candidateScore;
-                }
-            }
-        }
-
-        return bestTt;
+            (null, null) => second.TtRanks.Sum() < first.TtRanks.Sum(),
+            (null, _) => false,
+            (_, null) => true,
+            _ => Residual(second) < Residual(first),
+        };
+        return better ? second : first;
     }
+
+    private static double Residual(ChebyshevTT tt) =>
+        Math.Max(tt.CrossDiagnostics!.SelectionError, tt.CrossDiagnostics.VerificationError ?? 0);
+
+    /// <summary>
+    /// Find a dimension order with smaller ranks by sifting (Rudell, 1993): each pass moves
+    /// every dimension through all positions and keeps the best.
+    /// </summary>
+    private static int[] Sift(ChebyshevTT tt, int passes)
+    {
+        // Counting ranks below the model's own error would count noise.
+        double precision = Math.Max(tt._tolerance, 3 * Residual(tt));
+        int cap = checked(4 * tt._maxRank);
+        int last = tt._numDimensions - 1;
+
+        // Swaps positions left and left + 1, leaving the given state as it was.
+        SiftState Swap(SiftState state, int left)
+        {
+            var cores = (TensorTrainKernel.TtCore[])state.Cores.Clone();
+            var order = (int[])state.Order.Clone();
+            // Every core outside the pair must be orthogonal. The swap keeps it so.
+            for (int k = state.Center; k < left; k++)
+                (cores[k], cores[k + 1]) = TensorTrainKernel.OrthLeftCore(cores[k], cores[k + 1]);
+            for (int k = state.Center; k > left + 1; k--)
+                (cores[k - 1], cores[k]) = TensorTrainKernel.OrthRightCore(cores[k - 1], cores[k]);
+            var pair = TensorTrainAlgebra.TtSwapAdjacent(cores[left..(left + 2)], 0, cap, precision);
+            (cores[left], cores[left + 1]) = (pair[0], pair[1]);
+            (order[left], order[left + 1]) = (order[left + 1], order[left]);
+            return new SiftState(cores, order, left, cores.Sum(core => core.RRight));
+        }
+
+        var start = (TensorTrainKernel.TtCore[])tt._coeffCores!.Clone();
+        TensorTrainKernel.OrthRightSweep(start, 0);
+        var best = new SiftState(start, tt.DimOrder, 0, 0);
+        for (int left = 0; left < last; left++)  // Swap there and back, to drop ranks below the precision.
+            best = Swap(Swap(best, left), left);
+
+        for (int pass = 0; pass < passes; pass++)
+        {
+            int size = best.Size;
+            for (int dim = 0; dim <= last; dim++)
+            {
+                var origin = best;
+                int position = Array.IndexOf(origin.Order, dim);
+                var moved = origin;
+                for (int left = position - 1; left >= 0; left--)
+                {
+                    moved = Swap(moved, left);
+                    if (moved.Size < best.Size) best = moved;
+                }
+                moved = origin;
+                for (int left = position; left < last; left++)
+                {
+                    moved = Swap(moved, left);
+                    if (moved.Size < best.Size) best = moved;
+                }
+            }
+            if (best.Size == size) break;
+        }
+        return best.Order;
+    }
+
+    /// <summary>A reordered chain whose cores are orthogonal except the one at <c>Center</c>.</summary>
+    private sealed record SiftState(TensorTrainKernel.TtCore[] Cores, int[] Order, int Center, int Size);
 
     // ------------------------------------------------------------------
     // Clone

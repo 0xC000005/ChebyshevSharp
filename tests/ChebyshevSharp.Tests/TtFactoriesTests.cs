@@ -128,8 +128,8 @@ public class FromValuesTests
         var dense = new double[16];
         var tt = ChebyshevTT.FromValues(dense, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
-        // Loaded/factory-built TTs cannot do RunCompletion (Function == null).
-        Assert.Throws<InvalidOperationException>(() => tt.RunCompletion());
+        // Loaded/factory-built TTs cannot be rebuilt (Function == null).
+        Assert.Throws<InvalidOperationException>(() => tt.Build(verbose: false));
     }
 
     [Fact]

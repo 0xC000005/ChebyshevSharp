@@ -17,8 +17,7 @@ public class TtDimOrderClusterTests
             new[] { 8, 8, 8 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: seed,
-            method: "greedy_swap");
+            seed: seed);
     }
 
     [Fact]
@@ -77,8 +76,7 @@ public class TtDimOrderClusterTests
             new[] { 6, 6, 6 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         double[] flat = tt.GetEvaluationPoints();
         int n = tt.GetNumEvaluationPoints();
@@ -309,8 +307,7 @@ public class TtDimOrderClusterTests
             new[] { 6, 6 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         // Full integration of x + y over [-1,1]^2 = 0.
         double result = (double)tt.Integrate();
@@ -327,8 +324,7 @@ public class TtDimOrderClusterTests
             new[] { 6, 6 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         // ∫ (x + 2y) dx from -1 to 1 = (x²/2 + 2yx) | -1 to 1 = 0 + 4y = 4y.
         // Result is a 1-D TT in dim 1.

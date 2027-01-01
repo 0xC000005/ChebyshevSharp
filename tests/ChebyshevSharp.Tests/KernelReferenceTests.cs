@@ -89,7 +89,9 @@ public class KernelReferenceTests
         // Outer product [1, 2] x [3, 0]. Against [1, 2] x [3, 4] the common
         // first factor cancels in the Frobenius ratio, giving 4/5.
         TensorTrainKernel.TtCore[] cores = [new(1, 2, 1, [1, 2]), new(1, 2, 1, [3, 0])];
-        double Residual() => TensorTrainKernel.GridResidual(cores, [3, 4, 6, 8], [2, 2]);
+        double[] target = [3, 4, 6, 8];
+        double Residual() => Math.Sqrt(TensorTrainKernel.ReconstructDense(cores, [2, 2])
+            .Zip(target, (x, y) => (x - y) * (x - y)).Sum() / target.Sum(y => y * y));
         Assert.Equal(0.8, Residual(), 12);
         TensorTrainKernel.OrthLeftSweep(cores, 1);
         Assert.Equal(0.8, Residual(), 12);

@@ -255,8 +255,8 @@ their class:
 - **Serialization** -- `Save()`, `Load()`
 - **Error estimation** -- `ErrorEstimate()`
 
-Methods that require the original callable function, such as `Build()` or TT
-`RunCompletion()`, are not available on `FromValues()` results.
+Methods that require the original callable function, such as `Build()`, are
+not available on `FromValues()` results.
 
 > **Note:** `ChebyshevSlider` does **not** support `Nodes()` or `FromValues()`.
 > The sliding technique builds a separate low-dimensional interpolant for each

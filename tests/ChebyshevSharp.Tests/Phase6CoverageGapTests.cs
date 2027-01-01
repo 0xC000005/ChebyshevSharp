@@ -9,8 +9,7 @@ namespace ChebyshevSharp.Tests;
 // Targets reachable Phase 6-added lines that the original tests miss:
 //   - Sensitivity.cs NaN/Inf guard in ComputeSobolFromCoeffs.
 //   - TensorTrainAlgebra.TtSwapAdjacent's tolerance==0 else branch.
-//   - WithAutoOrder greedy_swap improving-permutation branch.
-//   - WithAutoOrder random method's improving-permutation branch.
+//   - WithAutoOrder improving-permutation branch.
 //   - ChebyshevTT.Clone deriv-id registry copy and _dimOrder copy.
 //   - ChebyshevSpline.SobolIndices unbuilt guard for various unbuilt states.
 //   - AutoKnots scan with all-zero finite-difference (constant-shaped function).
@@ -73,30 +72,13 @@ public class TestWithAutoOrderImprovingPermutation
     private static double F(double[] p) => Math.Sin(p[0] * p[2]) + Math.Cos(p[1]);
 
     [Fact]
-    public void Test_greedy_swap_finds_improving_permutation()
+    public void Test_finds_improving_permutation()
     {
-        // greedy_swap branch at ChebyshevTT.cs:2048-2059 fires when an adjacent transposition
-        // strictly reduces total rank.
         var tt = ChebyshevTT.WithAutoOrder(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12, 12 }, maxRank: 8, maxSweeps: 5,
-            nTrials: 5, method: "greedy_swap");
+            nTrials: 5);
         // Must be a valid permutation; result is fully functional.
-        Assert.Equal(3, tt.NumDimensions);
-        Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt.DimOrder));
-        var pt = new[] { 0.3, 0.4, -0.5 };
-        TestFixtures.AssertClose(F(pt), tt.Eval(pt), rtol: 1e-3, atol: 1e-3);
-    }
-
-    [Fact]
-    public void Test_random_method_finds_improving_permutation()
-    {
-        // random branch at ChebyshevTT.cs:2065-2078 fires when a random shuffle
-        // produces a lower-rank build than canonical.
-        var tt = ChebyshevTT.WithAutoOrder(F, 3,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 12, 12, 12 }, maxRank: 8, maxSweeps: 5,
-            nTrials: 10, method: "random", seed: 42);
         Assert.Equal(3, tt.NumDimensions);
         Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt.DimOrder));
         var pt = new[] { 0.3, 0.4, -0.5 };
@@ -234,9 +216,9 @@ public class TestWithAutoOrderNullSeedDeterminism
 
         // Two explicit-seed=42 calls must be bit-identical (shuffle + inner builds both seeded).
         var tt1 = ChebyshevTT.WithAutoOrder(F, 3, domain, nNodes,
-            nTrials: 3, method: "random", seed: 42);
+            nTrials: 3, seed: 42);
         var tt2 = ChebyshevTT.WithAutoOrder(F, 3, domain, nNodes,
-            nTrials: 3, method: "random", seed: 42);
+            nTrials: 3, seed: 42);
 
         Assert.Equal(tt1.DimOrder, tt2.DimOrder);
         Assert.Equal(new HashSet<int> { 0, 1, 2 }, new HashSet<int>(tt1.DimOrder));

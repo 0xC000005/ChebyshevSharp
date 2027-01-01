@@ -14,9 +14,10 @@ and nullable entries in `nNodes`.
 
 ## ChebyshevSpline.AutoKnots
 
-`AutoKnots` builds a `ChebyshevSpline` after scanning each dimension for
-second-difference spikes with the other dimensions fixed at their midpoints.
-It is a heuristic for candidate knot placement, not a proof that every
+`AutoKnots` scans each dimension along several lines, places knots at the kinks it
+finds, and builds the `ChebyshevSpline`. A kink is a spike in the second difference.
+Each spike is narrowed down by scanning again around it, so the knot lands on the
+kink, not on the nearest scan point. It is a heuristic, not a proof that every
 non-smooth point has been found.
 
 ```csharp
@@ -42,11 +43,12 @@ auto-knot insertion and build a single-piece spline. Always inspect
 | automatic edge detection (`splitting on`) | `AutoKnots` |
 | piecewise representation (smooth pieces joined at breakpoints) | `ChebyshevSpline` |
 
-The detection *philosophy* differs, and `AutoKnots` is deliberately the simpler tool. Chebfun's `detectedge` recursively bisects and judges each candidate by *convergence* -- refining a singularity's location toward machine precision and classifying jump-vs-kink by which finite-difference derivative blows up. `AutoKnots` instead does a single fixed-grid second-difference scan, which has three consequences worth knowing:
+Like Chebfun's `detectedge`, `AutoKnots` narrows down each candidate until rounding hides it. It is the simpler tool, with limits worth knowing:
 
-- **Resolution is bounded by the scan grid:** a knot is placed no more accurately than `(hi - lo) / (nScanPoints - 1)`, and the scan does not iteratively refine.
-- **It scans one mid-point line per dimension** (other dimensions fixed at their midpoint), so a kink whose location depends on another coordinate -- a sloped boundary, a barrier varying with another input -- can be missed or mis-placed.
-- **It thresholds raw $|d^2 f|$,** so it does not distinguish a true kink from steep-but-smooth curvature by convergence behaviour.
+- **Kinks that move get no knot.** Knots split a dimension at a fixed value. The kink in `max(x + y, 0)` depends on both inputs. Use a change of variables, such as spot divided by strike.
+- **A kink must show on two lines.** With two or more inputs there are five scan lines per dimension, and a kink has to appear in the same place on at least two of them.
+- **Weak kinks can be missed.** Lower `thresholdFactor` to catch kinks that are small next to the function's own curvature. Raise it for noisy functions.
+- **Sharp but smooth bends can get a knot.** That costs some nodes but does no harm to accuracy.
 
 For a *known* kink (a strike, a barrier, an exercise boundary already located by root-finding), prefer declaring it with `WithSpecialPoints` -- exact and cheap -- over relying on the scan. Reference: Pachón, R., Platte, R. B. & Trefethen, L. N. (2010), "Piecewise smooth chebfuns," *IMA J. Numer. Anal.* 30, 898--916, and the Chebfun guide on `splitting on`.
 
@@ -95,14 +97,23 @@ First-order energy for dimension $j$ sums coefficients with $\alpha_j>0$ and all
 
 ## ChebyshevTT.WithAutoOrder + Reorder
 
-TT compression rank depends on dim order; some functions admit much lower-rank TTs under a non-canonical permutation.
+TT rank depends on dimension order: inputs that interact should sit next to each other. `WithAutoOrder` builds your order, then moves one dimension at a time through every position and keeps the order with the smallest ranks (*sifting*, Rudell 1993). That search runs on the finished model and never calls your function. Finally it builds the best order it found.
+
+- **Accuracy comes first.** A build that met `tolerance` always beats one that did not. Ranks only decide between builds that both met it. If neither did, you get the one with the smaller residual, and `BuildWarning` is set.
+- **Cost.** Two full builds at most. If your order misses `tolerance`, there is also one with at
+  most four nodes per dimension and a higher rank limit. It is usually cheaper than a full
+  build, but can cost twice as much when your grid is already that small.
+- **Limits.** The search is a heuristic, so a better order can exist. If your order misses
+  `tolerance`, the search can fail on eight or more inputs that all interact. When you
+  know which inputs interact, put them next to each other yourself.
+- `nTrials` is the maximum number of passes. The search stops when a pass finds nothing better.
 
 ```csharp
 double F(double[] p) => Math.Sin(p[0] * p[2]) + Math.Cos(p[1]);
 var tt = ChebyshevTT.WithAutoOrder(F, 3,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     new[] { 16, 16, 16 },
-    nTrials: 5, method: "greedy_swap");
+    nTrials: 5);
 Console.WriteLine($"DimOrder: [{string.Join(", ", tt.DimOrder)}]");
 // Eval/Slice/Extrude/etc. transparently remap user coordinates by tt.DimOrder.
 double v = tt.Eval(new[] { 0.3, -0.4, 0.5 });
@@ -115,6 +126,7 @@ Binary algebra (`+`, `-`) between TTs requires matching `DimOrder`; call `Reorde
 
 ## References
 
+- Rudell, R. (1993). "Dynamic Variable Ordering for Ordered Binary Decision Diagrams." *ICCAD*, 42--47.
 - Sobol, I. M. (2001). "Global Sensitivity Indices for Nonlinear Mathematical Models and Their Monte Carlo Estimates." (first-order/main-effect index)
 - Homma, T. & Saltelli, A. (1996). "Importance Measures in Global Sensitivity Analysis of Nonlinear Models." *Reliability Engineering & System Safety* 52(1):1--17. (total-order/total-effect index)
 - Saltelli, A. et al. (2010). "Variance Based Sensitivity Analysis of Model Output." (efficient total-index estimator)

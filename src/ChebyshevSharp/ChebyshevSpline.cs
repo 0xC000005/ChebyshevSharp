@@ -2342,8 +2342,11 @@ public class ChebyshevSpline
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Heuristically place knots at curvature spikes, then build the resulting
-    /// <see cref="ChebyshevSpline"/>.
+    /// Place knots at the function's kinks, then build the resulting <see cref="ChebyshevSpline"/>.
+    /// Scans each dimension along several lines, because a kink may not show on all of them.
+    /// A kink appears as a spike in the second difference. Each spike is narrowed down by
+    /// scanning again around it, so the knot lands on the kink rather than on the nearest
+    /// scan point.
     /// </summary>
     /// <param name="function">f(point, additionalData) → double; must return finite at every scan point.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
@@ -2354,15 +2357,20 @@ public class ChebyshevSpline
     /// <param name="descriptor">Optional free-form descriptor.</param>
     /// <param name="thresholdFactor">Finite positive spike threshold factor; threshold = thresholdFactor × mean(|d²f|). Default 5.0.</param>
     /// <param name="maxKnotsPerDim">Cap on knots per dimension. Default 5. Zero means no auto-knots.</param>
-    /// <param name="nScanPoints">Number of scan points per dim. Default 200; must be at least 3.</param>
+    /// <param name="nScanPoints">Number of scan points per line. Default 200; must be at least 3. There is one line for a 1-D function and five per dimension otherwise.</param>
     /// <param name="nWorkers">See <see cref="ChebyshevSpline"/> ctor.</param>
     /// <param name="progress">See <see cref="ChebyshevSpline"/> ctor.</param>
     /// <param name="verbose">If true, print scan progress.</param>
     /// <returns>A built ChebyshevSpline with the discovered candidate knots.</returns>
     /// <remarks>
+    /// Knots split a dimension at a fixed value. A kink whose position depends on the other
+    /// inputs, such as <c>max(x + y, 0)</c>, shows up in a different place on each line and gets
+    /// no knot. Use a change of variables for those.
+    /// <para>
     /// When <paramref name="nWorkers"/> is non-null, <paramref name="function"/> may be
     /// invoked concurrently from multiple threads. Functions that capture mutable state
     /// must use locks or external synchronization, or pass <c>nWorkers: null</c>.
+    /// </para>
     /// </remarks>
     public static ChebyshevSpline AutoKnots(
         Func<double[], object?, double> function,
@@ -2418,10 +2426,7 @@ public class ChebyshevSpline
         return sp;
     }
 
-    /// <summary>
-    /// Scan one dimension for second-derivative spikes; cluster spikes; cap to
-    /// maxKnotsPerDim. Returns the knot positions in that dimension's domain.
-    /// </summary>
+    /// <summary>Scan one dimension for kinks. Returns their positions, sorted and capped.</summary>
     private static double[] ScanForKnotsAlongDim(
         Func<double[], object?, double> function,
         int dim,
@@ -2434,84 +2439,104 @@ public class ChebyshevSpline
         int? effectiveWorkers,
         IProgress<int>? progress)
     {
+        const double plastic = 1.32471795724474602596;
         double lo = domain[dim][0], hi = domain[dim][1];
-        // Build sample points: this dim varies, others fixed at midpoint.
-        var samplePoints = new double[nScanPoints][];
-        double dx = (hi - lo) / (nScanPoints - 1);
-        for (int i = 0; i < nScanPoints; i++)
+        var found = new List<(double Height, double Position, int Line)>();
+        int lines = numDimensions == 1 ? 1 : 5;
+        for (int line = 0; line < lines; line++)
         {
-            var pt = new double[numDimensions];
-            for (int k = 0; k < numDimensions; k++)
-                pt[k] = (k == dim) ? (lo + i * dx) : 0.5 * (domain[k][0] + domain[k][1]);
-            samplePoints[i] = pt;
-        }
+            // The midpoint, then a fixed spread of points (R-sequence).
+            var at = new double[numDimensions];
+            for (int d = 0; d < numDimensions; d++)
+                at[d] = domain[d][0] + (domain[d][1] - domain[d][0])
+                    * ((0.5 + line * Math.Pow(plastic, -(d + 1))) % 1);
 
-        // Evaluate (parallelized if requested).
-        double[] ys = Internal.ParallelBuild.EvaluateInParallel(
-            function, samplePoints, additionalData, effectiveWorkers, progress);
-
-        // Reject non-finite values.
-        for (int i = 0; i < nScanPoints; i++)
-            if (!double.IsFinite(ys[i]))
-                throw new ArgumentException(
-                    $"AutoKnots requires a finite-valued function over the entire domain " +
-                    $"(non-finite at scan point {i} of dim {dim})");
-
-        // 2nd-derivative finite difference; pad boundaries with 0.
-        var d2 = new double[nScanPoints];
-        double h2 = dx * dx;
-        for (int i = 1; i < nScanPoints - 1; i++)
-            d2[i] = (ys[i + 1] - 2.0 * ys[i] + ys[i - 1]) / h2;
-
-        // Compute mean(|d2|) over interior.
-        double sumAbs = 0;
-        int interiorCount = 0;
-        for (int i = 1; i < nScanPoints - 1; i++)
-        {
-            sumAbs += Math.Abs(d2[i]);
-            interiorCount++;
-        }
-        double meanD2 = interiorCount > 0 ? sumAbs / interiorCount : 0.0;
-        if (meanD2 == 0) return Array.Empty<double>();
-        double threshold = thresholdFactor * meanD2;
-
-        // Identify spike indices.
-        var spikes = new List<int>();
-        for (int i = 1; i < nScanPoints - 1; i++)
-            if (Math.Abs(d2[i]) > threshold) spikes.Add(i);
-        if (spikes.Count == 0) return Array.Empty<double>();
-
-        // Cluster spikes within radius = max(1, nScanPoints / (maxKnotsPerDim * 4)).
-        int clusterRadius = Math.Max(1, nScanPoints / Math.Max(1, maxKnotsPerDim * 4));
-        var clusterPeaks = new List<int>();
-        int j = 0;
-        while (j < spikes.Count)
-        {
-            int peak = spikes[j];
-            double peakAbs = Math.Abs(d2[peak]);
-            int k = j + 1;
-            while (k < spikes.Count && spikes[k] - peak <= clusterRadius)
+            double[] Bend(double[] xs, IProgress<int>? report)
             {
-                if (Math.Abs(d2[spikes[k]]) > peakAbs)
+                var points = xs.Select(x =>
                 {
-                    peak = spikes[k];
-                    peakAbs = Math.Abs(d2[peak]);
-                }
-                k++;
+                    var point = (double[])at.Clone();
+                    point[dim] = x;
+                    return point;
+                }).ToArray();
+                double[] ys = Internal.ParallelBuild.EvaluateInParallel(
+                    function, points, additionalData, effectiveWorkers, report);
+                if (!ys.All(double.IsFinite))
+                    throw new ArgumentException(
+                        $"AutoKnots requires a finite-valued function over the entire domain (non-finite on dim {dim})");
+                return SecondDifference(xs, ys);
             }
-            clusterPeaks.Add(peak);
-            j = k;
+
+            double[] scan = Linspace(lo, hi, nScanPoints);
+            double[] bend = Bend(scan, progress);
+            double limit = thresholdFactor * bend.Average();
+            for (int i = 0; i < bend.Length; i++)
+            {
+                if (bend[i] <= limit || (i > 0 && bend[i] <= bend[i - 1])
+                    || (i + 1 < bend.Length && bend[i] < bend[i + 1]))
+                    continue;
+                double x = LocateKink(xs => Bend(xs, null), scan[i], scan[i + 2]);
+                // A smooth function that is steepest at the edge ends up there.
+                if (Math.Min(x - lo, hi - x) > 1e-6 * (hi - lo))
+                    found.Add((bend[i], x, line));
+            }
         }
 
-        // Sort by |d²| desc; cap at maxKnotsPerDim.
-        clusterPeaks.Sort((a, b) => Math.Abs(d2[b]).CompareTo(Math.Abs(d2[a])));
-        if (clusterPeaks.Count > maxKnotsPerDim)
-            clusterPeaks.RemoveRange(maxKnotsPerDim, clusterPeaks.Count - maxKnotsPerDim);
+        var kept = new List<double>();
+        double cell = (hi - lo) / (nScanPoints - 1);
+        foreach (var (_, x, line) in found.OrderByDescending(f => f.Height))
+        {
+            bool isFixed = lines == 1
+                || found.Any(f => f.Line != line && Math.Abs(f.Position - x) < cell);
+            if (isFixed && kept.All(k => Math.Abs(k - x) > cell)) kept.Add(x);
+        }
+        return kept.Take(maxKnotsPerDim).Order().ToArray();
+    }
 
-        // Sort by position ascending and convert to domain coordinates.
-        clusterPeaks.Sort();
-        var knots = clusterPeaks.Select(idx => lo + idx * dx).ToArray();
-        return knots;
+    private static double[] Linspace(double lo, double hi, int count)
+    {
+        var xs = new double[count];
+        for (int i = 0; i < count; i++) xs[i] = lo + i * ((hi - lo) / (count - 1));
+        xs[^1] = hi;
+        return xs;
+    }
+
+    /// <summary>Absolute second differences, with anything explained by rounding set to zero.</summary>
+    private static double[] SecondDifference(double[] xs, double[] ys)
+    {
+        double largest = Math.Abs(ys[0]), step = 0;
+        for (int i = 1; i < ys.Length; i++)
+        {
+            largest = Math.Max(largest, Math.Abs(ys[i]));
+            step = Math.Max(step, Math.Abs(ys[i] - ys[i - 1]));
+        }
+        double slope = step / (xs[1] - xs[0]);
+        double reach = Math.Max(Math.Abs(xs[0]), Math.Abs(xs[^1]));
+        double noise = 16 * (Math.BitIncrement(1.0) - 1) * (largest + reach * slope);
+
+        var bend = new double[ys.Length - 2];
+        for (int i = 0; i < bend.Length; i++)
+        {
+            double value = Math.Abs(ys[i + 2] - ys[i + 1] - (ys[i + 1] - ys[i]));
+            bend[i] = value > noise ? value : 0;
+        }
+        return bend;
+    }
+
+    /// <summary>Narrow [lo, hi] around the largest second difference, at most until rounding hides it.</summary>
+    private static double LocateKink(Func<double[], double[]> bendAt, double lo, double hi)
+    {
+        for (int pass = 0; pass < 20; pass++)  // Each pass leaves a quarter of the interval.
+        {
+            double[] xs = Linspace(lo, hi, 9);
+            if (xs.Zip(xs.Skip(1)).Any(pair => pair.First >= pair.Second)) break;
+            double[] bend = bendAt(xs);
+            double peak = bend.Max();
+            if (peak == 0) break;
+            int i = Array.IndexOf(bend, peak);
+            (lo, hi) = (xs[i], xs[i + 2]);
+        }
+        return lo + (hi - lo) / 2;
     }
 
     // ------------------------------------------------------------------
