@@ -74,20 +74,6 @@ public class TestTtFullIntegrate
     }
 
     [Fact]
-    public void Test_works_after_method_als()
-    {
-        // f(x, y) = x*y + sin(x) over [-1, 1]^2.
-        // ∫ x*y dx dy = 0; ∫ sin(x) dx dy = 0 (sin odd, then * 2). Total ≈ 0.
-        static double F(double[] x) => x[0] * x[1] + Math.Sin(x[0]);
-        var tt = new ChebyshevTT(F, 2,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 8, 8 });
-        tt.Build(verbose: false, method: "als", seed: 42);
-        var result = (double)tt.Integrate();
-        TestFixtures.AssertClose(0.0, result, rtol: 1e-6, atol: 1e-6);
-    }
-
-    [Fact]
     public void Test_dims_order_invariance()
     {
         // integrate(dims=[0, 1]) == integrate(dims=[1, 0]) (full integration).
@@ -341,19 +327,6 @@ public class TestTtIntegrateCrossClass
         Assert.Equal("svd", tt.GetConstructorType());
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         Assert.Equal("svd", result.GetConstructorType());
-    }
-
-    [Fact]
-    public void Test_build_mode_preserved_als()
-    {
-        static double F(double[] x) => x[0] * x[1] + Math.Sin(x[0]);
-        var tt = new ChebyshevTT(F, 2,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 8, 8 });
-        tt.Build(verbose: false, method: "als", seed: 42);
-        Assert.Equal("als", tt.GetConstructorType());
-        var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
-        Assert.Equal("als", result.GetConstructorType());
     }
 
     [Fact]

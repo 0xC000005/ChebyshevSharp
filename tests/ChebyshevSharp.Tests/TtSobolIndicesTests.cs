@@ -110,8 +110,7 @@ public class TtSobolIndicesTests
             new[] { 8, 8, 8 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         var result = tt.SobolIndices();
 

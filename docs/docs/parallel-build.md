@@ -36,7 +36,7 @@ double F2(double[] p, object? _)
 
 ## Progress reporting
 
-Progress reports are cumulative integer counts. The total is derivable upfront via the `GetNumEvaluationPoints()` getter on Approx/Spline/Slider. For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`; TT-SVD and ALS do not currently report progress.
+Progress reports are cumulative integer counts. The total is derivable upfront via the `GetNumEvaluationPoints()` getter on Approx/Spline/Slider. For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`; TT-SVD does not currently report progress.
 
 ```csharp
 var counter = new Progress<int>(n => Console.Write($"\r{n} evaluations done"));

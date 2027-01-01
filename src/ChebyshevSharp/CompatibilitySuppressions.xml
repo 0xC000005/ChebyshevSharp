@@ -10,7 +10,35 @@
   </Suppression>
   <Suppression>
     <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.RunCompletion(System.Double,System.Int32,System.Boolean)</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.WithAutoOrder(System.Func{System.Double[],System.Double},System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double,System.Int32,System.Object,System.Int32,System.String,System.Nullable{System.Int32},System.IProgress{System.Int32},System.Boolean)</Target>
+    <Left>lib/net10.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net10.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
     <Target>M:ChebyshevSharp.ChebyshevTT.get_LoadWarning</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.RunCompletion(System.Double,System.Int32,System.Boolean)</Target>
+    <Left>lib/net8.0/ChebyshevSharp.dll</Left>
+    <Right>lib/net8.0/ChebyshevSharp.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:ChebyshevSharp.ChebyshevTT.WithAutoOrder(System.Func{System.Double[],System.Double},System.Int32,System.Double[][],System.Int32[],System.Int32,System.Double,System.Int32,System.Object,System.Int32,System.String,System.Nullable{System.Int32},System.IProgress{System.Int32},System.Boolean)</Target>
     <Left>lib/net8.0/ChebyshevSharp.dll</Left>
     <Right>lib/net8.0/ChebyshevSharp.dll</Right>
     <IsBaselineSuppression>true</IsBaselineSuppression>

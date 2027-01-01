@@ -1,44 +1,7 @@
-using static ChebyshevSharp.Internal.TensorTrainKernel;
-
 namespace ChebyshevSharp.Tests;
 
 public class ConvergenceTests
 {
-    [Theory]
-    [InlineData(1, 1, 1)]
-    [InlineData(1, 5, 3)]
-    [InlineData(1e60, 5, 1, 0.85)]
-    [InlineData(1e-60, 5, 3)]
-    [InlineData(1e160, 5, 3)]
-    public void FixedRankStopsAtTheExpectedProjection(double scale, int limit, int sweeps, double tolerance = 0.15)
-    {
-        // A = diag(2, 1). A full rank-one sweep multiplies the right direction
-        // by AᵀA, so v = (4^k, 1) and the fit is A v vᵀ / (vᵀv).
-        // Relative changes from the all-ones matrix are .7952, .2076, .0524.
-        TtCore[] cores = [new(1, 2, 1, [scale, scale]), new(1, 2, 1, [1, 1])];
-        AlsFixedRankSweep(cores, i => i[0] == i[1] ? scale * (2 - i[0]) : 0, [2, 2], tolerance, limit);
-        double v = Math.Pow(4, sweeps);
-        double[] numerators = [2 * v * v, 2 * v, v, 1];
-        var actual = ReconstructDense(cores, [2, 2]);
-        for (int i = 0; i < 4; i++)
-            Assert.Equal(numerators[i] / (v * v + 1), actual[i] / scale, 11);
-    }
-
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1e-60)]
-    [InlineData(1e160)]
-    public void GridResidualUsesTheTargetScale(double scale)
-    {
-        // Both coordinates have zero mean. 1 + xy requires exactly two modes.
-        var t = new ChebyshevTT(p => scale * (1 + p[0] * p[1]), 2,
-            [[-1, 1], [-1, 1]], [4, 4], maxRank: 3, tolerance: 1e-8);
-        t.Build(false, seed: 42, method: "als");
-        Assert.Null(t.BuildWarning);
-        Assert.Equal(2, t.TtRanks[1]);
-        Assert.Equal(0.875, t.Eval([0.5, -0.25]) / scale, 10);
-    }
-
     [Fact]
     public void CoefficientTailBudgetIsSharedAcrossAxes()
     {
@@ -112,34 +75,6 @@ public class ConvergenceTests
     }
 
     [Fact]
-    public void RankOneStopsOnlyAfterMeetingTheGridBudget()
-    {
-        // On these four points the singular values are 1 and .2.
-        // The best rank-one relative error is 1/sqrt(26), just below .21.
-        double[][] grid = [[0, 1], [0, 1]];
-        double[] target = [1, 0, 0, 0.2];
-        foreach (int seed in new[] { 0, 1, 2, 3 })
-        {
-            var (cores, calls, capped) = AlsAdaptiveRank(p => target[(int)(2 * p[0] + p[1])],
-                grid, 2, 0.21, seed);
-            Assert.Equal(4, calls);
-            Assert.False(capped);
-            Assert.Equal(1, cores[0].RRight);
-            var data = ReconstructDense(cores, [2, 2]);
-            double error = Math.Sqrt(data.Zip(target, (x, y) => (x - y) * (x - y)).Sum() / 1.04);
-            Assert.InRange(error, 1 / Math.Sqrt(26) - 1e-12, 0.21);
-        }
-    }
-
-    [Fact]
-    public void ZeroTargetIsAlreadyExactAtRankOne()
-    {
-        var (cores, _, capped) = AlsAdaptiveRank(_ => 0, [[0, 1], [0, 1]], 1, 1e-8, 42);
-        Assert.False(capped);
-        Assert.Equal(0, GridResidual(cores, new double[4], [2, 2]));
-    }
-
-    [Fact]
     public void ValidationAcceptsAnExactThresholdHit()
     {
         // All initial roots are inside the central band. The next grid sees a unit step.
@@ -149,41 +84,6 @@ public class ConvergenceTests
         Assert.Equal(3, fit.NNodes[0]);
         Assert.Equal(1, fit.ErrorEstimate());
         Assert.Null(fit.BuildWarning);
-    }
-
-    [Fact]
-    public void SeedSelectsAReproducibleRankOneProjection()
-    {
-        // The identity has two equal singular values. Either direction can
-        // be optimal, but a fixed seed should reproduce the same projector.
-        static double[] Project()
-        {
-            var (cores, _, capped) = AlsAdaptiveRank(p => p[0] == p[1] ? 1 : 0,
-                [[0, 1], [0, 1]], 1, 1e-8, 17);
-            Assert.True(capped);
-            return ReconstructDense(cores, [2, 2]);
-        }
-        var fit = Project();
-        Assert.Equal(1, fit[0] + fit[3], 12);
-        Assert.Equal(fit[1], fit[2], 12);
-        Assert.Equal(fit, Project());
-    }
-
-    [Fact]
-    public void ReverseSweepRevisitsTheMiddleFactor()
-    {
-        // Only entries 000 and 111 are nonzero, with values 2 and 1.
-        // Each update sets its direction ratio to twice the other two ratios'
-        // product. Starting at (1,1,1), forward gives (2,4,16), reverse (2048,64,16).
-        TtCore[] cores = [new(1, 2, 1, [1, 1]), new(1, 2, 1, [1, 1]), new(1, 2, 1, [1, 1])];
-        AlsFixedRankSweep(cores, i => i[0] == i[1] && i[1] == i[2] ? 2 - i[0] : 0,
-            [2, 2, 2], 1e-8, 1);
-        var actual = ReconstructDense(cores, [2, 2, 2]);
-        int flat = 0;
-        foreach (double x in new[] { 2048, 1 })
-            foreach (double y in new[] { 64, 1 })
-                foreach (double z in new[] { 16, 1 })
-                    Assert.Equal(x * y * z / ((64 * 64 + 1) * (16 * 16 + 1)), actual[flat++], 11);
     }
 
     [Fact]
@@ -197,13 +97,6 @@ public class ConvergenceTests
         fit.Build(false);
         Assert.Equal(3, fit.ErrorEstimate());
         Assert.NotNull(fit.BuildWarning);
-    }
-
-    [Fact]
-    public void NonzeroFitCannotMeetARelativeToleranceAgainstZero()
-    {
-        TtCore[] cores = [new(1, 2, 1, [1e-60, 0])];
-        Assert.Equal(double.PositiveInfinity, GridResidual(cores, [0, 0], [2]));
     }
 
     [Fact]

@@ -145,14 +145,13 @@ public static class StructuredAlternativesBenchmark
             tolerance: 1e-5,
             maxSweeps: 3,
             nTrials: 1,
-            method: "random",
             seed: 20260521,
             verbose: false);
         sw.Stop();
 
         return ModelSummary(
             "Auto-ordered global TT",
-            $"Full 62D TT-Cross with one random auto-order trial; retained order starts [{string.Join(", ", tt.DimOrder.Take(6))}, ...].",
+            $"Full 62D TT-Cross with one auto-order pass; retained order starts [{string.Join(", ", tt.DimOrder.Take(6))}, ...].",
             TotalDimensionCount,
             bucketCount: 1,
             buildEvaluations: tt.TotalBuildEvals,

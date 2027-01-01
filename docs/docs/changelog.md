@@ -59,13 +59,27 @@ how-to guides, and API reference.
   using the largest sampled residual on later sweeps. A fixed seed can produce
   a different fit and evaluation count than in earlier versions.
 
+- **Breaking change.** `ChebyshevTT.WithAutoOrder` no longer takes `method`.
+  The random option is gone because the new search found better orders in tests. It runs on
+  a finished model, so it needs two or three builds instead of one per trial.
+- `ChebyshevSpline.AutoKnots` scans five lines per dimension when there are two or more
+  inputs, and ignores kinks whose position depends on other inputs.
+
 ### Removed
 
+- `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full
+  grid. Use `method: "svd"`, which is much faster there and about as accurate, or rebuild with
+  a larger `maxRank`.
 - `ChebyshevTT.LoadWarning`. The format version in each file replaces it.
 - Support for tensor-train files saved before 0.10.0.
 
 ### Fixed
 
+- `ChebyshevTT.WithAutoOrder` could return a smaller model that had missed the tolerance
+  instead of an accurate one.
+- `ChebyshevSpline.AutoKnots` puts knots on the kinks. They were on the nearest scan point,
+  which limited accuracy. Neighbouring kinks no longer merge into one knot, and straight
+  lines no longer get knots from rounding.
 - Loading a small file that claims a huge node count no longer runs out of memory.
   Files that need more than 2 GB of differentiation matrices are refused.
 - `ChebyshevTT.SobolIndices()` stays accurate when a function has a large constant

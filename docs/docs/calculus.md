@@ -185,7 +185,7 @@ decomposition. Per-slide classification: a slide whose group is fully covered by
 covered is reduced via `ChebyshevApproximation.Integrate`; a slide whose group
 is disjoint from `dims` passes through with a partition-of-unity shift.
 
-`ChebyshevTT.Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)` integrates over one or more dimensions using Fejér-1 quadrature contracted into each integrated core's node axis. Returns a scalar (boxed in `object`) when every dim is integrated; otherwise returns a new `ChebyshevTT` over surviving dims. Works for all three build methods (`cross`, `svd`, `als`).
+`ChebyshevTT.Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)` integrates over one or more dimensions using Fejér-1 quadrature contracted into each integrated core's node axis. Returns a scalar (boxed in `object`) when every dim is integrated; otherwise returns a new `ChebyshevTT` over surviving dims. Works for both build methods (`cross` and `svd`).
 
 ```csharp
 var tt = new ChebyshevTT(

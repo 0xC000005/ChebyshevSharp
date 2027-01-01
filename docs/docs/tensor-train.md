@@ -4,7 +4,7 @@ title: Tensor Train Interpolation
 
 # Tensor Train Interpolation
 
-The **Tensor Train (TT)** format represents a high-dimensional Chebyshev tensor as a chain of small 3-index cores. When the sampled tensor has low numerical rank, storage drops from $O(n^d)$ to about $O(d \cdot n \cdot r^2)$, where $r$ is a typical TT rank. The default `Build(method: "cross")` path samples adaptively so it can avoid the full $n^d$ grid; `svd`, `als`, `FromValues`, and `ToDense()` are dense-grid paths for intentionally small tensors.
+The **Tensor Train (TT)** format represents a high-dimensional Chebyshev tensor as a chain of small 3-index cores. When the sampled tensor has low numerical rank, storage drops from $O(n^d)$ to about $O(d \cdot n \cdot r^2)$, where $r$ is a typical TT rank. The default `Build(method: "cross")` path samples adaptively so it can avoid the full $n^d$ grid; `svd`, `FromValues`, and `ToDense()` are dense-grid paths for intentionally small tensors.
 
 ## Motivation
 
@@ -178,27 +178,8 @@ requires $\prod_i n_i$ function evaluations and dense storage during the build.
 Use TT-SVD only when the full grid is feasible and you need a deterministic
 reference.
 
-### ALS
-
-`Build(method: "als")` is a rank-adaptive alternating least-squares path. It
-materializes the full grid, starts at rank 1, and increases rank until the dense
-grid residual falls below `tolerance` or `maxRank` is reached. If the rank cap
-is reached first, `BuildWarning` is set. Use ALS for small-grid experiments and
-diagnostics, not for high-dimensional production builds.
-
-At a fixed rank, ALS measures the Frobenius norm of the change between
-successive reconstructions relative to the previous reconstruction.
-A small change can mean the current rank cannot improve further. The rank
-decision therefore uses a separate comparison against the original grid
-values. A zero reference passes only for an exact zero difference.
-
-The solver scales the target by its largest absolute value for the local
-least-squares solves, then restores the original units. Relative norms
-avoid squaring unscaled entries. A small grid residual still leaves
-interpolation error between nodes.
-
 > **Dense-grid guard.**
-> TT-Cross is the production path for high-dimensional tensors. TT-SVD, ALS, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
+> TT-Cross is the production path for high-dimensional tensors. TT-SVD, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
 
 ## Quick Start
 
@@ -410,39 +391,16 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `TtRanks` | Actual TT ranks $[1, r_1, \ldots, r_{d-1}, 1]$ after build |
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
-| `Method` | Build method that produced the current cores: `"cross"`, `"svd"`, or `"als"` |
-| `BuildWarning` | Warning when TT-Cross misses tolerance or ALS reaches its rank cap |
+| `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
+| `BuildWarning` | Warning when TT-Cross misses tolerance |
 
 ## Build Modes
 
-`Build(method: ...)` accepts three algorithms:
+`Build(method: ...)` accepts two algorithms:
 
 ```csharp
 tt.Build(method: "cross");  // TT-Cross (default): sparse adaptive sampling
 tt.Build(method: "svd");    // TT-SVD: full O(n^d) tensor; for validation
-tt.Build(method: "als");    // Alternating LS: rank-adaptive, full-grid evals
-```
-
-ALS starts at rank 1 and grows the TT rank by +1 per outer iteration until the
-grid residual falls below `tolerance` or the rank reaches `maxRank`. If the
-cap is hit before tolerance is satisfied, `BuildWarning` is set.
-
-```csharp
-tt.Build(method: "als", seed: 42);
-if (tt.BuildWarning != null)
-    Console.Error.WriteLine(tt.BuildWarning);
-```
-
-## Refining a Built TT — `RunCompletion`
-
-`RunCompletion(tolerance, maxIter)` runs fixed-rank ALS sweeps on an
-already-built TT. Rank is preserved; only per-core coefficients are refined.
-It requires the original callable function, so it cannot be called on a TT
-loaded from disk or created with `FromValues()`.
-
-```csharp
-tt.Build(method: "cross", tolerance: 1e-3, maxRank: 5);
-tt.RunCompletion(tolerance: 1e-10, maxIter: 20);
 ```
 
 ## Canonicalization — `OrthLeft` / `OrthRight`
@@ -566,7 +524,7 @@ The random seed for TT-Cross initialization. The default, 0, makes builds repeat
 | Held-out error is high but ranks are low | Node resolution or sampling path may be limiting | Increase `nNodes`; if error is seed-sensitive, retry seeds or increase `maxSweeps` |
 | `ErrorEstimate()` is small but held-out error is not | Trailing coefficient-core diagnostic misses TT-Cross sampling or rank truncation error | Trust held-out validation over `ErrorEstimate()` |
 | Different seeds give materially different errors | Adaptive cross pivots are unstable for this function/rank cap | Run a small seed sweep and choose parameters that are robust, not just the best seed |
-| Dense methods throw overflow or allocation errors | `svd`, `als`, `FromValues`, or `ToDense()` need the full tensor | Use `Build(method: "cross")` or reduce the dense problem size |
+| Dense methods throw overflow or allocation errors | `svd`, `FromValues`, or `ToDense()` need the full tensor | Use `Build(method: "cross")` or reduce the dense problem size |
 | Greeks are inaccurate near boundaries | Differentiation amplifies fit error, most strongly near the domain edges | Add nodes, tighten the tolerance or raise `maxRank`, widen the domain, and compare against analytical checks |
 
 ## Theory

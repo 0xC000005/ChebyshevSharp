@@ -144,8 +144,7 @@ public class TtCalculusTests
             new[] { 8, 8, 8 },
             maxRank: 6,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         // Validate that even though _dimOrder is potentially non-identity,
         // user-frame dim=0 finds the root of f(x, fixed=0, fixed=0) = x.
@@ -168,8 +167,7 @@ public class TtCalculusTests
             new[] { 8, 8, 8 },
             maxRank: 4,
             tolerance: 1e-10,
-            seed: 42,
-            method: "greedy_swap");
+            seed: 42);
 
         // user-frame dim=1 with out-of-domain value should throw with user-frame error.
         Assert.Throws<ArgumentException>(() => tt.Roots(dim: 0,

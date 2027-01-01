@@ -156,35 +156,6 @@ public class TtParameterValidationTests
         Assert.Equal(2, tt.NumDimensions);
     }
 
-    [Theory]
-    [InlineData(0.0)]
-    [InlineData(-1e-6)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
-    [InlineData(double.NegativeInfinity)]
-    public void RunCompletion_rejects_non_positive_or_non_finite_tolerance(double tolerance)
-    {
-        var tt = CreateBuiltTt();
-
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tt.RunCompletion(tolerance: tolerance));
-
-        Assert.Equal("tolerance", ex.ParamName);
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    public void RunCompletion_rejects_non_positive_maxIter(int maxIter)
-    {
-        var tt = CreateBuiltTt();
-
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() =>
-            tt.RunCompletion(maxIter: maxIter));
-
-        Assert.Equal("maxIter", ex.ParamName);
-    }
-
     [Fact]
     public void WithAutoOrder_rejects_invalid_trial_parameters()
     {
