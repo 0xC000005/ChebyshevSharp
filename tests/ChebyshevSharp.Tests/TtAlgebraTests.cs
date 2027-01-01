@@ -48,8 +48,8 @@ public class BinaryAlgebraTests
     {
         var ttF = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         var ttG = new ChebyshevTT(p => p[0], 1, new[] { new[] { 0.0, 2.0 } }, new[] { 4 });
-        ttF.Build(verbose: false);
-        ttG.Build(verbose: false);
+        ttF.Build();
+        ttG.Build();
         Assert.Throws<ArgumentException>(() => { var _ = ttF + ttG; });
     }
 
@@ -58,8 +58,8 @@ public class BinaryAlgebraTests
     {
         var ttF = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         var ttG = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        ttF.Build(verbose: false);
-        ttG.Build(verbose: false);
+        ttF.Build();
+        ttG.Build();
         Assert.Throws<ArgumentException>(() => { var _ = ttF + ttG; });
     }
 
@@ -68,10 +68,10 @@ public class BinaryAlgebraTests
     {
         var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         var result = ttA + ttB;
-        Assert.Throws<InvalidOperationException>((Action)(() => result.Build(verbose: false)));
+        Assert.Throws<InvalidOperationException>((Action)(() => result.Build()));
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class BinaryAlgebraTests
             var tt = new ChebyshevTT(p => coef * (p[0] + p[1]), 2,
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 6, 6 }, maxRank: 4);
-            tt.Build(verbose: false);
+            tt.Build();
             return tt;
         }
         var result = MakeTt(1.0) + MakeTt(2.0) + MakeTt(3.0);
@@ -113,8 +113,8 @@ public class BinaryInPlaceTests
     {
         var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         double[] xs = { -0.5, 0.0, 0.5 };
         var functional = ttA + ttB;
         ttA.AddInPlace(ttB);
@@ -127,8 +127,8 @@ public class BinaryInPlaceTests
     {
         var ttA = new ChebyshevTT(p => p[0] + 1.0, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
         var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         var functional = ttA - ttB;
         ttA.SubInPlace(ttB);
         TestFixtures.AssertClose(functional.Eval(new[] { 0.3 }), ttA.Eval(new[] { 0.3 }), atol: 1e-10);
@@ -139,8 +139,8 @@ public class BinaryInPlaceTests
     {
         var ttA = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         var ttB = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 6 });
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         Assert.Throws<ArgumentException>(() => ttA.AddInPlace(ttB));
     }
 }
@@ -155,8 +155,8 @@ public class RoundingTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 }, maxRank: 8);
         var ttB = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Sin(p[1]), 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 }, maxRank: 8);
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         // Block-diag sum has rank doubled.
         var sum = ttA + ttB;
         double evalBefore = sum.Eval(new[] { 0.3, -0.4 });
@@ -191,7 +191,7 @@ public class ScalarAlgebraTests
     public void Test_scalar_mul_returns_tt()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt * 2.5;
         Assert.IsType<ChebyshevTT>(result);
     }
@@ -219,7 +219,7 @@ public class ScalarAlgebraTests
     public void Test_truediv_scalar()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt / 2.0;
         TestFixtures.AssertClose(0.2, result.Eval(new[] { 0.4 }), atol: 1e-10);
     }
@@ -259,7 +259,7 @@ public class ScalarAlgebraTests
     {
         var tt = new ChebyshevTT(p => Math.Sin(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
-        tt.Build(verbose: false);
+        tt.Build();
         var neg = -tt;
         TestFixtures.AssertClose(-tt.Eval(new[] { 0.5 }), neg.Eval(new[] { 0.5 }), atol: 1e-10);
     }
@@ -278,7 +278,7 @@ public class ScalarAlgebraTests
     {
         var tt = TestFixtures.TtAlgebraF;
         var result = tt * 2.0;
-        Assert.Throws<InvalidOperationException>((Action)(() => result.Build(verbose: false)));
+        Assert.Throws<InvalidOperationException>((Action)(() => result.Build()));
     }
 
     [Fact]
@@ -315,7 +315,7 @@ public class ScalarInPlaceTests
             new[] { 5, 5 },
             maxRank: 3,
             tolerance: 1e-8);
-        tt.Build(verbose: false, seed: 0);
+        tt.Build(seed: 0);
         return tt;
     }
 
@@ -323,7 +323,7 @@ public class ScalarInPlaceTests
     public void Test_scalar_mul_in_place_mutates()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         double before = tt.Eval(new[] { 0.5 });
         tt.ScalarMulInPlace(2.0);
         TestFixtures.AssertClose(2.0 * before, tt.Eval(new[] { 0.5 }), atol: 1e-10);
@@ -333,7 +333,7 @@ public class ScalarInPlaceTests
     public void Test_scalar_div_in_place()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         tt.ScalarDivInPlace(4.0);
         TestFixtures.AssertClose(0.2, tt.Eval(new[] { 0.8 }), atol: 1e-10);
     }
@@ -342,7 +342,7 @@ public class ScalarInPlaceTests
     public void Test_scalar_div_in_place_by_zero_raises()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<DivideByZeroException>(() => tt.ScalarDivInPlace(0.0));
     }
 
@@ -370,7 +370,7 @@ public class ScalarInPlaceTests
     public void Test_negate_in_place()
     {
         var tt = new ChebyshevTT(p => p[0] + 1.0, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
-        tt.Build(verbose: false);
+        tt.Build();
         double before = tt.Eval(new[] { 0.3 });
         tt.NegateInPlace();
         TestFixtures.AssertClose(-before, tt.Eval(new[] { 0.3 }), atol: 1e-10);
@@ -390,8 +390,8 @@ public class TtAlgebraCoverageTests
             tolerance: 1e-8, maxRank: 6);
         var ttB = new ChebyshevTT(p => Math.Cos(p[2]) * p[0], 3, domain, nNodes,
             tolerance: 1e-8, maxRank: 6);
-        ttA.Build(verbose: false, seed: 11);
-        ttB.Build(verbose: false, seed: 13);
+        ttA.Build(seed: 11);
+        ttB.Build(seed: 13);
 
         var sum = ttA + ttB;
         var pts = new[]
@@ -418,8 +418,8 @@ public class TtAlgebraCoverageTests
         var tt3D = new ChebyshevTT(p => p[0], 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 }, tolerance: 1e-4, maxRank: 3);
-        tt2D.Build(verbose: false, seed: 1);
-        tt3D.Build(verbose: false, seed: 2);
+        tt2D.Build(seed: 1);
+        tt3D.Build(seed: 2);
         Assert.Throws<ArgumentException>(() => tt2D + tt3D);
     }
 }
@@ -535,7 +535,7 @@ public class TensorTrainAlgebraKernelTests
         var tt = new ChebyshevTT(
             x => (1 + 0.7 * x[0] * x[1]) * (1 + 0.4 * x[2] * x[3]),
             4, [[-1, 1], [-1, 1], [-1, 1], [-1, 1]], [3, 3, 3, 3], maxRank: 2, tolerance: 1e-12);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var reordered = tt.Reorder([0, 2, 1, 3], maxRank: 4);
 
         foreach (var same in new[] { reordered + 0 * reordered, reordered - 0 * reordered, (reordered + reordered) / 2 })

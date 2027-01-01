@@ -8,7 +8,7 @@ public class ConvergenceTests
         // Both T2 tails separately pass 1.0 but their sum is 1.25.
         var fit = new ChebyshevApproximation((p, _) => 1.5 * p[0] * p[0] + p[1] * p[1],
             2, [[-1, 1], [-1, 1]], errorThreshold: 1, maxN: 12);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(new[] { 6, 3 }, fit.NNodes);
         Assert.Equal(0.5, fit.ErrorEstimate(), 12);
     }
@@ -23,7 +23,7 @@ public class ConvergenceTests
         // Rounding makes the two residuals tie exactly when weight = 1.
         var fit = new ChebyshevApproximation((p, _) => T3(p[0]) - weight * T3(p[1]),
             2, [[-1, 1], [-1, 1]], errorThreshold: 1e-8, maxN: 12);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(new[] { 6, 6 }, fit.NNodes);
         Assert.Equal(1 + weight, fit.Eval([1, -1]), 9);
         // Initial grid, three pairs of validation grids and two irregular probes.
@@ -47,7 +47,7 @@ public class ConvergenceTests
         };
         var fit = new ChebyshevApproximation((p, _) => F(p.Select(a => (a - 4) / 2).ToArray()), dim,
             Enumerable.Repeat(new[] { 2.0, 6.0 }, dim).ToArray(), errorThreshold: 1e-6, maxN: 48);
-        fit.Build(false);
+        fit.Build();
         foreach (double x in new[] { -0.9, 0.1, 0.55 })
             Assert.Equal(F([x, x]), fit.Eval(Enumerable.Repeat(4 + 2 * x, dim).ToArray()), 1e-5);
     }
@@ -65,7 +65,7 @@ public class ConvergenceTests
         }
         // x² first forces 6 x 3. T6(x) T3(y) vanishes on both axis probes.
         var fit = new ChebyshevApproximation(F, 2, [[2, 6], [2, 6]], errorThreshold: 1e-8, maxN: 12);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(2, fit.Eval([6, 6]), 9);
         int probe = samples.FindIndex(p =>
             Math.Abs(p[0] - (4 - 2 * 0.357998918959666)) < 1e-9 && Math.Abs(p[1] - (4 + 2 * 0.036785641195074)) < 1e-9);
@@ -80,7 +80,7 @@ public class ConvergenceTests
         // All initial roots are inside the central band. The next grid sees a unit step.
         var fit = new ChebyshevApproximation((p, _) => Math.Abs(p[0]) > 0.9 ? 1 : 0,
             1, [[-1, 1]], errorThreshold: 1, maxN: 6);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(3, fit.NNodes[0]);
         Assert.Equal(1, fit.ErrorEstimate());
         Assert.Null(fit.BuildWarning);
@@ -94,7 +94,7 @@ public class ConvergenceTests
         var fit = new ChebyshevApproximation((p, _) =>
             Math.Abs(p[0] + 0.358) < 0.1 && Math.Abs(p[1] - 0.037) < 0.1 ? 3 :
             Math.Abs(p[0]) > 0.9 ? 1 : 0, 2, [[-1, 1], [-1, 1]], errorThreshold: 1, maxN: 3);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(3, fit.ErrorEstimate());
         Assert.NotNull(fit.BuildWarning);
     }
@@ -105,11 +105,11 @@ public class ConvergenceTests
         static double Square(double[] p, object? _) => p[0] * p[0];
         // T2 has coefficient 1/2. Use the measured last bit to exercise equality.
         var fixedGrid = new ChebyshevApproximation(Square, 1, [[-1, 1]], [3]);
-        fixedGrid.Build(false);
+        fixedGrid.Build();
         Assert.Equal(0.5, fixedGrid.ErrorEstimate(), 12);
         var fit = new ChebyshevApproximation(Square, 1, [[-1, 1]],
             errorThreshold: fixedGrid.ErrorEstimate(), maxN: 6);
-        fit.Build(false);
+        fit.Build();
         Assert.Equal(3, fit.NNodes[0]);
         Assert.Equal(3 + 6 + 2, fit.NEvaluations);
     }

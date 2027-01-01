@@ -12,7 +12,7 @@ public class SplinePublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
@@ -66,12 +66,12 @@ public class SplinePublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
         double leftBefore = spline.Eval(new[] { -0.5 }, new[] { 0 });
         double rightBefore = spline.Eval(new[] { 0.5 }, new[] { 0 });
 
         failDuringRebuild = true;
-        Assert.Throws<ArgumentException>(() => spline.Build(verbose: false));
+        Assert.Throws<ArgumentException>(() => spline.Build());
 
         Assert.True(spline.IsConstructionFinished());
         Assert.Equal(leftBefore, spline.Eval(new[] { -0.5 }, new[] { 0 }), precision: 12);
@@ -219,7 +219,7 @@ public class SplinePublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 7 },
             knots: new[] { Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
 
         double root = Assert.Single(spline.Roots());
         Assert.Equal(0.0, root, precision: 12);

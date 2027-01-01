@@ -18,7 +18,7 @@ public class TtBuildValidationTests
             maxRank: 2);
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            tt.Build(verbose: false, seed: 42, method: method));
+            tt.Build(seed: 42, method: method));
 
         Assert.Equal("function", ex.ParamName);
         Assert.Contains("non-finite", ex.Message);

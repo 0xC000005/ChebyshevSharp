@@ -13,7 +13,7 @@ public class SliderPublicStateOwnershipTests
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     }
 
@@ -75,11 +75,11 @@ public class SliderPublicStateOwnershipTests
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         double valueBefore = slider.Eval(new[] { -0.5, 0.25 }, new[] { 0, 0 });
 
         failDuringRebuild = true;
-        Assert.Throws<ArgumentException>(() => slider.Build(verbose: false));
+        Assert.Throws<ArgumentException>(() => slider.Build());
 
         Assert.True(slider.IsConstructionFinished());
         Assert.Equal(valueBefore, slider.Eval(new[] { -0.5, 0.25 }, new[] { 0, 0 }), precision: 12);
@@ -175,7 +175,7 @@ public class SliderPublicStateOwnershipTests
             nNodes: new[] { 5, 7 },
             partition: new[] { new[] { 1 }, new[] { 0 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        right.Build(verbose: false);
+        right.Build();
 
         Assert.Throws<ArgumentException>(() => { var _ = left + right; });
     }

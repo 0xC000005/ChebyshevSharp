@@ -294,10 +294,9 @@ public class ChebyshevApproximation
     /// dimension was constructed with a null entry in nNodes (auto-N), otherwise
     /// builds on the resolved fixed grid.
     /// </summary>
-    /// <param name="verbose">If true, print build progress.</param>
     /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at a grid point.</exception>
-    public void Build(bool verbose = true)
+    public void Build()
     {
         if (Function == null)
             throw new InvalidOperationException(
@@ -308,12 +307,12 @@ public class ChebyshevApproximation
         if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
         {
             var candidate = CreateAdaptiveBuildCandidate();
-            AdaptiveBuild.RunDoublingLoop(candidate, verbose, progress);
+            AdaptiveBuild.RunDoublingLoop(candidate, progress);
             CommitAdaptiveBuildState(candidate);
             return;
         }
 
-        BuildFixedGrid(verbose, progress);
+        BuildFixedGrid(progress);
     }
 
     private ChebyshevApproximation CreateAdaptiveBuildCandidate()
@@ -350,13 +349,10 @@ public class ChebyshevApproximation
     /// Build on the already-resolved (all-int) grid. The original Build() body,
     /// extracted so the doubling loop can call it once per iteration.
     /// </summary>
-    internal void BuildFixedGrid(bool verbose, RunningTotal? progress, double[]? sampled = null)
+    internal void BuildFixedGrid(RunningTotal? progress, double[]? sampled = null)
     {
         int total = TensorShape.Length(_nNodes, nameof(BuildFixedGrid));
         EnsureGridNodes();
-
-        if (verbose)
-            Console.WriteLine($"Building {NumDimensions}D Chebyshev approximation ({total:N0} evaluations)...");
 
         var sw = Stopwatch.StartNew();
 
@@ -378,16 +374,8 @@ public class ChebyshevApproximation
         _cachedErrorEstimate = null;
         NEvaluations = sampled == null ? total : 0;
 
-        // Pre-transpose diff matrices for VectorizedEval
-
         sw.Stop();
         BuildTime = sw.Elapsed.TotalSeconds;
-
-        if (verbose)
-        {
-            int totalWeights = _weights.Sum(w => w.Length);
-            Console.WriteLine($"  Built in {BuildTime:F3}s ({totalWeights} weights, {totalWeights * 8} bytes)");
-        }
 
         _isConstructionFinished = true;
     }
@@ -643,7 +631,7 @@ public class ChebyshevApproximation
         var cheb = new ChebyshevApproximation(
             function, 1, new[] { new[] { domain.lo, domain.hi } },
             nNodes: null, errorThreshold: errorThreshold, maxN: maxN);
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb._nNodes[0];
     }
 

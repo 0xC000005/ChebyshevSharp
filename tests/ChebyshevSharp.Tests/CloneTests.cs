@@ -16,7 +16,7 @@ public class CloneTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        src.Build(verbose: false);
+        src.Build();
         src.SetDescriptor("source");
 
         ChebyshevApproximation copy = src.Clone();
@@ -42,7 +42,7 @@ public class CloneTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
-        src.Build(verbose: false);
+        src.Build();
 
         ChebyshevSpline copy = src.Clone();
         Assert.Null(copy.Function);
@@ -62,7 +62,7 @@ public class CloneTests
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
             pivotPoint: new[] { 0.0, 0.0, 0.0 });
-        src.Build(verbose: false);
+        src.Build();
 
         ChebyshevSlider copy = src.Clone();
         Assert.Null(copy.Function);
@@ -80,7 +80,7 @@ public class CloneTests
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
-        src.Build(verbose: false, seed: 42);
+        src.Build(seed: 42);
 
         ChebyshevTT copy = src.Clone();
         Assert.Equal("clone", copy.GetConstructorType());
@@ -106,7 +106,7 @@ public class CloneTests
         Assert.Throws<InvalidOperationException>(() => _ = copy.TtRanks);
         Assert.Throws<InvalidOperationException>(() =>
             copy.Save(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())));
-        Assert.Throws<InvalidOperationException>(() => copy.Build(verbose: false));
+        Assert.Throws<InvalidOperationException>(() => copy.Build());
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public class CloneTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        src.Build(verbose: false);
+        src.Build();
         var copy = src.Clone();
 
         var fields = typeof(ChebyshevApproximation).GetFields(

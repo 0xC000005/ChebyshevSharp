@@ -17,7 +17,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 16, 16 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         TestFixtures.AssertClose(1.0, s.FirstOrder[0] + s.FirstOrder[1], rtol: 1e-6, atol: 1e-6);
@@ -41,7 +41,7 @@ public class TestApproxSobolIndices
         if (knot)
         {
             var spline = new ChebyshevSpline(F, 2, domain, new[] { 5, 5 }, new double[][] { [0.5], [] });
-            spline.Build(verbose: false);
+            spline.Build();
             s = spline.SobolIndices();
             // Splitting the first axis changes its variance from 1/8 to 1/32 + 1/16.
             expected = weight * weight / 8.0 / (3.0 / 32.0 + weight * weight / 8.0);
@@ -49,7 +49,7 @@ public class TestApproxSobolIndices
         else
         {
             var dense = new ChebyshevApproximation(F, 2, domain, new[] { 5, 5 });
-            dense.Build(verbose: false);
+            dense.Build();
             s = dense.SobolIndices();
         }
 
@@ -68,7 +68,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 16, 16 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         TestFixtures.AssertClose(1.0, s.FirstOrder[0], rtol: 1e-6, atol: 1e-6);
@@ -85,7 +85,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         TestFixtures.AssertClose(0.0, s.FirstOrder[0], rtol: 0, atol: 1e-10);
@@ -102,7 +102,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12, 12 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         for (int d = 0; d < 3; d++)
@@ -118,7 +118,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12, 12 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         Assert.True(s.TotalOrder[0] > s.TotalOrder[1]);
@@ -132,7 +132,7 @@ public class TestApproxSobolIndices
         static double F(double[] p, object? _) => Math.Sin(p[0]);
         var ap = new ChebyshevApproximation(F, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 16 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         TestFixtures.AssertClose(1.0, s.FirstOrder[0], rtol: 1e-6, atol: 1e-6);
@@ -148,7 +148,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         Assert.True(s.Variance < 1e-20,
@@ -164,7 +164,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         Assert.Equal(0.0, s.Variance);
@@ -181,7 +181,7 @@ public class TestApproxSobolIndices
         var ap = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 });
-        ap.Build(verbose: false);
+        ap.Build();
 
         var s = ap.SobolIndices();
         Assert.True(s.Variance > 1e-25,
@@ -216,12 +216,12 @@ public class TestSplineSobolIndices
         var nNodes = new[] { 16, 16 };
 
         var ap = new ChebyshevApproximation(F, 2, domain, nNodes);
-        ap.Build(verbose: false);
+        ap.Build();
         var apSob = ap.SobolIndices();
 
         var sp = new ChebyshevSpline(F, 2, domain, nNodes,
             new[] { Array.Empty<double>(), Array.Empty<double>() });
-        sp.Build(verbose: false);
+        sp.Build();
         var spSob = sp.SobolIndices();
 
         TestFixtures.AssertClose(apSob.FirstOrder[0], spSob.FirstOrder[0], rtol: 1e-10, atol: 1e-10);
@@ -237,7 +237,7 @@ public class TestSplineSobolIndices
         var sp = new ChebyshevSpline(F, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
 
         var s = sp.SobolIndices();
         // 1D: FirstOrder[0] = TotalOrder[0] = 1 (or 0 if Variance is 0; |x| is non-constant so Variance > 0).
@@ -253,7 +253,7 @@ public class TestSplineSobolIndices
         var sp = new ChebyshevSpline(F, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
 
         var s = sp.SobolIndices();
 
@@ -271,7 +271,7 @@ public class TestSplineSobolIndices
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 3 },
             new[] { Array.Empty<double>(), new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
 
         var s = sp.SobolIndices();
 
@@ -291,7 +291,7 @@ public class TestSplineSobolIndices
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 },
             new[] { new[] { 0.0 }, new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
 
         var s = sp.SobolIndices();
         TestFixtures.AssertClose(1.0, s.FirstOrder[0] + s.FirstOrder[1], rtol: 1e-6, atol: 1e-6);

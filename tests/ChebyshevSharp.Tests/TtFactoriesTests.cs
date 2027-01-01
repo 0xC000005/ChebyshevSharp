@@ -129,7 +129,7 @@ public class FromValuesTests
         var tt = ChebyshevTT.FromValues(dense, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
         // Loaded/factory-built TTs cannot be rebuilt (Function == null).
-        Assert.Throws<InvalidOperationException>(() => tt.Build(verbose: false));
+        Assert.Throws<InvalidOperationException>(() => tt.Build());
     }
 
     [Fact]

@@ -64,7 +64,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
             new[] {  90.0, 110.0 },   // K
         },
         new[] { 5, 5, 5, 5, 5 });
-    bs5d.Build(verbose: false);
+    bs5d.Build();
     string path = Path.Combine(fixtureDir, "approx_5d_bs.pcb");
     bs5d.Save(path, format: "binary");
     long sz = new FileInfo(path).Length;
@@ -80,7 +80,7 @@ Console.WriteLine($"Writing fixtures to: {fixtureDir}");
         (p, _) => Math.Abs(p[0]), 1,
         new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
         knots: new[] { new[] { 0.0 } });
-    kink.Build(verbose: false);
+    kink.Build();
     string path = Path.Combine(fixtureDir, "spline_1d_kink.pcb");
     string candidate = Path.Combine(
         Path.GetTempPath(),

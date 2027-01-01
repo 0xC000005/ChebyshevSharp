@@ -48,7 +48,7 @@ public class TestTtSwapAdjacentToleranceZero
         var tt = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var cores = tt.GetCoeffCoresForTest();
 
         // tolerance=0 → no relative-tolerance pruning → branch at line 354 hit.
@@ -97,7 +97,7 @@ public class TestTtClonePreservesPhase6State
         var tt = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var reord = tt.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
         var cloned = reord.Clone();
         Assert.Equal(reord.DimOrder, cloned.DimOrder);
@@ -113,7 +113,7 @@ public class TestTtClonePreservesPhase6State
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         int idValue = tt.GetDerivativeId(new[] { 0, 0 });
         int idDerivX = tt.GetDerivativeId(new[] { 1, 0 });
 
@@ -181,7 +181,7 @@ public class TestEvalMultiOnPermutedTt
         var canonical = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        canonical.Build(verbose: false, seed: 42);
+        canonical.Build(seed: 42);
         var reord = canonical.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
 
         var pt = new[] { 0.3, -0.4, 0.5 };

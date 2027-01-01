@@ -191,7 +191,7 @@ public class ApproxRoundTripTests
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         string path = TempPcb();
         try
@@ -217,7 +217,7 @@ public class ApproxRoundTripTests
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 5, 1 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         string path = TempPcb();
         try
@@ -244,7 +244,7 @@ public class ApproxRoundTripTests
                 new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }
             },
             new[] { 4, 4, 4, 4, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         string path = TempPcb();
         try
@@ -272,8 +272,8 @@ public class ApproxCrossFeatureBinaryTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         var g = new ChebyshevApproximation((p, _) => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
-        f.Build(verbose: false);
-        g.Build(verbose: false);
+        f.Build();
+        g.Build();
         var sum = f + g;
 
         string path = TempPcb();
@@ -297,7 +297,7 @@ public class ApproxCrossFeatureBinaryTests
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         // Slice dim=2 at value=1.0, then extrude back along the original axis.
         var sliced = cheb.Slice((2, 1.0));
@@ -328,7 +328,7 @@ public class SaveLoadApiTests
         var cheb = new ChebyshevApproximation(
             (p, _) => p[0] * p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     }
 
@@ -412,7 +412,7 @@ public class PeekFormatVersionTests
     {
         var cheb = new ChebyshevApproximation((p, _) => p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         string path = TempFile(".pcb");
         try
         {
@@ -428,7 +428,7 @@ public class PeekFormatVersionTests
     {
         var cheb = new ChebyshevApproximation((p, _) => p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         string path = TempFile(".json");
         try
         {
@@ -483,7 +483,7 @@ public class CorruptionRejectionTests
         // Save a valid binary, then truncate the file to drop the last few bytes.
         var cheb = new ChebyshevApproximation((p, _) => p[0] + p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         string path = TempPcb();
         try
@@ -542,7 +542,7 @@ public class SplineBinaryTests
             (p, _) => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         string path = TempPcb();
         try
@@ -567,7 +567,7 @@ public class SplineBinaryTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 },
             knots: new[] { new[] { 0.0 }, new[] { -0.5, 0.5 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         string path = TempPcb();
         try
@@ -591,7 +591,7 @@ public class SplineBinaryTests
             new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 5 } }, // [[3, 5]] — nested form
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         string path = TempPcb();
         try
@@ -613,7 +613,7 @@ public class SplineBinaryTests
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
-        spline.Build(verbose: false);
+        spline.Build();
 
         string path = TempPcb();
         try
@@ -634,7 +634,7 @@ public class SplineBinaryTests
             (p, _) => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
         spline.NNodes = Array.Empty<int>();
 
         string path = TempPcb();
@@ -673,7 +673,7 @@ public class SplineBinaryTests
             (p, _) => Math.Abs(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 3 },
             knots: new[] { new[] { 0.0 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         string path = TempPcb();
         try

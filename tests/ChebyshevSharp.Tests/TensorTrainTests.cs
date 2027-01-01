@@ -19,7 +19,7 @@ public class TensorTrainAccuracyTests
             new[] { new[] { -1.0, 1.0 } },
             new[] { 11 },
             maxRank: 3);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         foreach (double x in new[] { -0.9, -0.3, 0.0, 0.5, 0.99 })
             Assert.True(Math.Abs(tt.Eval(new[] { x }) - Math.Sin(x)) < 1e-8,
@@ -72,7 +72,7 @@ public class TensorTrainAccuracyTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[][] pts = {
             new[] { 0.5, 0.3, 0.1 },
@@ -247,7 +247,7 @@ public class TensorTrainStructureTests
                 new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
                 new[] { 11, 11, 11 },
                 maxRank: mr);
-            tt.Build(verbose: false, method: "svd");
+            tt.Build(method: "svd");
 
             var rng = new Random(42);
             double maxErr = 0;
@@ -404,61 +404,8 @@ public class TensorTrainCrossVsSvdTests
 // Additional coverage tests
 // ======================================================================
 
-[Collection("ConsoleCapture")]
 public class TensorTrainCoverageTests
 {
-    [Fact]
-    public void Test_Verbose_Cross_Build()
-    {
-        var original = Console.Out;
-        try
-        {
-            var sw = new StringWriter();
-            Console.SetOut(sw);
-
-            var tt = new ChebyshevTT(
-                x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
-                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 7, 7, 7 },
-                maxRank: 3);
-            tt.Build(verbose: true, method: "cross");
-
-            string output = sw.ToString();
-            Assert.Contains("Building", output);
-            Assert.Contains("TT-Cross", output);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-    }
-
-    [Fact]
-    public void Test_Verbose_SVD_Build()
-    {
-        var original = Console.Out;
-        try
-        {
-            var sw = new StringWriter();
-            Console.SetOut(sw);
-
-            var tt = new ChebyshevTT(
-                x => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]), 3,
-                new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 5, 5, 5 },
-                maxRank: 3);
-            tt.Build(verbose: true, method: "svd");
-
-            string output = sw.ToString();
-            Assert.Contains("Building", output);
-            Assert.True(output.Contains("TT-SVD") || output.Contains("full tensor"));
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-    }
-
     [Fact]
     public void Test_Cross_Derivative_Mixed_Partial()
     {

@@ -27,7 +27,7 @@ public class PropertyTests
             domain: SquareDomain,
             nNodes: [6, 6],
             knots: [[0.0], [0.5]]);
-        spline.Build(verbose: false);
+        spline.Build();
 
         double[][] points = SamplePoints(seed, count: 5, SquareDomain);
         double[] batch = spline.EvalBatch(points, [0, 0]);
@@ -105,7 +105,7 @@ public class PropertyTests
             maxRank: 8,
             tolerance: 1e-12,
             maxSweeps: 5);
-        tt.Build(verbose: false, seed: NormalizeSeed(seed), method: "svd");
+        tt.Build(seed: NormalizeSeed(seed), method: "svd");
 
         var reordered = tt.Reorder([2, 0, 1], maxRank: 12, tolerance: 1e-12);
 
@@ -120,7 +120,7 @@ public class PropertyTests
             numDimensions: 2,
             domain: SquareDomain,
             nNodes: [6, 6]);
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 

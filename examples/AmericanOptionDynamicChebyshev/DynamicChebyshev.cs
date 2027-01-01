@@ -176,7 +176,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             domain: [[settings.SpotLower, settings.SpotUpper]],
             nNodes: [settings.SpotNodeCount],
             maxDerivativeOrder: 2);
-        approximation.Build(verbose: false);
+        approximation.Build();
         return approximation;
     }
 

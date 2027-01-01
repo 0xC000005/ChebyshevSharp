@@ -36,7 +36,7 @@ public class AutomaticStructureTests
             return Math.Exp(0.5 * chain.Zip(chain.Skip(1), (a, b) => x[a] * x[b]).Sum());
         }
         var given = new ChebyshevTT(F, 6, Box(6), Nines(6));
-        given.Build(false);
+        given.Build();
         Assert.NotNull(given.BuildWarning);
 
         calls = 0;
@@ -51,7 +51,7 @@ public class AutomaticStructureTests
     {
         static double F(double[] x) => 1 / (1.01 + Math.Sin(9 * x.Sum()));
         var given = new ChebyshevTT(F, 4, Box(4), Nines(4), maxRank: 2);
-        given.Build(false);
+        given.Build();
         var tt = ChebyshevTT.WithAutoOrder(F, 4, Box(4), Nines(4), maxRank: 2);
         Assert.NotNull(tt.BuildWarning);
         Assert.True(tt.CrossDiagnostics!.SelectionError <= given.CrossDiagnostics!.SelectionError);

@@ -62,7 +62,7 @@ public sealed class DynamicChebyshevCallablePricer
                 numDimensions: 1,
                 domain: [[-halfWidth, halfWidth]],
                 nNodes: [_stateNodes]);
-            approximation.Build(verbose: false);
+            approximation.Build();
 
             continuation = x => approximation.VectorizedEval([Math.Clamp(x, -halfWidth, halfWidth)], [0]);
             kink = current.IsCallable

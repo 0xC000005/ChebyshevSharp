@@ -2,7 +2,6 @@ using ChebyshevSharp.Internal;
 
 namespace ChebyshevSharp.Tests;
 
-[Collection("ConsoleCapture")]
 public class TensorShapeIntegrationTests
 {
     private static readonly double[][] UnitSquare =
@@ -128,34 +127,11 @@ public class TensorShapeIntegrationTests
         Assert.Equal(15449, slider.TotalBuildEvals);
         Assert.Contains($">{long.MaxValue:N0} full tensor", slider.ToString());
 
-        slider.Build(verbose: false);
+        slider.Build();
 
         Assert.Equal(0.0, slider.Eval(pivot, new int[35]), 12);
         Assert.Contains($"{15449:N0} slide-grid evals", slider.ToString());
         Assert.Contains($">{long.MaxValue:N0} full tensor", slider.ToString());
-    }
-
-    [Fact]
-    public void Slider_Build_Verbose_Allows_HighDimensional_Partitioned_Grid()
-    {
-        var slider = CreateHighDimensionalPartitionedSlider();
-        using var output = new StringWriter();
-        TextWriter original = Console.Out;
-
-        try
-        {
-            Console.SetOut(output);
-            slider.Build(verbose: true);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-
-        string log = output.ToString();
-        Assert.Contains($"{15449:N0} slide-grid evaluations", log);
-        Assert.Contains($">{long.MaxValue:N0} for full tensor", log);
-        Assert.True(slider.Built);
     }
 
     [Theory]

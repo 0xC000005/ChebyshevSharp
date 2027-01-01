@@ -39,7 +39,7 @@ internal static class SliderFixtures
             [12, 10, 10],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 2.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -52,7 +52,7 @@ internal static class SliderFixtures
             [12, 12, 8],
             partition: [[0, 1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -65,7 +65,7 @@ internal static class SliderFixtures
             [6, 6, 6, 6, 6],
             partition: [[0], [1], [2], [3], [4]],
             pivotPoint: [0.0, 0.0, 0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -80,7 +80,7 @@ internal static class SliderFixtures
             [15, 12, 10],
             partition: [[0], [1], [2]],
             pivotPoint: [100.0, 1.0, 0.3]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -287,7 +287,7 @@ public class TestCrossGroupDerivatives
             [10, 10, 10],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 2.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -332,7 +332,7 @@ public class TestMultiDimSlideDerivative
             [12, 12, 8],
             partition: [[0, 1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     });
 
@@ -700,7 +700,7 @@ public class TestSliderErrorEstimation
             [12, 12, 12],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
 
         double est = slider.ErrorEstimate();
         Assert.True(est > 0, $"Expected positive error estimate, got {est}");
@@ -717,7 +717,7 @@ public class TestSliderErrorEstimation
             [12, 12, 6],
             partition: [[0, 1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
 
         double est = slider.ErrorEstimate();
         Assert.True(est > 0, $"Expected positive error estimate, got {est}");
@@ -734,7 +734,7 @@ public class TestSliderErrorEstimation
             [12, 12, 12],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
 
         double manualSum = 0;
         foreach (var slide in slider.Slides)
@@ -768,38 +768,8 @@ public class TestSliderErrorEstimation
 /// Additional coverage tests.
 /// Ported from test_slider.py :: TestCoverageGaps (4 tests).
 /// </summary>
-[Collection("ConsoleCapture")]
 public class TestSliderCoverageGaps
 {
-    [Fact]
-    public void TestVerboseBuild()
-    {
-        // Build with verbose=true should print progress messages.
-        var slider = new ChebyshevSlider(
-            TestFixtures.SinSum3D, 3,
-            [[-1.0, 1.0], [-1.0, 1.0], [-1.0, 1.0]],
-            [5, 5, 5],
-            partition: [[0], [1], [2]],
-            pivotPoint: [0.0, 0.0, 0.0]);
-
-        var sw = new StringWriter();
-        var original = Console.Out;
-        Console.SetOut(sw);
-        try
-        {
-            slider.Build(verbose: true);
-        }
-        finally
-        {
-            Console.SetOut(original);
-        }
-
-        string output = sw.ToString();
-        Assert.Contains("Building", output);
-        Assert.Contains("Slide", output);
-        Assert.Contains("Build complete", output);
-    }
-
     [Fact]
     public void TestLoadWrongTypeRaises()
     {
@@ -925,7 +895,7 @@ public class TestSliderValidationCSharp
             var loaded = ChebyshevSlider.Load(path);
             Assert.Null(loaded.Function);
             var ex = Assert.Throws<InvalidOperationException>(() =>
-                loaded.Build(verbose: false));
+                loaded.Build());
             Assert.Contains("null", ex.Message, StringComparison.OrdinalIgnoreCase);
         }
         finally
@@ -950,7 +920,7 @@ public class TestSliderValidationCSharp
             partition: [[0], [1]],
             pivotPoint: [0.0, 0.0]);
 
-        var ex = Assert.Throws<ArgumentException>(() => slider.Build(verbose: false));
+        var ex = Assert.Throws<ArgumentException>(() => slider.Build());
         Assert.Contains("non-finite", ex.Message);
         Assert.False(slider.Built);
         Assert.False(slider.IsConstructionFinished());
@@ -973,7 +943,7 @@ public class TestSliderValidationCSharp
             partition: [[0], [1]],
             pivotPoint: [0.0, 0.0]);
 
-        var ex = Assert.Throws<ArgumentException>(() => slider.Build(verbose: false));
+        var ex = Assert.Throws<ArgumentException>(() => slider.Build());
         Assert.Contains("non-finite", ex.Message);
         Assert.False(slider.Built);
         Assert.False(slider.IsConstructionFinished());
@@ -1028,10 +998,10 @@ public class TestSliderValidationCSharp
             [8, 8, 8],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
         double val1 = slider.Eval([0.5, 0.3, 0.7], [0, 0, 0]);
 
-        slider.Build(verbose: false); // second build
+        slider.Build(); // second build
         double val2 = slider.Eval([0.5, 0.3, 0.7], [0, 0, 0]);
 
         Assert.Equal(val1, val2, 14);
@@ -1287,7 +1257,7 @@ public class TestSliderEvalCSharp
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 2.0],
             maxDerivativeOrder: 3);
-        slider.Build(verbose: false);
+        slider.Build();
         double[] pt = [0.5, -0.3, 1.7];
         // d^3/dx^3 of sin(x) = -cos(x)
         double expected = -Math.Cos(0.5);
@@ -1436,7 +1406,7 @@ public class TestSliderErrorEstimationCSharp
             [10, 10, 10],
             partition: [[0], [1], [2]],
             pivotPoint: [0.0, 0.0, 0.0]);
-        slider.Build(verbose: false);
+        slider.Build();
 
         double est1 = slider.ErrorEstimate();
         double est2 = slider.ErrorEstimate();

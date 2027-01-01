@@ -12,7 +12,7 @@ public class EvaluationValidationTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
@@ -24,7 +24,7 @@ public class EvaluationValidationTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { new[] { 0.0 }, Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
@@ -37,7 +37,7 @@ public class EvaluationValidationTests
             nNodes: new[] { 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     }
 
@@ -48,7 +48,7 @@ public class EvaluationValidationTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -228,7 +228,7 @@ public class EvaluationValidationTests
             domain: new[] { new[] { 0.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var reord = tt.Reorder(new[] { 1, 0 }, maxRank: 4, tolerance: 1e-12);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -336,7 +336,7 @@ public class EvaluationDerivativeOrderValidationTests
             [new[] { -1.0, 1.0 }],
             [7],
             maxDerivativeOrder: 1);
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             cheb.Eval([0.25], [2]));
@@ -360,7 +360,7 @@ public class EvaluationDerivativeOrderValidationTests
             [7],
             [Array.Empty<double>()],
             maxDerivativeOrder: 1);
-        spline.Build(verbose: false);
+        spline.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             spline.Eval([0.25], [2]));
@@ -383,7 +383,7 @@ public class EvaluationDerivativeOrderValidationTests
             [new[] { 0 }, new[] { 1 }],
             [0.0, 0.0],
             maxDerivativeOrder: 1);
-        slider.Build(verbose: false);
+        slider.Build();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             slider.Eval([0.25, 0.0], [2, 0]));
@@ -403,7 +403,7 @@ public class EvaluationDerivativeOrderValidationTests
             [5, 5],
             maxRank: 4,
             maxDerivativeOrder: 1);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             tt.EvalMulti([0.25, 0.0], [[2, 0]]));

@@ -20,11 +20,11 @@ public sealed class ApiConsistencyTests : IDisposable
     {
         var function = new ChebyshevApproximation(
             (_, _) => throw new KeyNotFoundException("mine"), 2, Square, [4, 5], nWorkers: nWorkers);
-        Assert.Equal("mine", Assert.Throws<KeyNotFoundException>(() => function.Build(false)).Message);
+        Assert.Equal("mine", Assert.Throws<KeyNotFoundException>(() => function.Build()).Message);
 
         var progress = new ChebyshevApproximation(F, 2, Square, [4, 5], nWorkers: nWorkers,
             progress: new Reports(_ => throw new OperationCanceledException("stop")));
-        Assert.Equal("stop", Assert.Throws<OperationCanceledException>(() => progress.Build(false)).Message);
+        Assert.Equal("stop", Assert.Throws<OperationCanceledException>(() => progress.Build()).Message);
     }
 
     public static TheoryData<string, string> BadFiles
@@ -47,22 +47,22 @@ public sealed class ApiConsistencyTests : IDisposable
         {
             case "dense":
                 var dense = new ChebyshevApproximation(F, 2, Square, [4, 5]);
-                dense.Build(false);
+                dense.Build();
                 dense.Save(_path);
                 break;
             case "spline":
                 var spline = new ChebyshevSpline(F, 2, Square, [4, 5], [[], []]);
-                spline.Build(false);
+                spline.Build();
                 spline.Save(_path);
                 break;
             case "slider":
                 var slider = new ChebyshevSlider(F, 2, Square, [4, 5], [[0], [1]], [0, 1]);
-                slider.Build(false);
+                slider.Build();
                 slider.Save(_path);
                 break;
             case "tt":
                 var tt = new ChebyshevTT(x => F(x, null), 2, Square, [4, 5]);
-                tt.Build(false);
+                tt.Build();
                 tt.Save(_path);
                 break;
             default:
@@ -88,7 +88,7 @@ public sealed class ApiConsistencyTests : IDisposable
             ? new(F, 2, Square, nNodesNested: [[4, 3], [5]], knots: [[0.3], []])
             : new(F, 2, Square, [4, 5], [[0.3], []]);
         var built = Create();
-        built.Build(false);
+        built.Build();
         var deferred = Create();
 
         Assert.Equal(nested ? 35 : 40, deferred.GetNumEvaluationPoints());
@@ -113,12 +113,12 @@ public sealed class ApiConsistencyTests : IDisposable
     {
         var dense = new ChebyshevApproximation(F, 2, Square, [2, 2]);
         dense.SetOriginalFunctionValues([7, 7, 7, 7]);
-        Assert.Throws<InvalidOperationException>(() => dense.Build(false));
+        Assert.Throws<InvalidOperationException>(() => dense.Build());
         Assert.Equal(7, dense.Eval([0.1, 0.7]), 1e-14);
 
         var spline = new ChebyshevSpline(F, 2, Square, [2, 2], [[], []]);
         spline.SetOriginalFunctionValues([7, 7, 7, 7]);
-        Assert.Throws<InvalidOperationException>(() => spline.Build(false));
+        Assert.Throws<InvalidOperationException>(() => spline.Build());
         Assert.Equal(7, spline.Eval([0.1, 0.7], [0, 0]), 1e-14);
     }
 
@@ -153,7 +153,7 @@ public sealed class ApiConsistencyTests : IDisposable
                 var dense = kind == "dense"
                     ? new ChebyshevApproximation(G, 2, smooth, [4, 5], progress: progress)
                     : new(G, 2, smooth, errorThreshold: 1e-6, nWorkers: nWorkers, progress: progress);
-                dense.Build(false);
+                dense.Build();
                 total = dense.NEvaluations;
                 break;
             case "auto knots":
@@ -163,14 +163,14 @@ public sealed class ApiConsistencyTests : IDisposable
                 break;
             case "slider":
                 var slider = new ChebyshevSlider(G, 2, Square, [4, 5], [[0], [1]], [0, 1], progress: progress);
-                slider.Build(false);
+                slider.Build();
                 total = calls - 1;  // The pivot is not part of a slide.
                 break;
             default:
                 var spline = kind == "spline"
                     ? new ChebyshevSpline(G, 2, Square, [4, 5], knots, progress: progress)
                     : new(G, 2, Square, knots: knots, errorThreshold: 1e-6, nWorkers: nWorkers, progress: progress);
-                spline.Build(false);
+                spline.Build();
                 total = spline.TotalBuildEvals;
                 break;
         }
@@ -194,13 +194,13 @@ public sealed class ApiConsistencyTests : IDisposable
         double[] x = [0.1, 0.7];
         var spline = new ChebyshevSpline(F, 2, Square, [9, 5], [[0.3], []]);
         Assert.Throws<InvalidOperationException>(() => spline.Eval(x));
-        spline.Build(false);
+        spline.Build();
         Assert.Equal(spline.Eval(x, [0, 0]), spline.Eval(x));
         Assert.Throws<ArgumentOutOfRangeException>(() => spline.Eval([0.1, 3]));
 
         var slider = new ChebyshevSlider(F, 2, Square, [9, 5], [[0], [1]], [0, 1]);
         Assert.Throws<InvalidOperationException>(() => slider.Eval(x));
-        slider.Build(false);
+        slider.Build();
         Assert.Equal(slider.Eval(x, [0, 0]), slider.Eval(x));
         Assert.Throws<ArgumentOutOfRangeException>(() => slider.Eval([0.1, 3]));
     }
@@ -219,7 +219,7 @@ public sealed class ApiConsistencyTests : IDisposable
     {
         double[] x = [0.1, 0.7];
         var dense = new ChebyshevApproximation(F, 2, Square, [9, 5], maxDerivativeOrder: 3);
-        dense.Build(false);
+        dense.Build();
         dense.Save(_path, "binary");
         Assert.Equal(2, ChebyshevApproximation.Load(_path).MaxDerivativeOrder);
         var loaded = ChebyshevApproximation.Load(_path, maxDerivativeOrder: 3);
@@ -227,7 +227,7 @@ public sealed class ApiConsistencyTests : IDisposable
         Assert.Equal(2 * dense.Eval(x), (dense + loaded).Eval(x), 1e-13);
 
         var spline = new ChebyshevSpline(F, 2, Square, [9, 5], [[0.3], []], maxDerivativeOrder: 3);
-        spline.Build(false);
+        spline.Build();
         spline.Save(_path, "binary");
         Assert.Equal(2, ChebyshevSpline.Load(_path).MaxDerivativeOrder);
         Assert.Equal(spline.Eval(x, [3, 0]), ChebyshevSpline.Load(_path, maxDerivativeOrder: 3).Eval(x, [3, 0]));

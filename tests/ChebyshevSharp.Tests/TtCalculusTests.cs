@@ -16,7 +16,7 @@ public class TtCalculusTests
             new[] { n },
             maxRank: 4,
             tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -29,7 +29,7 @@ public class TtCalculusTests
             new[] { n, n, n },
             maxRank: rank,
             tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 

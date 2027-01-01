@@ -13,7 +13,7 @@ public sealed class StateIntegrityTests : IDisposable
         _directory.CreateSubdirectory("app");
         _directory.CreateSubdirectory("models");
         var fit = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [4]);
-        fit.Build(false);
+        fit.Build();
         fit.Save(Path.Combine(_directory.FullName, "app", "..", "models", "fit"), format);
         string saved = Path.Combine(_directory.FullName, "models", "fit");
         Assert.Equal(0.25, ChebyshevApproximation.Load(saved).Eval([0.25]), 12);
@@ -54,22 +54,22 @@ public sealed class StateIntegrityTests : IDisposable
         {
             case "dense":
                 var dense = new ChebyshevApproximation(Sum, 2, domain, [4, 4]);
-                dense.Build(false);
+                dense.Build();
                 Check(() => dense.Save(path), dense.SetDescriptor, () => ChebyshevApproximation.Load(path).GetDescriptor());
                 break;
             case "spline":
                 var spline = new ChebyshevSpline(Sum, 2, domain, [4, 4], [[0], []]);
-                spline.Build(false);
+                spline.Build();
                 Check(() => spline.Save(path), spline.SetDescriptor, () => ChebyshevSpline.Load(path).GetDescriptor());
                 break;
             case "slider":
                 var slider = new ChebyshevSlider(Sum, 2, domain, [4, 4], [[0], [1]], [0, 0]);
-                slider.Build(false);
+                slider.Build();
                 Check(() => slider.Save(path), slider.SetDescriptor, () => ChebyshevSlider.Load(path).GetDescriptor());
                 break;
             case "tt":
                 var tt = new ChebyshevTT(p => p.Sum(), 2, domain, [4, 4]);
-                tt.Build(false, method: "svd");
+                tt.Build(method: "svd");
                 Check(() => tt.Save(path), tt.SetDescriptor, () => ChebyshevTT.Load(path).GetDescriptor());
                 break;
         }
@@ -80,7 +80,7 @@ public sealed class StateIntegrityTests : IDisposable
     {
         const double lo = 1.7e9;
         var fit = new ChebyshevApproximation((_, _) => 1, 1, [[lo, Math.BitIncrement(lo)]], [4]);
-        Assert.Throws<ArgumentException>(() => fit.Build(false));
+        Assert.Throws<ArgumentException>(() => fit.Build());
         Assert.False(fit.IsConstructionFinished());
         Assert.Throws<InvalidOperationException>(() => fit.Save(Path.Combine(_directory.FullName, "bad.pcb"), "binary"));
         Assert.Throws<InvalidOperationException>(() => fit.Eval([lo]));
@@ -92,11 +92,11 @@ public sealed class StateIntegrityTests : IDisposable
         bool fail = false;
         var tt = new ChebyshevTT(p => fail ? throw new ArithmeticException() : p.Sum(),
             2, [[-1, 1], [-1, 1]], [4, 4]);
-        tt.Build(false, seed: 42);
+        tt.Build(seed: 42);
         var report = tt.CrossDiagnostics;
         Assert.NotNull(report);
         fail = true;
-        Assert.Throws<ArithmeticException>(() => tt.Build(false, method: "svd"));
+        Assert.Throws<ArithmeticException>(() => tt.Build(method: "svd"));
         Assert.Equal("cross", tt.Method);
         Assert.Same(report, tt.CrossDiagnostics);
         Assert.Equal(0.75, tt.Eval([0.25, 0.5]), 10);

@@ -14,7 +14,7 @@ public class SliderErgonomicsTests
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
             pivotPoint: new[] { 0.0, 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         return slider;
     }
 
@@ -85,7 +85,7 @@ public class SliderErgonomicsTests
             partition: new[] { new[] { 0 } },
             pivotPoint: new[] { 0.0 },
             maxDerivativeOrder: 3);
-        slider.Build(verbose: false);
+        slider.Build();
         Assert.Equal(3, slider.GetMaxDerivativeOrder());
     }
 
@@ -105,7 +105,7 @@ public class SliderErgonomicsTests
             partition: new[] { new[] { 0 }, new[] { 1 } },
             pivotPoint: new[] { 0.0, 0.0 },
             additionalData: "slider-context");
-        slider.Build(verbose: false);
+        slider.Build();
 
         Assert.Equal("slider-context", receivedTag);
         Assert.Equal("slider-context", slider.GetAdditionalData());

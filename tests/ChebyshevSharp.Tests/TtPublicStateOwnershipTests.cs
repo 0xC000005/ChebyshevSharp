@@ -12,7 +12,7 @@ public class TtPublicStateOwnershipTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { 10.0, 20.0 } },
             nNodes: new[] { 5, 5 });
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double[][] first = tt.Domain;
         first[0][0] = double.NaN;
@@ -51,7 +51,7 @@ public class TtPublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         double before = tt.Eval(new[] { 0.25, -0.5 });
         double[][] domain = tt.Domain;
@@ -72,7 +72,7 @@ public class TtPublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 6, 6 },
             maxRank: 4);
-        source.Build(verbose: false, method: "svd");
+        source.Build(method: "svd");
 
         double[] sourcePoint = [0.25, -0.4];
         double before = source.Eval(sourcePoint);
@@ -92,7 +92,7 @@ public class TtPublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);
-        source.Build(verbose: false, method: "svd");
+        source.Build(method: "svd");
 
         double[] sourcePoint = [0.2, 0.1, -0.3];
         double before = source.Eval(sourcePoint);
@@ -131,7 +131,7 @@ public class TtPublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 },
             maxRank: 4);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         return tt;
     }
 }

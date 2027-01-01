@@ -17,7 +17,7 @@ public class TtFunctionlessBuildTests
             maxRank: 2);
 
         var ex = Assert.Throws<InvalidOperationException>(() =>
-            tt.Build(verbose: false, method: "svd"));
+            tt.Build(method: "svd"));
 
         Assert.Contains("Function", ex.Message);
         Assert.True(tt.IsConstructionFinished());

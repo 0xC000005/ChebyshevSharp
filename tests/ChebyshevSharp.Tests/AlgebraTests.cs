@@ -414,8 +414,8 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Nn]ode", ex.Message);
     }
@@ -426,8 +426,8 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -2.0, 2.0 } }, new[] { 11 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Dd]omain", ex.Message);
     }
@@ -440,8 +440,8 @@ public class TestCompatibility
         var a = new ChebyshevApproximation(F1, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F2, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Matches("[Dd]imension", ex.Message);
     }
@@ -452,8 +452,8 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 2);
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 }, maxDerivativeOrder: 3);
-        a.Build(verbose: false);
-        b.Build(verbose: false);
+        a.Build();
+        b.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = a + b; });
         Assert.Contains("max_derivative_order", ex.Message);
     }
@@ -464,7 +464,7 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        b.Build(verbose: false);
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -475,7 +475,7 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]);
         var a = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
         var b = new ChebyshevApproximation(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        a.Build(verbose: false);
+        a.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -498,7 +498,7 @@ public class TestCompatibility
         double F(double[] x, object? _) => Math.Sin(x[0]) + Math.Cos(x[1]);
         var source = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -2.0, 2.0 } }, new[] { 7, 5 });
-        source.Build(verbose: false);
+        source.Build();
 
         var result = source * 2.0;
 
@@ -534,9 +534,9 @@ public class TestPortfolioUseCase
             var c = new ChebyshevApproximation(CallLike, 2, domain, ns);
             var p = new ChebyshevApproximation(PutLike, 2, domain, ns);
             var s = new ChebyshevApproximation(Straddle, 2, domain, ns);
-            c.Build(verbose: false);
-            p.Build(verbose: false);
-            s.Build(verbose: false);
+            c.Build();
+            p.Build();
+            s.Build();
             return (c, p, s);
         });
 
@@ -766,7 +766,7 @@ public class TestSplineArithmetic
             (x, _) => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SF + s2; });
         Assert.Matches("[Kk]not", ex.Message);
     }
@@ -867,7 +867,7 @@ public class TestSplineCompatibility
             (x, _) => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        b.Build(verbose: false);
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("not built", ex.Message);
     }
@@ -890,13 +890,13 @@ public class TestSplineArithmeticCSharpEdgeCases
             (x, _) => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        s1.Build(verbose: false);
+        s1.Build();
 
         var s2 = new ChebyshevSpline(
             (x, _) => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.5 } });
-        s2.Build(verbose: false);
+        s2.Build();
 
         var ex = Assert.Throws<ArgumentException>(() => { var _ = s1 + s2; });
         Assert.Matches("[Kk]not", ex.Message);
@@ -1153,7 +1153,7 @@ public class TestSliderArithmetic
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SlF + s2; });
         Assert.Matches("[Pp]artition", ex.Message);
     }
@@ -1167,7 +1167,7 @@ public class TestSliderArithmetic
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.5, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<ArgumentException>(() => { var _ = SlF + s2; });
         Assert.Matches("[Pp]ivot", ex.Message);
     }
@@ -1223,7 +1223,7 @@ public class TestSliderArithmetic
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        b.Build(verbose: false);
+        b.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = a + b; });
         Assert.Contains("built", ex.Message);
     }
@@ -1313,7 +1313,7 @@ public class TestSliderArithmeticCSharpEdgeCases
             new[] { 8, 8 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
-        sl2d.Build(verbose: false);
+        sl2d.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + sl2d; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -1327,7 +1327,7 @@ public class TestSliderArithmeticCSharpEdgeCases
             new[] { 10, 10, 10 }, // different from [8,8,8]
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + s2; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -1341,7 +1341,7 @@ public class TestSliderArithmeticCSharpEdgeCases
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        s2.Build(verbose: false);
+        s2.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => { var _ = SlF + s2; });
         Assert.Contains("mismatch", ex.Message, StringComparison.OrdinalIgnoreCase);
     }

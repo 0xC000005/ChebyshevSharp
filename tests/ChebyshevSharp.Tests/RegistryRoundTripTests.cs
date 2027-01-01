@@ -18,7 +18,7 @@ public class RegistryRoundTripTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         int id = approx.GetDerivativeId(new[] { 1, 0 });
         string tmp = Path.GetTempFileName();
         try
@@ -43,7 +43,7 @@ public class RegistryRoundTripTests
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         int id = tt.GetDerivativeId(new[] { 1, 0, 0 });
         string tmp = Path.GetTempFileName();
         try
@@ -68,7 +68,7 @@ public class RegistryRoundTripTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         int id = spline.GetDerivativeId(new[] { 1, 0 });
         string tmp = System.IO.Path.GetTempFileName();
         try
@@ -93,7 +93,7 @@ public class RegistryRoundTripTests
             nNodes: new[] { 5, 5, 5 },
             partition: new[] { new[] { 0 }, new[] { 1, 2 } },
             pivotPoint: new[] { 0.0, 0.0, 0.0 });
-        slider.Build(verbose: false);
+        slider.Build();
         int id = slider.GetDerivativeId(new[] { 1, 0, 0 });
         string tmp = System.IO.Path.GetTempFileName();
         try

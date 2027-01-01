@@ -25,7 +25,7 @@ public class OrthLeftRightTests
             new[] { 11, 11, 11 },
             maxRank: 6,
             tolerance: 1e-6);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -178,8 +178,8 @@ public class InnerProductTests
             tolerance: 1e-8, maxRank: 8);
         var ttB = new ChebyshevTT(p => Math.Cos(p[0]) * p[1], 2, domain, nNodes,
             tolerance: 1e-8, maxRank: 8);
-        ttA.Build(verbose: false, seed: 1);
-        ttB.Build(verbose: false, seed: 2);
+        ttA.Build(seed: 1);
+        ttB.Build(seed: 2);
 
         double ip = ttA.InnerProduct(ttB);
 
@@ -215,7 +215,7 @@ public class InnerProductTests
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var tt = new ChebyshevTT(p => Math.Cos(p[0]) + p[1] * p[1], 2, domain,
             new[] { 10, 10 }, tolerance: 1e-8, maxRank: 8);
-        tt.Build(verbose: false, seed: 0);
+        tt.Build(seed: 0);
         double ip = tt.InnerProduct(tt);
         Assert.True(ip > 0, $"self-inner-product must be positive, got {ip}");
     }
@@ -224,7 +224,7 @@ public class InnerProductTests
     public void Test_inner_product_raises_on_null_other()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentNullException>(() => tt.InnerProduct(null!));
     }
 
@@ -237,8 +237,8 @@ public class InnerProductTests
         var ttB = new ChebyshevTT(p => p[0], 2,
             new[] { new[] { -2.0, 2.0 }, new[] { -2.0, 2.0 } }, new[] { 5, 5 },
             tolerance: 1e-4, maxRank: 3);
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         var ex = Assert.Throws<ArgumentException>(() => ttA.InnerProduct(ttB));
         Assert.Contains("domain", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -251,8 +251,8 @@ public class InnerProductTests
             tolerance: 1e-4, maxRank: 3);
         var ttB = new ChebyshevTT(p => p[0], 2, domain, new[] { 7, 7 },
             tolerance: 1e-4, maxRank: 3);
-        ttA.Build(verbose: false);
-        ttB.Build(verbose: false);
+        ttA.Build();
+        ttB.Build();
         var ex = Assert.Throws<ArgumentException>(() => ttA.InnerProduct(ttB));
         Assert.Contains("nNodes", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
@@ -264,7 +264,7 @@ public class InnerProductTests
         var ttA = new ChebyshevTT(p => p[0], 2, domain, new[] { 5, 5 });
         var ttB = new ChebyshevTT(p => p[0], 2, domain, new[] { 5, 5 },
             tolerance: 1e-4, maxRank: 3);
-        ttB.Build(verbose: false);
+        ttB.Build();
         Assert.Throws<InvalidOperationException>(() => ttA.InnerProduct(ttB));
     }
 
@@ -275,7 +275,7 @@ public class InnerProductTests
         var ttA = new ChebyshevTT(p => p[0], 2, domain, new[] { 5, 5 },
             tolerance: 1e-4, maxRank: 3);
         var ttB = new ChebyshevTT(p => p[0], 2, domain, new[] { 5, 5 });
-        ttA.Build(verbose: false);
+        ttA.Build();
         Assert.Throws<InvalidOperationException>(() => ttA.InnerProduct(ttB));
     }
 
@@ -288,8 +288,8 @@ public class InnerProductTests
         var tt3D = new ChebyshevTT(p => p[0], 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 5, 5, 5 }, tolerance: 1e-4, maxRank: 3);
-        tt2D.Build(verbose: false);
-        tt3D.Build(verbose: false);
+        tt2D.Build();
+        tt3D.Build();
         var ex = Assert.Throws<ArgumentException>(() => tt2D.InnerProduct(tt3D));
         Assert.Contains("numDimensions", ex.Message, StringComparison.OrdinalIgnoreCase);
     }

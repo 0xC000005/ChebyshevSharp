@@ -17,7 +17,7 @@ public class TestTtFullIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 12, 12 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (double)tt.Integrate();
         TestFixtures.AssertClose(0.0, result, rtol: 1e-8, atol: 1e-8);
     }
@@ -30,7 +30,7 @@ public class TestTtFullIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 3.0 } },
             new[] { 4, 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (double)tt.Integrate();
         TestFixtures.AssertClose(42.0, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -52,7 +52,7 @@ public class TestTtFullIntegrate
             new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }
         };
         var tt = new ChebyshevTT(F, 5, domain, new[] { 10, 10, 10, 10, 10 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         double cheb = (double)tt.Integrate();
         // sqrt(pi) * erf(1)
         double oneD = Math.Sqrt(Math.PI) * Erf(1.0);
@@ -68,7 +68,7 @@ public class TestTtFullIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var result = (double)tt.Integrate();
         TestFixtures.AssertClose(0.0, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -81,13 +81,13 @@ public class TestTtFullIntegrate
         var ttA = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
-        ttA.Build(verbose: false, seed: 42);
+        ttA.Build(seed: 42);
         double a = (double)ttA.Integrate(dims: new[] { 0, 1 });
 
         var ttB = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10 });
-        ttB.Build(verbose: false, seed: 42);
+        ttB.Build(seed: 42);
         double b = (double)ttB.Integrate(dims: new[] { 1, 0 });
         TestFixtures.AssertClose(a, b, rtol: 1e-10, atol: 1e-10);
     }
@@ -118,7 +118,7 @@ public class TestTtPartialIntegrate
         var tt = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = tt.Integrate(dims: new[] { 1 });
         Assert.IsType<ChebyshevTT>(result);
         var resultTt = (ChebyshevTT)result;
@@ -135,7 +135,7 @@ public class TestTtPartialIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 6 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         TestFixtures.AssertClose(0.0, result.Eval(new[] { 0.5 }), rtol: 1e-10, atol: 1e-10);
     }
@@ -149,7 +149,7 @@ public class TestTtPartialIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 1 });
         TestFixtures.AssertClose(0.0, result.Eval(new[] { 0.5 }), rtol: 1e-10, atol: 1e-10);
     }
@@ -164,11 +164,11 @@ public class TestTtPartialIntegrate
         var ttA = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 });
-        ttA.Build(verbose: false, seed: 42);
+        ttA.Build(seed: 42);
         var ttB = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 10, 10, 10 });
-        ttB.Build(verbose: false, seed: 42);
+        ttB.Build(seed: 42);
 
         var joint = (ChebyshevTT)ttA.Integrate(dims: new[] { 0, 1 });
         var step1 = (ChebyshevTT)ttB.Integrate(dims: new[] { 1 });
@@ -187,7 +187,7 @@ public class TestTtPartialIntegrate
         // ∫_0^1 x dx = 0.5 over [-1, 1].
         static double F(double[] x) => x[0];
         var tt = new ChebyshevTT(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (double)tt.Integrate(
             dims: new[] { 0 },
             bounds: new[] { (0.0, 1.0) });
@@ -199,7 +199,7 @@ public class TestTtPartialIntegrate
     {
         // ∫_3^4 x^2 y dx at y = 2 is 74/3.
         var tt = new ChebyshevTT(x => x[0] * x[0] * x[1], 2, [[2, 5], [1, 3]], [5, 4]);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var result = (ChebyshevTT)tt.Integrate(dims: [0], bounds: [(3.0, 4.0)]);
         Assert.Equal(74.0 / 3.0, result.Eval([2.0]), tolerance: 1e-9);
     }
@@ -211,7 +211,7 @@ public class TestTtPartialIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         tt.SetDescriptor("source");
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         Assert.Equal("source", result.GetDescriptor());
@@ -226,7 +226,7 @@ public class TestTtPartialIntegrate
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         // ∫_{-1}^{1} (x*y + x) dx = 0 + 0 = 0 → result(y) = 0 for all y.
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         TestFixtures.AssertClose(0.0, result.Eval(new[] { 0.5 }), rtol: 1e-10, atol: 1e-10);
@@ -248,7 +248,7 @@ public class TestTtIntegrateValidation
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -274,7 +274,7 @@ public class TestTtIntegrateValidation
     {
         static double F(double[] x) => x[0];
         var tt = new ChebyshevTT(F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         Assert.Throws<ArgumentException>(() =>
             tt.Integrate(
                 dims: new[] { 0 },
@@ -306,7 +306,7 @@ public class TestTtIntegrateCrossClass
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
         Assert.Equal("cross", tt.GetConstructorType());
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         Assert.Equal("cross", result.GetConstructorType());
@@ -319,7 +319,7 @@ public class TestTtIntegrateCrossClass
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 });
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         Assert.Equal("svd", tt.GetConstructorType());
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
         Assert.Equal("svd", result.GetConstructorType());
@@ -335,7 +335,7 @@ public class TestTtIntegrateCrossClass
         // ChebyshevApproximation
         var cheb = new ChebyshevApproximation(
             (x, _) => 1.0, 2, domain, new[] { 4, 4 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         TestFixtures.AssertClose(expected, (double)cheb.Integrate(),
             rtol: 1e-10, atol: 1e-10);
 
@@ -343,7 +343,7 @@ public class TestTtIntegrateCrossClass
         var spline = new ChebyshevSpline(
             (x, _) => 1.0, 2, domain, new[] { 4, 4 },
             new[] { Array.Empty<double>(), Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         TestFixtures.AssertClose(expected, (double)spline.Integrate(),
             rtol: 1e-10, atol: 1e-10);
 
@@ -352,13 +352,13 @@ public class TestTtIntegrateCrossClass
             (x, _) => 1.0, 2, domain, new[] { 4, 4 },
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 1.0, 1.5 });
-        slider.Build(verbose: false);
+        slider.Build();
         TestFixtures.AssertClose(expected, (double)slider.Integrate(),
             rtol: 1e-10, atol: 1e-10);
 
         // ChebyshevTT
         var tt = new ChebyshevTT(x => 1.0, 2, domain, new[] { 4, 4 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         TestFixtures.AssertClose(expected, (double)tt.Integrate(),
             rtol: 1e-10, atol: 1e-10);
     }

@@ -51,8 +51,8 @@ var singletons = new ChebyshevSlider(
     partition: singletonPartition,
     pivotPoint: pivot);
 
-grouped.Build(verbose: false);
-singletons.Build(verbose: false);
+grouped.Build();
+singletons.Build();
 
 double maxGroupedAbs = 0.0;
 double maxSingletonAbs = 0.0;

@@ -18,22 +18,22 @@ public class NumericalReferenceTests
         {
             case "dense":
                 var dense = new ChebyshevApproximation(F, 2, domain, nodes);
-                dense.Build(verbose: false);
+                dense.Build();
                 integrate = dense.Integrate;
                 break;
             case "spline":
                 var spline = new ChebyshevSpline(F, 2, domain, nodes, [[0.3], [0.4]]);
-                spline.Build(verbose: false);
+                spline.Build();
                 integrate = spline.Integrate;
                 break;
             case "slider":
                 var slider = new ChebyshevSlider(F, 2, domain, nodes, [[0], [1]], [0.5, 0.5]);
-                slider.Build(verbose: false);
+                slider.Build();
                 integrate = slider.Integrate;
                 break;
             default:
                 var tt = new ChebyshevTT(x => x[0], 2, domain, nodes);
-                tt.Build(verbose: false, method: "svd");
+                tt.Build(method: "svd");
                 integrate = tt.Integrate;
                 break;
         }
@@ -47,7 +47,7 @@ public class NumericalReferenceTests
     {
         var a = new ChebyshevApproximation((p, _) => p[0] + p[1],
             2, [[0, 1], [2, 4]], [4, 4]);
-        a.Build(verbose: false);
+        a.Build();
         int[] axes = [1, 0, 1];
         (double, double)[] bounds = [(2, 3), (0, 0.5)];
         Assert.Equal(1.375, (double)a.Integrate(axes, bounds), 12);
@@ -63,7 +63,7 @@ public class NumericalReferenceTests
     {
         var s = new ChebyshevSpline((x, _) => offset + x[0] * x[1],
             2, [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
-        s.Build(verbose: false);
+        s.Build();
         var result = s.SobolIndices();
         // E[X|interval] = ±1/2, Var[X|interval] = 1/8, so E[X²] = 3/8.
         Assert.Equal(9.0 / 64, result.Variance, tolerance: 1e-7);
@@ -79,7 +79,7 @@ public class NumericalReferenceTests
         var tt = new ChebyshevTT(x => 1 + x[0], dim,
             Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(),
             Enumerable.Repeat(8, dim).ToArray(), maxRank: 1);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         Assert.Equal(1.25, tt.Eval(Enumerable.Repeat(0.25, dim).ToArray()), 10);
     }
 
@@ -89,7 +89,7 @@ public class NumericalReferenceTests
     public void DefaultTtAxesRequireOneBoundPerDimension(int count)
     {
         var tt = new ChebyshevTT(x => x[0] + x[1], 3, [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var bounds = Enumerable.Repeat((0.0, 1.0), count).ToArray();
         var ex = Assert.Throws<ArgumentException>(() => tt.Integrate(bounds: bounds));
         Assert.Contains($"bounds length {count} != dims length 3", ex.Message);
@@ -99,7 +99,7 @@ public class NumericalReferenceTests
     public void PartialIntegralKeepsTheMiddleCoordinate()
     {
         var tt = new ChebyshevTT(x => x[0] + x[1], 3, [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var result = Assert.IsType<ChebyshevTT>(tt.Integrate([2, 0], [(0, 0.5), (0, 1)]));
         Assert.Equal((0.5 + 0.3) / 2, result.Eval([0.3]), 12);
     }
@@ -110,7 +110,7 @@ public class NumericalReferenceTests
         // X * I(Y > 1/2) has E[f|X] = X/4 and E[f|Y] = 0.
         var s = new ChebyshevSpline((x, _) => x[1] > 0.5 ? x[0] : 0,
             2, [[-1, 1], [-1, 1]], [5, 6], [[], [0.5]]);
-        s.Build(verbose: false);
+        s.Build();
         var result = s.SobolIndices();
         Assert.Equal(0.25, result.FirstOrder[0], 12);
         Assert.Equal(0, result.FirstOrder[1], 12);
@@ -133,19 +133,19 @@ public class NumericalReferenceTests
         if (kind == "dense")
         {
             var dense = new ChebyshevApproximation(F, 2, domain, nodes);
-            dense.Build(verbose: false);
+            dense.Build();
             result = dense.SobolIndices();
         }
         else if (kind == "spline")
         {
             var spline = new ChebyshevSpline(F, 2, domain, nodes, [[], []]);
-            spline.Build(verbose: false);
+            spline.Build();
             result = spline.SobolIndices();
         }
         else
         {
             var tt = new ChebyshevTT(x => F(x, null), 2, domain, nodes);
-            tt.Build(method: "svd", verbose: false);
+            tt.Build(method: "svd");
             result = tt.SobolIndices();
         }
         Assert.Equal(20, result.Variance, 10);
@@ -166,7 +166,7 @@ public class NumericalReferenceTests
             return 1 + z + z * z + z * z * z;
         }
         var tt = new ChebyshevTT(Polynomial, 2, [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
-        tt.Build(verbose: false, seed: seed);
+        tt.Build(seed: seed);
         foreach (double[] point in new double[][] { [0.3, -0.4], [-1, 1], [1, 1] })
             Assert.Equal(Polynomial(point), tt.Eval(point), 11);
     }

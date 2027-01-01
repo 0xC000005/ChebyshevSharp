@@ -12,7 +12,7 @@ public class ApproxPublicStateOwnershipTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 7, 7 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
@@ -193,12 +193,12 @@ public class ApproxPublicStateOwnershipTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: null,
             errorThreshold: 1e-6);
-        approx.Build(verbose: false);
+        approx.Build();
         double valueBefore = approx.Eval(new[] { 0.25 }, new[] { 0 });
         int[] nNodesBefore = approx.NNodes;
 
         failDuringRebuild = true;
-        Assert.Throws<InvalidOperationException>(() => approx.Build(verbose: false));
+        Assert.Throws<InvalidOperationException>(() => approx.Build());
 
         Assert.True(approx.IsConstructionFinished());
         Assert.Equal(nNodesBefore, approx.NNodes);
@@ -220,7 +220,7 @@ public class ApproxPublicStateOwnershipTests
             nNodes: null,
             errorThreshold: 1e-6);
 
-        var ex = Assert.Throws<ArgumentException>(() => approx.Build(verbose: false));
+        var ex = Assert.Throws<ArgumentException>(() => approx.Build());
 
         Assert.Contains("non-finite", ex.Message);
         Assert.False(approx.IsConstructionFinished());

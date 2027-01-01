@@ -281,7 +281,7 @@ public class TtDimOrderClusterTests
             new[] { new[] { -1.0, 1.0 }, new[] { 5.0, 7.0 }, new[] { 100.0, 200.0 } },
             new[] { 6, 6, 6 },
             maxRank: 4, tolerance: 1e-10);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var reordered = tt.Reorder(new[] { 2, 0, 1 });
 
         // Confirm non-identity _dimOrder so we exercise the user-frame error path.

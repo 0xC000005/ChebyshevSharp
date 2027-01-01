@@ -129,7 +129,7 @@ public static class CallableBondComparison
             maxRank: 4,
             tolerance: 1e-4,
             maxSweeps: 3);
-        surrogate.Build(verbose: false, seed: 20260522, method: "cross");
+        surrogate.Build(seed: 20260522, method: "cross");
         return surrogate.Eval;
     }
 
@@ -145,7 +145,7 @@ public static class CallableBondComparison
             maxRank: 6,
             tolerance: 1e-5,
             maxSweeps: 4);
-        surrogate.Build(verbose: false, seed: 20260522, method: "cross");
+        surrogate.Build(seed: 20260522, method: "cross");
         return point => surrogate.Eval([.. FitFactors(point[..CurveCount]), .. point[CurveCount..]]);
     }
 

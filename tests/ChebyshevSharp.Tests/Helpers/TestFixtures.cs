@@ -25,7 +25,7 @@ public static class TestFixtures
             SinSum3D, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { 1.0, 3.0 } },
             new[] { 10, 8, 4 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -37,7 +37,7 @@ public static class TestFixtures
             3,
             new[] { new[] { 50.0, 150.0 }, new[] { 0.1, 2.0 }, new[] { 0.1, 0.5 } },
             new[] { 15, 12, 10 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -52,7 +52,7 @@ public static class TestFixtures
                 new[] { 0.15, 0.35 }, new[] { 0.01, 0.08 }
             },
             new[] { 11, 11, 11, 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -61,7 +61,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -70,7 +70,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Cos(x[0]) * Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -79,7 +79,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]),
             1, new[] { new[] { -1.0, 1.0 } }, new[] { 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -88,7 +88,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -97,7 +97,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]),
             1, new[] { new[] { 0.0, Math.PI } }, new[] { 15 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -106,7 +106,7 @@ public static class TestFixtures
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]) + Math.Cos(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         return cheb;
     });
 
@@ -120,7 +120,7 @@ public static class TestFixtures
             (x, _) => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
         return sp;
     });
 
@@ -132,7 +132,7 @@ public static class TestFixtures
             new[] { new[] { 80.0, 120.0 }, new[] { 0.25, 1.0 } },
             new[] { 15, 15 },
             new[] { new[] { 100.0 }, Array.Empty<double>() });
-        sp.Build(verbose: false);
+        sp.Build();
         return sp;
     });
 
@@ -142,7 +142,7 @@ public static class TestFixtures
             (x, _) => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
         return sp;
     });
 
@@ -152,7 +152,7 @@ public static class TestFixtures
             (x, _) => x[0] * x[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
         return sp;
     });
 
@@ -162,7 +162,7 @@ public static class TestFixtures
             (x, _) => Math.Abs(x[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
-        sp.Build(verbose: false);
+        sp.Build();
         return sp;
     });
 
@@ -196,7 +196,7 @@ public static class TestFixtures
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        sl.Build(verbose: false);
+        sl.Build();
         return sl;
     });
 
@@ -209,7 +209,7 @@ public static class TestFixtures
             new[] { 8, 8, 8 },
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        sl.Build(verbose: false);
+        sl.Build();
         return sl;
     });
 
@@ -242,7 +242,7 @@ public static class TestFixtures
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 },
             maxRank: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     });
 
@@ -254,7 +254,7 @@ public static class TestFixtures
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 },
             maxRank: 5);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         return tt;
     });
 
@@ -265,7 +265,7 @@ public static class TestFixtures
             TT_5D_BS_DOMAIN,
             TT_5D_BS_NODES,
             maxRank: 15, maxSweeps: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     });
 
@@ -279,7 +279,7 @@ public static class TestFixtures
             p => Math.Sin(p[0]) + 0.5 * p[1],
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, tolerance: 1e-6, maxRank: 6);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     });
 
@@ -289,7 +289,7 @@ public static class TestFixtures
             p => Math.Cos(p[0]) * p[1],
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, tolerance: 1e-6, maxRank: 6);
-        tt.Build(verbose: false, seed: 7);
+        tt.Build(seed: 7);
         return tt;
     });
 
@@ -322,7 +322,7 @@ public static class TestFixtures
         int maxDerivativeOrder = 2)
     {
         var chebA = new ChebyshevApproximation(func, ndim, domain, nNodes, maxDerivativeOrder);
-        chebA.Build(verbose: false);
+        chebA.Build();
 
         var info = ChebyshevApproximation.Nodes(ndim, domain, nNodes);
         double[] values = new double[info.FullGrid.Length];
@@ -344,7 +344,7 @@ public static class TestFixtures
         double[][] knots, int maxDerivativeOrder = 2)
     {
         var splineA = new ChebyshevSpline(func, ndim, domain, nNodes, knots, maxDerivativeOrder);
-        splineA.Build(verbose: false);
+        splineA.Build();
 
         var info = ChebyshevSpline.Nodes(ndim, domain, nNodes, knots);
         double[][] pieceValues = new double[info.NumPieces][];

@@ -283,10 +283,9 @@ public class ChebyshevSlider
     /// Build all slides by evaluating the function at slide-specific grids.
     /// For each slide, dimensions outside the group are fixed at pivot values.
     /// </summary>
-    /// <param name="verbose">If true, print build progress.</param>
     /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at the pivot or a slide grid point.</exception>
-    public void Build(bool verbose = true)
+    public void Build()
     {
         if (Function == null)
             throw new InvalidOperationException("Function is null. Cannot build.");
@@ -296,17 +295,6 @@ public class ChebyshevSlider
         // Evaluate pivot value
         double pivotValue = Function((double[])_pivotPoint.Clone(), _additionalData);
         ValidateFinitePivotValue(pivotValue);
-
-        int totalEvals = TotalBuildEvals;
-        string fullTensor = FormatFullTensorEvalCount(_nNodes);
-
-        if (verbose)
-        {
-            Console.WriteLine(
-                $"Building {NumDimensions}D Chebyshev Slider " +
-                $"({_partition.Length} slides, {totalEvals:N0} slide-grid evaluations " +
-                $"vs {fullTensor:N0} for full tensor)...");
-        }
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
         var progress = RunningTotal.Of(_progress);
@@ -341,16 +329,8 @@ public class ChebyshevSlider
                 maxDerivativeOrder: MaxDerivativeOrder,
                 additionalData: _additionalData,
                 nWorkers: _nWorkers, progress: progress);
-            slide.Build(verbose: false);
+            slide.Build();
             builtSlides[slideIdx] = slide;
-
-            if (verbose)
-            {
-                int slideEvals = TensorShape.Length(slideNNodes, nameof(Build));
-                Console.WriteLine(
-                    $"  Slide {slideIdx + 1}/{_partition.Length}: " +
-                    $"dims [{string.Join(", ", group)}], {slideEvals:N0} slide-grid evals");
-            }
         }
 
         sw.Stop();
@@ -360,9 +340,6 @@ public class ChebyshevSlider
         Built = true;
         _isConstructionFinished = true;
         _cachedErrorEstimate = null;
-
-        if (verbose)
-            Console.WriteLine($"Build complete in {BuildTime:F3}s");
     }
 
     private static void ValidateFinitePivotValue(double value)
@@ -778,7 +755,7 @@ public class ChebyshevSlider
     }
 
     /// <summary>
-    /// Total slide-grid evaluations used during build. <see cref="Build(bool)"/>
+    /// Total slide-grid evaluations used during build. <see cref="Build"/>
     /// also evaluates the pivot once.
     /// </summary>
     public int TotalBuildEvals

@@ -228,7 +228,7 @@ public class TestApproxSlice
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 });
-        ct3.Build(verbose: false);
+        ct3.Build();
 
         double yFixed = 0.5;
         var ct2 = ct3.Slice((1, yFixed));
@@ -289,7 +289,7 @@ public class TestApproxSlice
             3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 });
-        ct3.Build(verbose: false);
+        ct3.Build();
 
         double yFixed = 0.3;
         double zFixed = -0.5;
@@ -448,14 +448,14 @@ public class TestExtrudeAlgebraUseCase
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.01, 0.08 } },
             new[] { 11, 11 });
-        ctA.Build(verbose: false);
+        ctA.Build();
 
         var ctB = new ChebyshevApproximation(
             (x, _) => Math.Cos(x[0]) + 0.3 * Math.Sin(x[1]),
             2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.15, 0.35 } },
             new[] { 11, 11 });
-        ctB.Build(verbose: false);
+        ctB.Build();
 
         // Extrude to common 3D: (spot, rate, vol)
         var ctA3D = ctA.Extrude((2, new[] { 0.15, 0.35 }, 11)); // add vol dim
@@ -906,7 +906,7 @@ public class TestSliderExtrude
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        sl.Build(verbose: false);
+        sl.Build();
         var sl4 = sl.Extrude((3, new[] { 0.0, 5.0 }, 7));
         Assert.Equal(4, sl4.NumDimensions);
         Assert.Equal(3, sl4.Partition.Length); // [[0,1],[2],[3]]
@@ -946,7 +946,7 @@ public class TestSliderSlice
             new[] { 8, 8, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        sl.Build(verbose: false);
+        sl.Build();
         // Slice dim 0 from the 2-dim group [0,1]
         var sl2 = sl.Slice((0, 0.3));
         Assert.Equal(2, sl2.NumDimensions);
@@ -1170,7 +1170,7 @@ public class TestSliderExtrudeSliceCSharpEdgeCases
             new[] { 12, 12, 8 },
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
-        sl.Build(verbose: false);
+        sl.Build();
 
         // Slice dim 0 at x0=1.0: remaining function is x1^2 + x2
         var sl2 = sl.Slice((0, 1.0));

@@ -12,7 +12,7 @@ public class TtErgonomicsTests
             numDimensions: 3,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5, 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -61,7 +61,7 @@ public class TtErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         Assert.Equal(3, tt.GetMaxDerivativeOrder());
     }
 

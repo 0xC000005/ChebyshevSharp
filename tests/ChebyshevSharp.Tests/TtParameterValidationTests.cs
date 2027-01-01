@@ -15,7 +15,7 @@ public class TtParameterValidationTests
     private static ChebyshevTT CreateBuiltTt()
     {
         var tt = new ChebyshevTT(p => p[0] + p[1], 2, Domain, NNodes, maxRank: 3, tolerance: 1e-8);
-        tt.Build(verbose: false, seed: 0);
+        tt.Build(seed: 0);
         return tt;
     }
 
@@ -165,8 +165,7 @@ public class TtParameterValidationTests
                 2,
                 Domain,
                 NNodes,
-                maxSweeps: 0,
-                verbose: false));
+                maxSweeps: 0));
 
         Assert.Equal("maxSweeps", ex.ParamName);
     }
@@ -175,21 +174,20 @@ public class TtParameterValidationTests
     public void WithAutoOrder_rejects_malformed_public_arguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(null!, 2, Domain, NNodes, verbose: false));
+            ChebyshevTT.WithAutoOrder(null!, 2, Domain, NNodes));
 
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, null!, NNodes, verbose: false));
+            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, null!, NNodes));
 
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, Domain, null!, verbose: false));
+            ChebyshevTT.WithAutoOrder(p => p[0] + p[1], 2, Domain, null!));
 
         var shortDomain = Assert.Throws<ArgumentException>(() =>
             ChebyshevTT.WithAutoOrder(
                 p => p[0] + p[1],
                 2,
                 new[] { new[] { -1.0, 1.0 } },
-                NNodes,
-                verbose: false));
+                NNodes));
         Assert.Contains("domain", shortDomain.Message);
 
         var shortNNodes = Assert.Throws<ArgumentException>(() =>
@@ -197,8 +195,7 @@ public class TtParameterValidationTests
                 p => p[0] + p[1],
                 2,
                 Domain,
-                new[] { 5 },
-                verbose: false));
+                new[] { 5 }));
         Assert.Contains("nNodes", shortNNodes.Message);
     }
 
@@ -213,8 +210,7 @@ public class TtParameterValidationTests
                 2,
                 Domain,
                 NNodes,
-                maxRank: maxRank,
-                verbose: false));
+                maxRank: maxRank));
 
         Assert.Equal("maxRank", ex.ParamName);
     }
@@ -233,8 +229,7 @@ public class TtParameterValidationTests
                 2,
                 Domain,
                 NNodes,
-                tolerance: tolerance,
-                verbose: false));
+                tolerance: tolerance));
 
         Assert.Equal("tolerance", ex.ParamName);
     }
@@ -248,8 +243,7 @@ public class TtParameterValidationTests
                 2,
                 Domain,
                 NNodes,
-                nTrials: -1,
-                verbose: false));
+                nTrials: -1));
 
         Assert.Equal("nTrials", ex.ParamName);
     }

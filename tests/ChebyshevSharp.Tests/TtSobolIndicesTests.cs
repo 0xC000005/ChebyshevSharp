@@ -15,7 +15,7 @@ public class TtSobolIndicesTests
             new[] { n, n, n },
             maxRank: rank,
             tolerance: 1e-10);
-        tt.Build(verbose: false, seed: seed);
+        tt.Build(seed: seed);
         return tt;
     }
 
@@ -131,7 +131,7 @@ public class TtSobolIndicesTests
             new[] { 8, 8, 8 },
             maxRank: 8,
             tolerance: 1e-12);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
 
         var ttNative = tt.SobolIndices();
 
@@ -140,7 +140,7 @@ public class TtSobolIndicesTests
         var approx = new ChebyshevApproximation(fApprox, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 });
-        approx.Build(verbose: false);
+        approx.Build();
         var dense = approx.SobolIndices();
 
         for (int d = 0; d < 3; d++)
@@ -210,7 +210,7 @@ public class TtSobolIndicesTests
             new[] { 8, 8, 8 },
             maxRank: 4,
             tolerance: 1e-14);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         var result = tt.SobolIndices();
 
@@ -232,7 +232,7 @@ public class TtSobolIndicesTests
             new[] { 8, 8, 8 },
             maxRank: 4,
             tolerance: 1e-12);
-        tt.Build(verbose: false, method: "cross", seed: 42);
+        tt.Build(method: "cross", seed: 42);
 
         var result = tt.SobolIndices();
 
@@ -253,7 +253,7 @@ public class TtSobolIndicesTests
         var tt = new ChebyshevTT(
             x => constant + 1e-3 * x[0] + 2e-3 * x[1] * x[2], 3,
             [[-1, 1], [-1, 1], [-1, 1]], [7, 7, 7]);
-        tt.Build(verbose: false, seed: 1);
+        tt.Build(seed: 1);
 
         var result = tt.SobolIndices();
 
@@ -272,7 +272,7 @@ public class TtSobolIndicesTests
     public void Sobol_ZeroFunctionHasZeroIndices(string method)
     {
         var tt = new ChebyshevTT(_ => 0.0, 3, [[-1, 1], [-1, 1], [-1, 1]], [5, 5, 5]);
-        tt.Build(verbose: false, seed: 1, method: method);
+        tt.Build(seed: 1, method: method);
 
         var result = tt.SobolIndices();
 

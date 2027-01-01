@@ -61,7 +61,7 @@ public class EvaluationKernelTests
         var model = new ChebyshevApproximation(
             (x, _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1] + x[2]), 3,
             [[-1, 1], [0, 2], [-2, 1]], [9, 11, 12]);
-        model.Build(verbose: false);
+        model.Build();
         double node = model.NodeArrays[1][4];
         double[][] points = [[0.2, 0.7, -0.4], [-1, node, 1]];
         int[][] orders = [[0, 0, 0], [1, 0, 0], [0, 2, 0], [1, 0, 1]];
@@ -83,7 +83,7 @@ public class EvaluationKernelTests
     public void OneDimensionalMethodsAgree()
     {
         var model = new ChebyshevApproximation((x, _) => Math.Exp(x[0]), 1, [[-1, 1]], [16]);
-        model.Build(verbose: false);
+        model.Build();
         double[][] points = [[0.3], [model.NodeArrays[0][5]]];
 
         for (int order = 0; order <= 2; order++)
@@ -106,7 +106,7 @@ public class EvaluationKernelTests
     {
         var model = new ChebyshevApproximation(
             (x, _) => Math.Exp(0.3 * x[0]) * Math.Sin(x[1]), 2, [[-1, 1], [0, 2]], [8, 9]);
-        model.Build(verbose: false);
+        model.Build();
         // Enough points that the grid is differentiated once instead of the weights.
         double[][] points = Enumerable.Range(0, 40)
             .Select(i => new[] { Math.Sin(i), 1 + Math.Cos(i) }).ToArray();

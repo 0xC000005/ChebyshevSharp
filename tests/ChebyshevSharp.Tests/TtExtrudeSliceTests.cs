@@ -19,7 +19,7 @@ public class ToDenseTests
     {
         var tt = new ChebyshevTT(p => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         double[] dense = tt.ToDense();
         Assert.Equal(16, dense.Length);
     }
@@ -30,7 +30,7 @@ public class ToDenseTests
         var tt = new ChebyshevTT(p => p[0] + p[1] + p[2], 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 5, 6 });
-        tt.Build(verbose: false);
+        tt.Build();
         double[] dense = tt.ToDense();
         Assert.Equal(120, dense.Length);
     }
@@ -41,7 +41,7 @@ public class ToDenseTests
         int n = 5;
         var tt = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Cos(p[1]), 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { n, n });
-        tt.Build(verbose: false);
+        tt.Build();
         double[] dense = tt.ToDense();
         var (nodes, _) = ChebyshevTT.Nodes(2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { n, n });
@@ -58,7 +58,7 @@ public class ToDenseTests
     {
         var ttA = new ChebyshevTT(p => p[0] * Math.Sin(p[1]), 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 });
-        ttA.Build(verbose: false);
+        ttA.Build();
         double[] dense = ttA.ToDense();
         var ttB = ChebyshevTT.FromValues(dense, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 });
@@ -71,7 +71,7 @@ public class ToDenseTests
     {
         var tt = new ChebyshevTT(p => 3.0, 2,
             new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } }, new[] { 4, 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         double[] dense = tt.ToDense();
         foreach (double v in dense)
             TestFixtures.AssertClose(3.0, v, atol: 1e-10);
@@ -84,7 +84,7 @@ public class ToDenseTests
         var tt = new ChebyshevTT(p => p[0], 9,
             Enumerable.Repeat(new[] { -1.0, 1.0 }, 9).ToArray(),
             Enumerable.Repeat(80, 9).ToArray());
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<OverflowException>(() => tt.ToDense());
     }
 }
@@ -95,7 +95,7 @@ public class ExtrudeTests
     public void Test_extrude_returns_tt_with_new_dim()
     {
         var tt = new ChebyshevTT(p => p[0] * p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Extrude(dim: 1, newDomain: (0.0, 1.0), newN: 4);
         Assert.Equal(2, result.NumDimensions);
     }
@@ -105,7 +105,7 @@ public class ExtrudeTests
     {
         var tt = new ChebyshevTT(p => Math.Sin(p[0]), 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Extrude(dim: 1, newDomain: (0.0, 1.0), newN: 5);
         // Result(x, y) should equal sin(x) for any y.
         double[] xs = { -0.5, 0.0, 0.3 };
@@ -119,7 +119,7 @@ public class ExtrudeTests
     public void Test_extrude_constant_value()
     {
         var tt = new ChebyshevTT(p => 7.0, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Extrude(dim: 1, newDomain: (0.0, 5.0), newN: 4);
         TestFixtures.AssertClose(7.0, result.Eval(new[] { 0.5, 2.5 }), atol: 1e-10);
     }
@@ -128,7 +128,7 @@ public class ExtrudeTests
     public void Test_extrude_validates_dim_idx()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             tt.Extrude(dim: 5, newDomain: (0.0, 1.0), newN: 4));
     }
@@ -137,7 +137,7 @@ public class ExtrudeTests
     public void Test_extrude_validates_domain_order()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentException>(() =>
             tt.Extrude(dim: 1, newDomain: (1.0, 0.0), newN: 4));
     }
@@ -146,7 +146,7 @@ public class ExtrudeTests
     public void Test_extrude_validates_finite_domain()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var loEx = Assert.Throws<ArgumentException>(() =>
             tt.Extrude(dim: 1, newDomain: (double.NaN, 1.0), newN: 4));
         Assert.Contains("finite", loEx.Message);
@@ -160,7 +160,7 @@ public class ExtrudeTests
     public void Test_extrude_validates_nn_minimum()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentException>(() =>
             tt.Extrude(dim: 1, newDomain: (0.0, 1.0), newN: 1));
     }
@@ -173,7 +173,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => p[0] + p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 6, 6 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Slice(dim: 0, value: 0.5);
         Assert.Equal(1, result.NumDimensions);
     }
@@ -184,7 +184,7 @@ public class SliceTests
         int n = 6;
         var domain = new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } };
         var tt = new ChebyshevTT(p => Math.Sin(p[0]) * Math.Cos(p[1]), 2, domain, new[] { n, n });
-        tt.Build(verbose: false);
+        tt.Build();
         var (nodes, _) = ChebyshevTT.Nodes(2, domain, new[] { n, n });
         var result = tt.Slice(dim: 0, value: nodes[0][2]);
         foreach (double y in new[] { -0.5, 0.0, 0.5 })
@@ -199,7 +199,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => Math.Sin(p[0]) + Math.Cos(p[1]), 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 10, 10 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Slice(dim: 1, value: 0.3);
         foreach (double x in new[] { -0.5, 0.0, 0.4 })
             TestFixtures.AssertClose(
@@ -213,7 +213,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 6 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Slice(dim: 0, value: 0.5);
         TestFixtures.AssertClose(0.3, result.Eval(new[] { 0.6 }), atol: 1e-8);
     }
@@ -223,7 +223,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 6, 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var result = tt.Slice(dim: 1, value: 0.5);
         TestFixtures.AssertClose(0.15, result.Eval(new[] { 0.3 }), atol: 1e-8);
     }
@@ -232,7 +232,7 @@ public class SliceTests
     public void Test_slice_validates_value_within_domain()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice(dim: 0, value: 5.0));
     }
 
@@ -241,7 +241,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => p[0], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         var ex = Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice(dim: 0, value: double.NaN));
         Assert.Contains("finite", ex.Message);
     }
@@ -250,7 +250,7 @@ public class SliceTests
     public void Test_slice_validates_dim_idx()
     {
         var tt = new ChebyshevTT(p => p[0], 1, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
-        tt.Build(verbose: false);
+        tt.Build();
         Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice(dim: 5, value: 0.0));
     }
 
@@ -259,7 +259,7 @@ public class SliceTests
     {
         var tt = new ChebyshevTT(p => p[0] * p[1], 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
-        tt.Build(verbose: false);
+        tt.Build();
         var sliced = tt.Slice(dim: 0, value: 0.5);
         double[] dense = sliced.ToDense();
         Assert.Equal(5, dense.Length);
@@ -272,7 +272,7 @@ public class SliceTests
         var tt = new ChebyshevTT(p => p[0] * p[0], 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 5 },
             tolerance: 1e-4, maxRank: 3);
-        tt.Build(verbose: false);
+        tt.Build();
         var ex = Assert.Throws<InvalidOperationException>(() => tt.Slice(0, 0.5));
         Assert.Contains("1D", ex.Message);
     }

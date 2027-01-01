@@ -128,7 +128,7 @@ public class TestNodesApprox
             Func, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 8, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         var info = ChebyshevApproximation.Nodes(
             2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 8, 6 });
@@ -351,7 +351,7 @@ public class TestFromValuesApprox
         var cheb = new ChebyshevApproximation(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } },
             new[] { 7, 6 });
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         var reduced = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 1 });
 
@@ -670,7 +670,7 @@ public class TestFromValuesApprox
         // g via build
         var chebG = new ChebyshevApproximation(
             (x, _) => Math.Cos(x[0]), 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
-        chebG.Build(verbose: false);
+        chebG.Build();
 
         var result = chebF + chebG;
         double expected = Math.Sin(0.5) + Math.Cos(0.5);

@@ -221,12 +221,11 @@ public class ChebyshevTT
     /// <summary>
     /// Build TT approximation and convert to Chebyshev coefficient cores.
     /// </summary>
-    /// <param name="verbose">If true, print build progress.</param>
     /// <param name="seed">Random seed for TT-Cross. The default, 0, makes builds repeatable. Null starts at random. Ignored for method="svd".</param>
     /// <param name="method">"cross" (default) or "svd".</param>
     /// <exception cref="ArgumentException">If method is not "cross" or "svd", or if the function returns NaN or Infinity at a sampled grid point.</exception>
     /// <exception cref="InvalidOperationException">If this TT was loaded or created from values without the original function.</exception>
-    public void Build(bool verbose = true, int? seed = 0, string method = "cross")
+    public void Build(int? seed = 0, string method = "cross")
     {
         if (method != "cross" && method != "svd")
             throw new ArgumentException($"method must be 'cross' or 'svd', got '{method}'");
@@ -235,14 +234,6 @@ public class ChebyshevTT
         CrossDiagnostics? diagnostics = null;
 
         var sw = Stopwatch.StartNew();
-
-        double fullTensorSize = FullGridSizeAsDouble();
-
-        if (verbose)
-        {
-            Console.WriteLine($"Building {_numDimensions}D ChebyshevTT (max_rank={_maxRank}, method='{method}')...");
-            Console.WriteLine($"  Full tensor would need {fullTensorSize:N0} evaluations");
-        }
 
         // Step 1: Generate Chebyshev Type I nodes per dimension
         double[][] grids = new double[_numDimensions][];
@@ -256,16 +247,15 @@ public class ChebyshevTT
 
         if (method == "cross")
         {
-            if (verbose) Console.WriteLine("  Running TT-Cross...");
             (valueCores, nEvals, diagnostics) = TensorTrainKernel.TtCross(
-                finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, verbose, seed, _progress);
+                finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, seed, _progress);
             if (diagnostics.StopReason != "tolerance")
                 warning = $"TT-Cross stopped ({diagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
         else
         {
             (valueCores, nEvals, bool capped) = TensorTrainKernel.TtSvd(
-                finiteFunction, grids, _maxRank, _tolerance, verbose);
+                finiteFunction, grids, _maxRank, _tolerance);
             if (capped) warning = CapWarning(_maxRank, _tolerance);
         }
 
@@ -289,15 +279,6 @@ public class ChebyshevTT
         sw.Stop();
         _buildTime = sw.Elapsed.TotalSeconds;
         _built = true;
-
-        if (verbose)
-        {
-            int ttStorage = 0;
-            for (int i = 0; i < _coeffCores.Length; i++) ttStorage += _coeffCores[i].Size;
-            Console.WriteLine($"  Built in {_buildTime:F3}s ({nEvals:N0} function evaluations)");
-            Console.WriteLine($"  TT ranks: [{string.Join(", ", _ttRanks)}]");
-            Console.WriteLine($"  Compression: {fullTensorSize:N0} -> {ttStorage:N0} elements ({fullTensorSize / ttStorage:F1}x)");
-        }
     }
 
     private double FullGridSizeAsDouble()
@@ -1993,7 +1974,6 @@ public class ChebyshevTT
     /// <param name="nTrials">Maximum passes over the dimensions. The search stops earlier when a pass finds nothing better. 0 keeps the given order. Default 5.</param>
     /// <param name="seed">Seed for the builds. The default, 0, makes results repeatable.</param>
     /// <param name="progress">Optional progress reporter; receives the number of TT-Cross sweeps made so far, over all builds.</param>
-    /// <param name="verbose">If true, print each build's diagnostics.</param>
     /// <returns>
     /// The build that met <paramref name="tolerance"/> with the smaller ranks, with <c>DimOrder</c>
     /// set. If neither met it, the one with the smaller residual, with <c>BuildWarning</c> set.
@@ -2013,8 +1993,7 @@ public class ChebyshevTT
         int maxSweeps = 10,
         int nTrials = 5,
         int? seed = 0,
-        IProgress<int>? progress = null,
-        bool verbose = false)
+        IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
         ValidateFixedGridArguments(numDimensions, domain, nNodes);
@@ -2038,7 +2017,7 @@ public class ChebyshevTT
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
                 maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
                 progress: total);
-            tt.Build(verbose: verbose, seed: seed);
+            tt.Build(seed: seed);
             tt._dimOrder = (int[])order.Clone();
             return tt;
         }

@@ -11,7 +11,7 @@ public class PrecisionBoundaryTests
     public void TensorAlgebraPreservesScaledInteraction(double scale)
     {
         var t = new ChebyshevTT(p => 1 + p[0] * p[1], 2, [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
-        t.Build(false, method: "svd");
+        t.Build(method: "svd");
         t.ScalarMulInPlace(scale);
         double Normalized(ChebyshevTT train) => train.Eval([0.5, -0.5]) / scale;
 
@@ -34,7 +34,7 @@ public class PrecisionBoundaryTests
             return Math.Pow(2 * ((p[0] - lo) / (hi - lo)) - 1, 3);
         }
         var a = new ChebyshevApproximation(Cubic, 1, [[lo, hi]], errorThreshold: 0.1, maxN: 6);
-        a.Build(false);
+        a.Build();
         Assert.Equal(6, a.NNodes[0]);
         Assert.Equal(-0.125, a.Eval([lo + (hi - lo) / 4]), tolerance: 1e-12);
     }
@@ -50,7 +50,7 @@ public class PrecisionBoundaryTests
             return 1;
         }
         var a = new ChebyshevApproximation(Constant, 1, [[lo, hi]], errorThreshold: 0.1, maxN: 6);
-        var error = Assert.Throws<ArgumentException>(() => a.Build(false));
+        var error = Assert.Throws<ArgumentException>(() => a.Build());
         Assert.Contains("interior", error.Message);
     }
 
@@ -59,7 +59,7 @@ public class PrecisionBoundaryTests
     {
         var s = new ChebyshevSpline((p, _) => 1 / (1 + 400 * p[0] * p[0]), 1, [[-1, 1]],
             new int?[] { null }, [[]], errorThreshold: 1e-8, maxN: 16);
-        s.Build(false);
+        s.Build();
         double observed = Math.Abs(1 - s.Eval([0.0], [0]));
         Assert.True(observed > 0.7);
         var path = Path.GetTempFileName();
@@ -81,7 +81,7 @@ public class PrecisionBoundaryTests
     public void NarrowIntervalResolvesDistinctCoordinates(double w)
     {
         var a = new ChebyshevApproximation((p, _) => p[0] / w, 1, [[0, w]], [8]);
-        a.Build(false);
+        a.Build();
         foreach (double u in new[] { 0.0, 0.5, 1.0 })
         {
             double[] x = [u * w];
@@ -93,7 +93,7 @@ public class PrecisionBoundaryTests
         var slice = a.Extrude((1, [-1, 1], 3)).Slice((0, w / 2));
         Assert.Equal(0.5, slice.Eval([0]), tolerance: 1e-12);
         var t = new ChebyshevTT(p => p[0] / w + p[1], 2, [[0, w], [-1, 1]], [8, 3]);
-        t.Build(false, method: "svd");
+        t.Build(method: "svd");
         Assert.Equal(0.5, t.Slice(0, w / 2).Eval([0]), tolerance: 1e-12);
     }
 
@@ -102,7 +102,7 @@ public class PrecisionBoundaryTests
     {
         const double w = 1e-14;
         var s = new ChebyshevSpline((p, _) => p[0] / w, 1, [[0, w]], [8], [[w / 2]]);
-        s.Build(false);
+        s.Build();
         Assert.Equal(1, w * s.Eval([w / 4], [1]), tolerance: 1e-12);
         Assert.Equal(0.25, (double)s.Integrate(bounds: [(w / 4, 3 * w / 4)]) / w, tolerance: 1e-12);
     }
@@ -120,7 +120,7 @@ public class PrecisionBoundaryTests
     public void EndpointDerivativeIsExact(double x)
     {
         var t = new ChebyshevTT(p => p[0] * p[0] + p[1], 2, [[-1, 1], [-1, 1]], [4, 4]);
-        t.Build(false, method: "svd");
+        t.Build(method: "svd");
         Assert.Equal(2 * x, t.EvalMulti([x, 0], [[1, 0]])[0], tolerance: 1e-9);
     }
 
@@ -138,7 +138,7 @@ public class PrecisionBoundaryTests
     {
         double[] domain = n == 4 ? IntervalWithZeroRoot() : [-1, 1];
         var a = new ChebyshevApproximation((p, _) => scale * (1 + p[0] / 4), 1, [domain], [n]);
-        a.Build(false);
+        a.Build();
         double root = a.NodeArrays[0][n == 4 ? 3 : 4];
         if (n == 4) Assert.Equal(0, root);
 
@@ -157,7 +157,7 @@ public class PrecisionBoundaryTests
     {
         var a = new ChebyshevApproximation((p, _) => 1 + p[0] + p[1], 2,
             [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
-        a.Build(false);
+        a.Build();
         Assert.Equal(1.25, a.Slice((0, 1e-310)).Eval([0.25]), tolerance: 1e-12);
     }
 
@@ -166,7 +166,7 @@ public class PrecisionBoundaryTests
     {
         var a = new ChebyshevTT(p => 1 + p[0] + p[1], 2,
             [IntervalWithZeroRoot(), [-1, 1]], [4, 4]);
-        a.Build(false, method: "svd");
+        a.Build(method: "svd");
         Assert.Equal(1.25, a.Slice(0, 1e-310).Eval([0.25]), tolerance: 1e-12);
     }
 }

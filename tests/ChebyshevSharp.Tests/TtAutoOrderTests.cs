@@ -16,7 +16,7 @@ public class TestTtSwapAdjacent
         var tt = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 5, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         // Access cores via reflection-like internal helper or copy via algebra primitive.
         return GetCoresViaSerialization(tt);
     }
@@ -94,7 +94,7 @@ public class TestReorder
         var tt = new ChebyshevTT(F, 3,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8, 8 }, maxRank: 8, maxSweeps: 5);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         return tt;
     }
 
@@ -212,7 +212,7 @@ public class TestDimOrderJson
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var tmp = Path.GetTempFileName();
         try
         {
@@ -231,7 +231,7 @@ public class TestDimOrderJson
         var tt = new ChebyshevTT(F, 2,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6 }, maxRank: 4, maxSweeps: 3);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         var perm = new[] { 1, 0 };
         var reord = tt.Reorder(perm, maxRank: 16, tolerance: 1e-10);
         var tmp = Path.GetTempFileName();
@@ -249,7 +249,7 @@ public class TestDimOrderJson
     {
         static double F(double[] p) => p[0];
         var tt = new ChebyshevTT(F, 1, new[] { new[] { 0.0, 1.0 } }, new[] { 5 });
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         int[] order = tt.DimOrder;
         order[0] = 42;
         Assert.Equal(0, tt.DimOrder[0]);  // mutation does not propagate.

@@ -14,7 +14,7 @@ public class ReviewRegressionTests
     {
         double[][] domain = [[Epoch, Epoch + 1]];
         var a = new ChebyshevApproximation((p, _) => Math.Exp(-1.5 * (p[0] - Epoch)), 1, domain, [16]);
-        a.Build(false);
+        a.Build();
         if (route == "values")
             a = ChebyshevApproximation.FromValues(a.TensorValues!, 1, domain, [16]);
         if (route == "slice")
@@ -38,7 +38,7 @@ public class ReviewRegressionTests
     {
         var a = new ChebyshevApproximation((p, _) => Math.Exp((p[0] - lo) / (hi - lo)),
             1, [[lo, hi]], [150]);
-        a.Build(false);
+        a.Build();
         Assert.All(a.Weights![0], w => Assert.True(double.IsFinite(w) && w != 0));
         Assert.Equal(Math.Exp(0.25), a.Eval([lo + (hi - lo) / 4]), tolerance: 1e-12);
     }
@@ -48,7 +48,7 @@ public class ReviewRegressionTests
     {
         var t = new ChebyshevTT(p => Math.Exp(-1.5 * (p[0] - Epoch)) + p[1],
             2, [[Epoch, Epoch + 1], [-1, 1]], [16, 4]);
-        t.Build(false, method: "svd");
+        t.Build(method: "svd");
         Assert.Equal(1.25, t.Slice(0, Epoch).Eval([0.25]), tolerance: 1e-12);
     }
 
@@ -56,7 +56,7 @@ public class ReviewRegressionTests
     public void ExtrudedTimestampAxisHasWeightsForStoredNodes()
     {
         var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [3]);
-        a.Build(false);
+        a.Build();
         var b = a.Extrude((1, [Epoch, Epoch + 1], 16));
         // Barycentric weights annihilate polynomials through degree n - 2.
         var weights = b.Weights![1];
@@ -71,7 +71,7 @@ public class ReviewRegressionTests
     {
         var a = new ChebyshevApproximation((p, _) => 1 / (1 + 400 * p[0] * p[0]),
             1, [[-1, 1]], errorThreshold: 1e-8, maxN: 16);
-        a.Build(false);
+        a.Build();
         double observed = Math.Abs(1 - a.Eval([0]));
         Assert.True(observed > 0.7);
         var copy = clone ? a.Clone() : RoundTrip(a, "json");
@@ -96,7 +96,7 @@ public class ReviewRegressionTests
     public void TtSvdPreservesScaledPolynomial(double scale)
     {
         var t = new ChebyshevTT(p => scale * (1 + p[0] * p[1]), 2, [[-1, 1], [-1, 1]], [6, 6]);
-        t.Build(false, method: "svd");
+        t.Build(method: "svd");
         Assert.Equal(0.75, t.Eval([0.5, -0.5]) / scale, tolerance: 1e-12);
     }
 
@@ -114,7 +114,7 @@ public class ReviewRegressionTests
             var mode = readOnly ? read : read | UnixFileMode.UserWrite | UnixFileMode.GroupWrite;
             File.SetUnixFileMode(path, mode);
             var a = new ChebyshevApproximation((p, _) => p[0], 1, [[0, 1]], [3]);
-            a.Build(false);
+            a.Build();
             if (readOnly)
             {
                 Assert.Throws<UnauthorizedAccessException>(() => a.Save(path, "binary"));

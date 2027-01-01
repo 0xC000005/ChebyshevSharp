@@ -19,15 +19,15 @@ public sealed class SavedModelTests : IDisposable
         {
             case "dense":
                 var dense = new ChebyshevApproximation(F, 2, domain, [9, 7]);
-                dense.Build(false);
+                dense.Build();
                 return (path => dense.Save(path), dense.VectorizedEval);
             case "slider":
                 var slider = new ChebyshevSlider(F, 2, domain, [9, 7], [[1], [0]], [0.1, 0.5]);
-                slider.Build(false);
+                slider.Build();
                 return (slider.Save, slider.Eval);
             case "tt":
                 var tt = new ChebyshevTT(x => F(x, null), 2, domain, [9, 7]);
-                tt.Build(false, method: "svd");
+                tt.Build(method: "svd");
                 tt = tt.Reorder([1, 0]);
                 return (tt.Save, (x, order) => tt.EvalMulti(x, [order])[0]);
             default:
@@ -37,7 +37,7 @@ public sealed class SavedModelTests : IDisposable
                     "auto spline" => new ChebyshevSpline(F, 2, domain, [null, 7], [[0.2], []], errorThreshold: 1e-6),
                     _ => new ChebyshevSpline(F, 2, domain, [9, 7], [[0.2], [0.7, 1.1]]),
                 };
-                spline.Build(false);
+                spline.Build();
                 return (path => spline.Save(path), spline.Eval);
         }
     }
@@ -73,19 +73,19 @@ public sealed class SavedModelTests : IDisposable
     {
         double[][] domain = [[-1, 1.3], [0, 2]];
         var dense = new ChebyshevApproximation(F, 2, domain, errorThreshold: 1e-9, maxN: 8);
-        dense.Build(false);
+        dense.Build();
         dense.Save(_path);
         Assert.NotNull(dense.BuildWarning);
         Assert.Equal(dense.BuildWarning, ChebyshevApproximation.Load(_path).BuildWarning);
 
         var spline = new ChebyshevSpline(F, 2, domain, knots: [[0.5], []], errorThreshold: 1e-9, maxN: 8);
-        spline.Build(false);
+        spline.Build();
         spline.Save(_path);
         Assert.NotNull(spline.BuildWarning);
         Assert.Equal(spline.BuildWarning, ChebyshevSpline.Load(_path).BuildWarning);
 
         var tt = new ChebyshevTT(x => F(x, null), 2, domain, [9, 9], maxRank: 1);
-        tt.Build(false);
+        tt.Build();
         tt.Save(_path);
         var loaded = ChebyshevTT.Load(_path);
         Assert.NotNull(tt.BuildWarning);

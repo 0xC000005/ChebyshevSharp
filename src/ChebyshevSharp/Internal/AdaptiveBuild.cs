@@ -25,7 +25,7 @@ internal static class AdaptiveBuild
     /// BuildTime accumulated across all iterations). If MaxN is reached
     /// before the threshold is satisfied, BuildWarning is set.
     /// </summary>
-    public static void RunDoublingLoop(ChebyshevApproximation approx, bool verbose, RunningTotal? progress)
+    public static void RunDoublingLoop(ChebyshevApproximation approx, RunningTotal? progress)
     {
         if (approx.ErrorThreshold == null)
             throw new InvalidOperationException("RunDoublingLoop requires ErrorThreshold to be set.");
@@ -58,7 +58,7 @@ internal static class AdaptiveBuild
                 approx.NodeArraysStorage[d] = InteriorRoots(
                     approx.DomainStorage[d][0], approx.DomainStorage[d][1], current[d]);
 
-            approx.BuildFixedGrid(verbose: false, progress, sampled);
+            approx.BuildFixedGrid(progress, sampled);
             sampled = null;
             totalEvals = checked(totalEvals + approx.NEvaluations);
             totalBuildTime += approx.BuildTime;
@@ -67,9 +67,6 @@ internal static class AdaptiveBuild
             double err = perDim.Sum();
             // Seed cache so a public ErrorEstimate() call after build hits cache.
             approx.SetCachedErrorEstimate(err);
-
-            if (verbose)
-                Console.WriteLine($"[auto-N] nNodes=[{string.Join(", ", current)}], error={err:e3}");
 
             if (err <= threshold)
             {
@@ -83,9 +80,6 @@ internal static class AdaptiveBuild
                 double validationErr = validationPerDim.Length == 0 ? 0.0 : validationPerDim.Max();
                 double combinedErr = Math.Max(err, validationErr);
                 approx.SetCachedErrorEstimate(combinedErr);
-
-                if (verbose && validationPerDim.Length > 0)
-                    Console.WriteLine($"[auto-N] validation error={validationErr:e3}");
 
                 if (combinedErr <= threshold)
                     break;

@@ -59,10 +59,10 @@ public class TestApproxBuildPerf
         var nNodes = new[] { 16, 16 };
 
         var seqApprox = new ChebyshevApproximation(F, 2, domain, nNodes);
-        seqApprox.Build(verbose: false);
+        seqApprox.Build();
 
         var parApprox = new ChebyshevApproximation(F, 2, domain, nNodes, nWorkers: 4);
-        parApprox.Build(verbose: false);
+        parApprox.Build();
 
         Assert.Equal(seqApprox.TensorValues!.Length, parApprox.TensorValues!.Length);
         for (int i = 0; i < seqApprox.TensorValues.Length; i++)
@@ -78,7 +78,7 @@ public class TestApproxBuildPerf
         var nNodes = new[] { 8, 8 };
 
         var approx = new ChebyshevApproximation(F, 2, domain, nNodes, progress: counter);
-        approx.Build(verbose: false);
+        approx.Build();
 
         Assert.Equal(64, counter.LastValue);
         Assert.Equal(64, counter.CallCount);
@@ -90,7 +90,7 @@ public class TestApproxBuildPerf
         static double F1D(double[] p, object? _) => Math.Sin(p[0]);
         var approx = new ChebyshevApproximation(F1D, 1,
             new[] { new[] { -1.0, 1.0 } }, new[] { 8 }, progress: null);
-        approx.Build(verbose: false);
+        approx.Build();
         Assert.NotNull(approx.TensorValues);
     }
 
@@ -102,7 +102,7 @@ public class TestApproxBuildPerf
         static double F1D(double[] p, object? _) => Math.Sin(p[0]);
         var approx = new ChebyshevApproximation(F1D, 1, domain, new[] { 5 },
             nWorkers: null, progress: counter);
-        approx.Build(verbose: false);
+        approx.Build();
 
         // Sequential path increments 1, 2, 3, 4, 5 in order — no race.
         Assert.Equal(new[] { 1, 2, 3, 4, 5 }, counter.AllValues);
@@ -124,7 +124,7 @@ public class TestApproxBuildPerf
 
         var domain = new[] { new[] { 0.0, 1.0 } };
         var approx = new ChebyshevApproximation(F2, 1, domain, new[] { 10 }, nWorkers: 4);
-        approx.Build(verbose: false);
+        approx.Build();
         Assert.Equal(10, sharedCounter);  // Each grid point evaluated exactly once.
     }
 
@@ -168,10 +168,10 @@ public class TestSplineBuildPerf
         var knots = new[] { new double[] { 0.0 }, new double[] { 0.0 } };
 
         var seq = new ChebyshevSpline(F, 2, domain, nNodes, knots);
-        seq.Build(verbose: false);
+        seq.Build();
 
         var par = new ChebyshevSpline(F, 2, domain, nNodes, knots, nWorkers: 4);
-        par.Build(verbose: false);
+        par.Build();
 
         Assert.Equal(seq.Pieces.Length, par.Pieces.Length);
         for (int p = 0; p < seq.Pieces.Length; p++)
@@ -193,7 +193,7 @@ public class TestSplineBuildPerf
         var knots = new[] { new double[] { 0.0 }, new double[] { 0.0 } };
 
         var spline = new ChebyshevSpline(F, 2, domain, nNodes, knots, progress: counter);
-        spline.Build(verbose: false);
+        spline.Build();
 
         // 4 pieces × 16 nodes each = 64 expected.
         Assert.Equal(64, counter.LastValue);
@@ -213,10 +213,10 @@ public class TestSliderBuildPerf
         var pivot = new[] { 0.0, 0.0, 0.0 };
 
         var seq = new ChebyshevSlider(F, 3, domain, nNodes, partition, pivot);
-        seq.Build(verbose: false);
+        seq.Build();
 
         var par = new ChebyshevSlider(F, 3, domain, nNodes, partition, pivot, nWorkers: 4);
-        par.Build(verbose: false);
+        par.Build();
 
         var pt = new[] { 0.3, -0.2, 0.7 };
         TestFixtures.AssertClose(
@@ -235,7 +235,7 @@ public class TestSliderBuildPerf
         static double F2(double[] p, object? _) => p[0] + p[1];
 
         var slider = new ChebyshevSlider(F2, 2, domain, nNodes, partition, pivot, progress: counter);
-        slider.Build(verbose: false);
+        slider.Build();
 
         // 2 slides × 4 nodes each = 8 evaluations expected.
         Assert.Equal(8, counter.LastValue);
@@ -253,7 +253,7 @@ public class TestTtBuildPerf
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 8, 8 }, maxRank: 5, maxSweeps: 3,
             progress: counter);
-        tt.Build(verbose: false, seed: 42);
+        tt.Build(seed: 42);
         Assert.True(counter.CallCount >= 1);
     }
 }

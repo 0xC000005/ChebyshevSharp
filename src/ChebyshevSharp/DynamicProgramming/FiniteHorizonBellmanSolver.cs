@@ -66,7 +66,7 @@ public sealed class FiniteHorizonBellmanSolver
             domain: new[] { new[] { problem.StateLower, problem.StateUpper } },
             nNodes: new[] { problem.StateNodeCount },
             maxDerivativeOrder: problem.MaxDerivativeOrder);
-        approximation.Build(verbose: false);
+        approximation.Build();
         return approximation;
     }
 }

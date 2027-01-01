@@ -25,7 +25,7 @@ var approximation = new ChebyshevApproximation(
     domain: domain,
     nNodes: nNodes);
 
-approximation.Build(verbose: false);
+approximation.Build();
 
 double[] point = [0.35, -0.25];
 double value = approximation.VectorizedEval(point, [0, 0]);

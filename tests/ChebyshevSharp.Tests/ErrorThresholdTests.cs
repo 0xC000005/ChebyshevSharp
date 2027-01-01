@@ -104,7 +104,7 @@ public class DoublingLoopTests
             (x, _) => Math.Sin(x[0]),
             1, new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-8);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.True(cheb.NNodes[0] <= 64);
         Assert.True(cheb.ErrorEstimate() <= 1e-8);
     }
@@ -115,7 +115,7 @@ public class DoublingLoopTests
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, UnitSq, nNodes: null, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-6);
     }
 
@@ -126,7 +126,7 @@ public class DoublingLoopTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-6);
     }
 
@@ -137,7 +137,7 @@ public class DoublingLoopTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null, 15, 15 }, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.Equal(15, cheb.NNodes[1]);
         Assert.Equal(15, cheb.NNodes[2]);
     }
@@ -148,7 +148,7 @@ public class DoublingLoopTests
         var cheb = new ChebyshevApproximation(
             (x, _) => x[0] + x[1],  // linear; exact at N=3
             2, UnitSq, nNodes: null, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.Equal(3, cheb.NNodes[0]);
         Assert.Equal(3, cheb.NNodes[1]);
     }
@@ -160,7 +160,7 @@ public class DoublingLoopTests
             (x, _) => Math.Exp(-x[0] * x[0]),
             1, new[] { new[] { -2.0, 2.0 } },
             nNodes: null, errorThreshold: 1e-12);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-12);
     }
 
@@ -171,7 +171,7 @@ public class DoublingLoopTests
             (x, _) => Math.Sin(20 * x[0]) + Math.Cos(17 * x[0]),
             1, new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-12, maxN: 16);
-        cheb.Build(verbose: false);
+        cheb.Build();
 
         Assert.NotNull(cheb.BuildWarning);
         Assert.Contains("maxN", cheb.BuildWarning);
@@ -186,7 +186,7 @@ public class DoublingLoopTests
         var cheb = new ChebyshevApproximation(
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, UnitSq, nNodes: null, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.Null(cheb.BuildWarning);
     }
 
@@ -197,12 +197,12 @@ public class DoublingLoopTests
             (x, _) => Math.Sin(x[0]),
             1, new[] { new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-4);
-        cheb.Build(verbose: false);
+        cheb.Build();
         int nFirst = cheb.NNodes[0];
         Assert.True(cheb.ErrorEstimate() <= 1e-4);
 
         cheb.ErrorThreshold = 1e-10;
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.True(cheb.ErrorEstimate() <= 1e-10);
         Assert.True(cheb.NNodes[0] >= nFirst);
     }
@@ -217,7 +217,7 @@ public class ErrorEstimatePerDimTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         double[] perDim = cheb.ErrorEstimatePerDim();
         Assert.Equal(2, perDim.Length);
         Assert.All(perDim, e => Assert.True(e >= 0.0));
@@ -230,7 +230,7 @@ public class ErrorEstimatePerDimTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]) + Math.Sin(x[2]),
             3, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 9, 11, 13 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         double[] perDim = cheb.ErrorEstimatePerDim();
         double total = perDim.Sum();
         Assert.Equal(cheb.ErrorEstimate(), total, precision: 14);
@@ -256,7 +256,7 @@ public class GetErrorThresholdTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-6);
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.Equal(1e-6, cheb.GetErrorThreshold());
     }
 
@@ -267,7 +267,7 @@ public class GetErrorThresholdTests
             (x, _) => Math.Sin(x[0]) + Math.Sin(x[1]),
             2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
-        cheb.Build(verbose: false);
+        cheb.Build();
         Assert.Null(cheb.GetErrorThreshold());
     }
 }
@@ -331,7 +331,7 @@ public class SplineErrorThresholdTests
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
-        spl.Build(verbose: false);
+        spl.Build();
         foreach (var piece in spl.Pieces)
         {
             Assert.NotNull(piece);
@@ -348,7 +348,7 @@ public class SplineErrorThresholdTests
             nNodes: new int?[] { null, null },
             knots: new[] { Array.Empty<double>(), Array.Empty<double>() },
             errorThreshold: 1e-6);
-        spl.Build(verbose: false);
+        spl.Build();
         Assert.Single(spl.Pieces);
         Assert.True(spl.Pieces[0]!.ErrorEstimate() <= 1e-6);
     }
@@ -361,7 +361,7 @@ public class SplineErrorThresholdTests
             1, new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { 15 },
             knots: new[] { new[] { 0.0 } });
-        spl.Build(verbose: false);
+        spl.Build();
         foreach (var piece in spl.Pieces)
             Assert.Equal(new[] { 15 }, piece!.NNodes);
     }
@@ -391,7 +391,7 @@ public class SplineErrorThresholdTests
         Assert.Equal(2, spl.Knots.Length);
         Assert.Empty(spl.Knots[0]);
         Assert.Empty(spl.Knots[1]);
-        spl.Build(verbose: false);
+        spl.Build();
         Assert.Single(spl.Pieces);
     }
 
@@ -438,7 +438,7 @@ public class AutoNodeCountJsonTests
                 (x, _) => Math.Sin(x[0]),
                 1, new[] { new[] { -1.0, 1.0 } },
                 nNodes: null, errorThreshold: 1e-6);
-            cheb.Build(verbose: false);
+            cheb.Build();
             cheb.Save(path);
 
             var loaded = ChebyshevApproximation.Load(path);

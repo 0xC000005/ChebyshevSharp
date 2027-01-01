@@ -13,7 +13,7 @@ public class ApproxErgonomicsTests
             numDimensions: 2,
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
-        approx.Build(verbose: false);
+        approx.Build();
         return approx;
     }
 
@@ -120,7 +120,7 @@ public class ApproxErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
-        approx.Build(verbose: false);
+        approx.Build();
         Assert.Equal(3, approx.GetMaxDerivativeOrder());
     }
 
@@ -140,7 +140,7 @@ public class ApproxErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             additionalData: "context-tag");
-        approx.Build(verbose: false);
+        approx.Build();
 
         Assert.Equal(5, callCount);
         Assert.Equal("context-tag", receivedTag);
@@ -193,7 +193,7 @@ public class ApproxErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new int?[] { null },
             errorThreshold: 1e-6);
-        approx.Build(verbose: false);
+        approx.Build();
         Assert.Equal(1e-6, approx.GetErrorThreshold());
     }
 

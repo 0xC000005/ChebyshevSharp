@@ -484,10 +484,9 @@ public class ChebyshevSpline
     /// <summary>
     /// Build all pieces by evaluating the function on each sub-domain.
     /// </summary>
-    /// <param name="verbose">If true, print build progress.</param>
     /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity while building a piece.</exception>
-    public void Build(bool verbose = true)
+    public void Build()
     {
         if (Function == null)
             throw new InvalidOperationException(
@@ -497,15 +496,6 @@ public class ChebyshevSpline
         var sw = Stopwatch.StartNew();
 
         int totalPieces = NumPieces;
-        string totalEvalsText = _nNodes.Any(n => n <= 0)
-            ? "adaptive"
-            : $"{TotalBuildEvals:N0}";
-
-        if (verbose)
-            Console.WriteLine(
-                $"Building {NumDimensions}D Chebyshev Spline " +
-                $"({totalPieces} pieces, {totalEvalsText} total evaluations)...");
-
         var builtPieces = new ChebyshevApproximation?[totalPieces];
         int flatIdx = 0;
         var progress = RunningTotal.Of(_progress);
@@ -555,13 +545,8 @@ public class ChebyshevSpline
                     additionalData: _additionalData,
                     nWorkers: _nWorkers, progress: progress);
             }
-            piece.Build(verbose: false);
+            piece.Build();
             builtPieces[flatIdx] = piece;
-
-            if (verbose)
-                Console.WriteLine(
-                    $"  Piece {flatIdx + 1}/{totalPieces}: " +
-                    $"domain [{string.Join(", ", subDomain.Select(d => $"[{d[0]}, {d[1]}]"))}]");
 
             flatIdx++;
         }
@@ -571,9 +556,6 @@ public class ChebyshevSpline
         BuildTime = sw.Elapsed.TotalSeconds;
         Built = true;
         _cachedErrorEstimate = null;
-
-        if (verbose)
-            Console.WriteLine($"Build complete in {BuildTime:F3}s");
     }
 
     // ------------------------------------------------------------------
@@ -2382,7 +2364,6 @@ public class ChebyshevSpline
     /// <param name="nScanPoints">Number of scan points per line. Default 200; must be at least 3. There is one line for a 1-D function and five per dimension otherwise.</param>
     /// <param name="nWorkers">See <see cref="ChebyshevSpline"/> ctor.</param>
     /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far, over the scans and the build.</param>
-    /// <param name="verbose">If true, print scan progress.</param>
     /// <returns>A built ChebyshevSpline with the discovered candidate knots.</returns>
     /// <remarks>
     /// Knots split a dimension at a fixed value. A kink whose position depends on the other
@@ -2406,8 +2387,7 @@ public class ChebyshevSpline
         int maxKnotsPerDim = 5,
         int nScanPoints = 200,
         int? nWorkers = null,
-        IProgress<int>? progress = null,
-        bool verbose = false)
+        IProgress<int>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(function);
         ValidateDomain(numDimensions, domain);
@@ -2445,7 +2425,7 @@ public class ChebyshevSpline
             nWorkers: nWorkers,
             progress: total);
         sp.SetDescriptor(descriptor ?? string.Empty);
-        sp.Build(verbose: verbose);
+        sp.Build();
         return sp;
     }
 

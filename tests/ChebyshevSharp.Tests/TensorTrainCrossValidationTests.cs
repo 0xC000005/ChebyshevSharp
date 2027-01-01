@@ -26,7 +26,7 @@ public class TensorTrainCrossValidationTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11, 11 },
             maxRank: 5);
-        _ttSvd3DSin.Build(verbose: false, method: "svd");
+        _ttSvd3DSin.Build(method: "svd");
 
         // 3D polynomial, SVD, rank 5
         _ttSvdPoly = new ChebyshevTT(
@@ -35,7 +35,7 @@ public class TensorTrainCrossValidationTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7, 7 },
             maxRank: 5);
-        _ttSvdPoly.Build(verbose: false, method: "svd");
+        _ttSvdPoly.Build(method: "svd");
     }
 
     // ------------------------------------------------------------------
@@ -268,7 +268,7 @@ public class TensorTrainCrossValidationTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 7, 7 },
             maxRank: 10);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         // Check on a fine evaluation grid
         int nEval = 11;

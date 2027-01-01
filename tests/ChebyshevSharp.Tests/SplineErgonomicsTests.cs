@@ -13,7 +13,7 @@ public class SplineErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             knots: new[] { System.Array.Empty<double>(), System.Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
         return spline;
     }
 
@@ -67,7 +67,7 @@ public class SplineErgonomicsTests
         Assert.Throws<InvalidOperationException>(() => spline.GetUsedNs());
         Assert.Contains("Nodes:       [auto, 3] per piece", spline.ToString());
 
-        spline.Build(verbose: false);
+        spline.Build();
 
         int[][] used = spline.GetUsedNs();
         Assert.Equal([[3, 3], [24, 3]], used);
@@ -85,7 +85,7 @@ public class SplineErgonomicsTests
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() },
             maxDerivativeOrder: 4);
-        spline.Build(verbose: false);
+        spline.Build();
         Assert.Equal(4, spline.GetMaxDerivativeOrder());
     }
 
@@ -106,7 +106,7 @@ public class SplineErgonomicsTests
             nNodes: new[] { 5 },
             knots: new[] { new[] { 0.0 } },
             additionalData: "spline-context");
-        spline.Build(verbose: false);
+        spline.Build();
 
         Assert.Equal(10, callCount);  // 2 pieces × 5 nodes
         Assert.Equal("spline-context", receivedTag);
@@ -153,7 +153,7 @@ public class SplineErgonomicsTests
             nNodes: new int?[] { null },
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
-        spline.Build(verbose: false);
+        spline.Build();
         Assert.Equal(1e-6, spline.GetErrorThreshold());
     }
 
@@ -166,7 +166,7 @@ public class SplineErgonomicsTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { new[] { -0.5, 0.5 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         double[][]? sp = spline.GetSpecialPoints();
         Assert.NotNull(sp);

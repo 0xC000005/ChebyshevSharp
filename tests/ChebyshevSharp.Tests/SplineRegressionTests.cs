@@ -19,7 +19,7 @@ public class SplineRegressionTests
             new[] { new[] { 0.0, 1.0 }, new[] { -2.0, 5.0 } },
             new[] { 7, 9 },
             new[] { new[] { 0.3, 0.7 }, new[] { 0.1, 1.9, 3.3 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         var result = spline.SobolIndices();
 
@@ -38,7 +38,7 @@ public class SplineRegressionTests
             new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
             new[] { 5, 5 },
             new[] { new[] { 0.5 }, new[] { 0.4 } });
-        spline.Build(verbose: false);
+        spline.Build();
 
         var result = spline.SobolIndices();
 
@@ -59,7 +59,7 @@ public class SplineRegressionTests
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6 },
             new[] { new[] { 1.0 }, Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
 
         // x spans every piece exactly; y is a strict sub-interval.
         double result = (double)spline.Integrate(bounds: new[] { (0.0, 2.0), (0.5, 1.5) });
@@ -77,7 +77,7 @@ public class SplineRegressionTests
             new[] { new[] { 0.0, 2.0 }, new[] { 0.0, 2.0 } },
             new[] { 6, 6 },
             new[] { new[] { 1.0 }, Array.Empty<double>() });
-        spline.Build(verbose: false);
+        spline.Build();
 
         double result = (double)spline.Integrate(bounds: new[] { (0.5, 1.5), (0.0, 2.0) });
 
@@ -89,7 +89,7 @@ public class SplineRegressionTests
     {
         var spline = new ChebyshevSpline(
             (x, _) => Math.Abs(x[0]) + x[1] + 2, 2, [[-1, 1], [-1, 1]], [5, 5], knots: [[0], []]);
-        spline.Build(verbose: false);
+        spline.Build();
         var result = (ChebyshevSpline)spline.Integrate(dims: [0], bounds: [(0.5, 0.5)]);
         Assert.Equal(0.0, result.Eval([0.2]));
     }

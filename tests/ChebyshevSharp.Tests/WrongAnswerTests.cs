@@ -16,7 +16,7 @@ public class WrongAnswerTests
     public void Reorder_keeps_the_accuracy_of_the_fit(params int[] order)
     {
         var tt = new ChebyshevTT(Coupled, 4, Cube(4), [9, 9, 9, 9], maxRank: 12);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
         var reordered = tt.Reorder(order);
 
         var rng = new Random(0);
@@ -38,7 +38,7 @@ public class WrongAnswerTests
         static double F(double[] x, object? _) =>
             x[1] < 0 ? Math.Exp(x[0]) : Math.Exp(x[0]) * Math.Sin(12 * x[0]);
         var spline = new ChebyshevSpline(F, 2, Cube(2), knots: [[], [0.0]], errorThreshold: 1e-8);
-        spline.Build(verbose: false);
+        spline.Build();
         Assert.Equal(2, spline.Pieces.Select(p => p!.NNodes[0]).Distinct().Count());
 
         var result = (ChebyshevSpline)spline.Integrate([1], partial ? [(-0.5, 0.25)] : null);
@@ -52,7 +52,7 @@ public class WrongAnswerTests
         static double F(double[] x, object? _) =>
             x[2] < 0 ? x[0] + x[1] : Math.Sin(6 * x[0]) * Math.Cos(9 * x[1]);
         var spline = new ChebyshevSpline(F, 3, Cube(3), knots: [[], [], [0.0]], errorThreshold: 1e-7);
-        spline.Build(verbose: false);
+        spline.Build();
         var result = (ChebyshevSpline)spline.Integrate([2]);
         Assert.Equal(0.3 - 0.4 + Math.Sin(1.8) * Math.Cos(-3.6), result.Eval([0.3, -0.4], [0, 0]), 1e-6);
     }
@@ -63,7 +63,7 @@ public class WrongAnswerTests
         static double Estimate(double scale)
         {
             var tt = new ChebyshevTT(x => scale * Math.Sin(x[0] + x[1] * x[2]), 3, Cube(3), [8, 8, 8]);
-            tt.Build(verbose: false, method: "svd");
+            tt.Build(method: "svd");
             return tt.ErrorEstimate() / scale;
         }
 
@@ -78,9 +78,9 @@ public class WrongAnswerTests
     {
         static double Runge(double x) => 1 / (1 + 25 * x * x);
         var dense = new ChebyshevApproximation((x, _) => Runge(x[0]), 1, Cube(1), [20]);
-        dense.Build(verbose: false);
+        dense.Build();
         var tt = new ChebyshevTT(x => Runge(x[0]), 1, Cube(1), [20]);
-        tt.Build(verbose: false, method: "svd");
+        tt.Build(method: "svd");
 
         // The true error is 0.038.
         Assert.InRange(dense.ErrorEstimate(), 1e-3, 1);
@@ -94,7 +94,7 @@ public class WrongAnswerTests
     public void Estimate_ignores_the_constant_term(int n, double expected)
     {
         var dense = new ChebyshevApproximation((_, _) => 5.0, 1, Cube(1), [n]);
-        dense.Build(verbose: false);
+        dense.Build();
         Assert.Equal(expected, dense.ErrorEstimate(), 1e-14);
     }
 
@@ -104,7 +104,7 @@ public class WrongAnswerTests
         static ChebyshevTT Build()
         {
             var tt = new ChebyshevTT(Coupled, 4, Cube(4), [9, 9, 9, 9], maxRank: 5);
-            tt.Build(verbose: false);
+            tt.Build();
             return tt;
         }
 
@@ -116,7 +116,7 @@ public class WrongAnswerTests
     public void Roots_stay_accurate_at_high_degree()
     {
         var model = new ChebyshevApproximation((x, _) => Math.Cos(60 * x[0]), 1, Cube(1), [120]);
-        model.Build(verbose: false);
+        model.Build();
         double[] expected = Enumerable.Range(-19, 38).Select(k => (k + 0.5) * Math.PI / 60).ToArray();
         double[] roots = model.Roots();
         Assert.Equal(expected.Length, roots.Length);
@@ -134,13 +134,13 @@ public class WrongAnswerTests
         if (spline)
         {
             var model = new ChebyshevSpline(F, 1, [[0, 1e-9]], [6], [[6e-10]]);
-            model.Build(verbose: false);
+            model.Build();
             roots = model.Roots();
         }
         else
         {
             var model = new ChebyshevApproximation(F, 1, [[0, 1e-9]], [6]);
-            model.Build(verbose: false);
+            model.Build();
             roots = model.Roots();
         }
         Assert.Equal(2, roots.Length);
@@ -155,7 +155,7 @@ public class WrongAnswerTests
         {
             var spline = new ChebyshevSpline(
                 (x, _) => Math.Abs(x[0] - 0.3), 1, Cube(1), knots: [[0.0]], errorThreshold: threshold, maxN: 16);
-            spline.Build(verbose: false);
+            spline.Build();
             return spline;
         }
 
@@ -169,7 +169,7 @@ public class WrongAnswerTests
         static double F(double[] x) => x[0] + 10 * x[1] + 100 * x[2];
         double[][] domain = [[-1, 1], [0, 1], [2, 5]];
         var tt = new ChebyshevTT(F, 3, domain, [3, 4, 5]);
-        tt.Build(verbose: false);
+        tt.Build();
         tt = tt.Reorder([2, 0, 1]);
 
         double[] points = tt.GetEvaluationPoints(), dense = tt.ToDense();
@@ -182,7 +182,7 @@ public class WrongAnswerTests
     {
         static double F(double[] x, object? _) { x[0] *= 2; return x[0] + x[1]; }
         var slider = new ChebyshevSlider(F, 2, Cube(2), [6, 6], [[0], [1]], [0.3, 0.2]);
-        slider.Build(verbose: false);
+        slider.Build();
         Assert.Equal([0.3, 0.2], slider.PivotPoint);
         Assert.Equal(1.5, slider.Eval([0.5, 0.5], [0, 0]), 1e-14);
     }
@@ -190,7 +190,7 @@ public class WrongAnswerTests
     private static ChebyshevApproximation Fit1D(Func<double, double> f, double lo, double hi, int n)
     {
         var model = new ChebyshevApproximation((x, _) => f(x[0]), 1, [[lo, hi]], [n]);
-        model.Build(verbose: false);
+        model.Build();
         return model;
     }
 
@@ -261,7 +261,7 @@ public class WrongAnswerTests
                     ChebyshevApproximation Dense(Func<double[], double> f)
                     {
                         var model = new ChebyshevApproximation((x, _) => f(x), 2, Cube(2), [20, 9]);
-                        model.Build(verbose: false);
+                        model.Build();
                         return model;
                     }
                     var dense = Dense(F).Slice((1, c));
@@ -273,7 +273,7 @@ public class WrongAnswerTests
                     ChebyshevSpline Spline(Func<double[], double> f)
                     {
                         var model = new ChebyshevSpline((x, _) => f(x), 2, Cube(2), [20, 9], [[0.1], [-0.2, 0.3]]);
-                        model.Build(verbose: false);
+                        model.Build();
                         return model;
                     }
                     var spline = Spline(F).Slice((1, c));
@@ -285,7 +285,7 @@ public class WrongAnswerTests
                     ChebyshevTT Train(Func<double[], double> f)
                     {
                         var model = new ChebyshevTT(f, 2, Cube(2), [20, 9]);
-                        model.Build(verbose: false);
+                        model.Build();
                         return model;
                     }
                     var tt = Train(F).Slice(1, c);
@@ -297,7 +297,7 @@ public class WrongAnswerTests
                     ChebyshevSlider Slider(Func<double[], double> f, params int[][] groups)
                     {
                         var model = new ChebyshevSlider((x, _) => f(x), 2, Cube(2), [20, 9], groups, [0.1, 0.2]);
-                        model.Build(verbose: false);
+                        model.Build();
                         return model;
                     }
                     double Separate(double[] x) => size * (Math.Cos(x[1]) - Math.Cos(c));
@@ -335,7 +335,7 @@ public class WrongAnswerTests
             knots.Add(knot);
         var potential = new ChebyshevSpline(
             (x, _) => 4 * (Math.Pow(x[0], -12) - Math.Pow(x[0], -6)), 1, [[0.05, 3]], [20], [knots.ToArray()]);
-        potential.Build(verbose: false);
+        potential.Build();
 
         Assert.Equal(1, Assert.Single(potential.Roots()), 1e-10);
         var (value, location) = potential.Minimize();
@@ -347,7 +347,7 @@ public class WrongAnswerTests
     public void A_slice_at_a_node_keeps_its_values_and_root_however_small_they_are()
     {
         var model = new ChebyshevApproximation((x, _) => Math.Exp(30 * x[1]) * (x[0] - 0.3), 2, Cube(2), [8, 33]);
-        model.Build(verbose: false);
+        model.Build();
         double y = model.NodeArrays[1][0];
         var slice = model.Slice((1, y));
         Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
@@ -358,7 +358,7 @@ public class WrongAnswerTests
     public void A_slice_scaled_in_place_keeps_its_root()
     {
         var tt = new ChebyshevTT(x => (x[0] - 0.3) * (2 + x[1]), 2, Cube(2), [8, 7]);
-        tt.Build(verbose: false);
+        tt.Build();
         var slice = tt.Slice(1, 0.37);
         slice.ScalarMulInPlace(1e-20);
         Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-14);
@@ -369,7 +369,7 @@ public class WrongAnswerTests
     {
         var slider = new ChebyshevSlider((x, _) => Math.Exp(x[1]) - Math.Exp(0.37) + Math.Sin(x[2]), 3,
             Cube(3), [9, 20, 20], [[0], [1], [2]], [0.1, 0.2, 0.3]);
-        slider.Build(verbose: false);
+        slider.Build();
         Assert.Empty(slider.Slice((1, 0.37)).Slice((1, 0)).Roots());
         Assert.Equal(0, slider.Slice((1, 0.37), (2, 0)).Eval([0.5]));
     }
@@ -380,7 +380,7 @@ public class WrongAnswerTests
         ChebyshevTT Fit(Func<double[], double> f)
         {
             var dense = new ChebyshevApproximation((x, _) => f(x), 4, Cube(4), [5, 5, 5, 5]);
-            dense.Build(verbose: false);
+            dense.Build();
             var tt = ChebyshevTT.FromValues(dense.TensorValues!, 4, Cube(4), [5, 5, 5, 5]);
             Assert.Null(tt.BuildWarning);
             return tt;
@@ -397,7 +397,7 @@ public class WrongAnswerTests
     {
         var model = new ChebyshevApproximation((x, _) => Math.Exp(-10 * (x[0] + x[1] + x[2])) * (x[3] - 0.3), 4,
             [[0, 1], [0, 1], [0, 1], [0, 1]], [20, 20, 20, 3]);
-        model.Build(verbose: false);
+        model.Build();
         var slice = model.Slice((0, 1), (1, 1), (2, 1));
         Assert.Equal(1, slice.Eval([1]) / (0.7 * Math.Exp(-30)), 1e-6);
         Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-6);
