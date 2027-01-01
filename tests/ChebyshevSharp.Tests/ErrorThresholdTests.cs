@@ -1,3 +1,4 @@
+using ChebyshevSharp.Internal;
 using System;
 using System.IO;
 using Xunit;
@@ -10,6 +11,138 @@ namespace ChebyshevSharp.Tests;
 // Tests added incrementally across Phase 1 tasks.
 public class ErrorThresholdTests
 {
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CappedFitRetainsObservedResidual(bool clone)
+    {
+        var a = new ChebyshevApproximation(p => 1 / (1 + 400 * p[0] * p[0]),
+            [[-1, 1]], errorThreshold: 1e-8, maxN: 16);
+        a.Build();
+        double observed = Math.Abs(1 - a.Eval([0]));
+        Assert.True(observed > 0.7);
+        var copy = clone ? a.Clone() : RoundTrip(a, "json");
+        Assert.Equal(observed, copy.ErrorEstimate(), tolerance: 1e-12);
+    }
+
+    private static ChebyshevApproximation RoundTrip(ChebyshevApproximation a, string format)
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            a.Save(path, format);
+            return ChebyshevApproximation.Load(path);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static double T3(double x) => x * (4 * x * x - 3);
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void AdaptiveValidationStaysInsideOpenDomain(int dimensions)
+    {
+        double F(double[] p)
+        {
+            Assert.All(p, x => Assert.InRange(x, double.Epsilon, Math.BitDecrement(1.0)));
+            return p.Sum();
+        }
+        var a = new ChebyshevApproximation(F,
+            Enumerable.Range(0, dimensions).Select(_ => new[] { 0.0, 1.0 }).ToArray(),
+            errorThreshold: 1e-6, maxN: dimensions == 1 ? 3 : 12);
+        a.Build();
+        Assert.Equal(0.25 * dimensions, a.Eval(Enumerable.Repeat(0.25, dimensions).ToArray()), 12);
+    }
+
+    [Fact]
+    public void AdaptiveSplineCountsAllCalls()
+    {
+        int calls = 0;
+        var spline = new ChebyshevSpline(p => { calls++; return p[0]; },
+            [[-1, 1]], new int?[] { null }, [[0]], errorThreshold: 1e-6);
+        spline.Build();
+        Assert.Equal(calls, spline.TotalBuildEvals);
+    }
+
+    [Fact]
+    public void CappedGridChecksOffNodeValues()
+    {
+        // T3 vanishes at all three roots but T3(1) = 1.
+        var a = new ChebyshevApproximation(p => T3(p[0]), [[-1, 1]], errorThreshold: 1e-8, maxN: 3);
+        a.Build();
+        Assert.NotNull(a.BuildWarning);
+        Assert.True(a.ErrorEstimate() >= 0.99);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void HiddenModesRefineWithoutRepeatingProbes(int dim)
+    {
+        var seen = new List<double>();
+        double F(double[] p) { seen.Add(p[0]); return p.Aggregate(1.0, (v, x) => v * T3(x)); }
+        var a = new ChebyshevApproximation(F,
+            Enumerable.Range(0, dim).Select(_ => new[] { -1.0, 1.0 }).ToArray(), errorThreshold: 1e-8, maxN: 12);
+        a.Build();
+        Assert.Equal(1, a.Eval(Enumerable.Repeat(1.0, dim).ToArray()), 10);
+        Assert.Equal(seen.Count, a.NEvaluations);
+        if (dim == 1) Assert.Equal(seen.Count, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public void MixedGridRejectsInvalidCount() =>
+        Assert.Throws<ArgumentException>(() => new ChebyshevApproximation(_ => 0,
+            [[-1, 1], [-1, 1]], new int?[] { 0, null }, errorThreshold: 1e-4));
+
+    [Fact]
+    public void AdaptiveTimestampProbesStayInsideDomain()
+    {
+        const double lo = 1.7e9;
+        double hi = lo + 64 * (Math.BitIncrement(lo) - lo);
+        double Cubic(double[] p)
+        {
+            Assert.True(lo < p[0] && p[0] < hi);
+            return Math.Pow(2 * ((p[0] - lo) / (hi - lo)) - 1, 3);
+        }
+        var a = new ChebyshevApproximation(Cubic, [[lo, hi]], errorThreshold: 0.1, maxN: 6);
+        a.Build();
+        Assert.Equal(6, a.NNodes[0]);
+        Assert.Equal(-0.125, a.Eval([lo + (hi - lo) / 4]), tolerance: 1e-12);
+    }
+
+    [Fact]
+    public void UnrepresentableLookaheadRejectedBeforeEndpointCall()
+    {
+        const double lo = 1.7e9;
+        double hi = lo + 16 * (Math.BitIncrement(lo) - lo);
+        double Constant(double[] p)
+        {
+            Assert.True(lo < p[0] && p[0] < hi);
+            return 1;
+        }
+        var a = new ChebyshevApproximation(Constant, [[lo, hi]], errorThreshold: 0.1, maxN: 6);
+        var error = Assert.Throws<ArgumentException>(() => a.Build());
+        Assert.Contains("interior", error.Message);
+    }
+
+    [Fact]
+    public void CappedValidationInterlacesRootsOnTranslatedIntervals()
+    {
+        var samples = new List<double>();
+        var fit = new ChebyshevApproximation(p =>
+        {
+            samples.Add(p[0]);
+            return p[0];
+        }, [[2, 6]], errorThreshold: 1e-6, maxN: 3);
+        fit.Build();
+        // Roots are 4 - sqrt(3), 4, 4 + sqrt(3). Probe every gap once,
+        // before the two irregular points.
+        double[] edges = [2, 4 - Math.Sqrt(3), 4, 4 + Math.Sqrt(3), 6];
+        for (int i = 1; i < edges.Length; i++)
+            Assert.Single(samples.SkipLast(2), x => x > edges[i - 1] + 1e-12 && x < edges[i] - 1e-12);
+    }
 }
 
 public class ConstructorValidation

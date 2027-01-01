@@ -93,4 +93,35 @@ public class SliderRootsTests
 
         Assert.Throws<InvalidOperationException>(() => slider.Roots());
     }
+
+    [Fact]
+    public void Test_slider_roots_dim_out_of_range_throws()
+    {
+        Func<double[], double> f = p => p[0] + p[1];
+        var slider = new ChebyshevSlider(f,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6 },
+            partition: new[] { new[] { 0 }, new[] { 1 } },
+            pivotPoint: new[] { 0.0, 0.0 });
+        slider.Build();
+        Assert.Throws<ArgumentException>(() => slider.Roots(dim: 5,
+            fixedDims: new Dictionary<int, double> { { 1, 0.0 } }));
+    }
+
+    [Fact]
+    public void Test_slider_min_with_partial_partition()
+    {
+        // A slider with multi-dim group: ensure Minimize path works
+        // when reducing through a multi-dim partition.
+        Func<double[], double> f = p => p[0] * p[1] + p[2];
+        var slider = new ChebyshevSlider(f,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6, 6 },
+            partition: new[] { new[] { 0, 1 }, new[] { 2 } },
+            pivotPoint: new[] { 0.0, 0.0, 0.0 });
+        slider.Build();
+        var (value, _) = slider.Minimize(dim: 2,
+            fixedDims: new Dictionary<int, double> { { 0, 0.5 }, { 1, 0.5 } });
+        Assert.False(double.IsNaN(value));
+    }
 }

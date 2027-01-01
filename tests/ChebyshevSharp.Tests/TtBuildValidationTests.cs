@@ -23,4 +23,16 @@ public class TtBuildValidationTests
         Assert.Contains("non-finite", ex.Message);
         Assert.False(tt.Built);
     }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void DefaultTtAxesRequireOneBoundPerDimension(int count)
+    {
+        var tt = new ChebyshevTT(x => x[0] + x[1], [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
+        tt.Build(method: "svd");
+        var bounds = Enumerable.Repeat((0.0, 1.0), count).ToArray();
+        var ex = Assert.Throws<ArgumentException>(() => tt.Integrate(bounds));
+        Assert.Contains($"bounds length {count} != dims length 3", ex.Message);
+    }
 }

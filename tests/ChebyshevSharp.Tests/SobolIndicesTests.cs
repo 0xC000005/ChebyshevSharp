@@ -1,3 +1,4 @@
+using ChebyshevSharp.Internal;
 using ChebyshevSharp.Tests.Helpers;
 
 namespace ChebyshevSharp.Tests;
@@ -308,5 +309,146 @@ public class TestSplineSobolIndices
             new[] { Array.Empty<double>() });
         // sp not built — should throw.
         Assert.Throws<InvalidOperationException>(() => sp.SobolIndices());
+    }
+}
+
+public class SobolIndicesTests
+{
+    [Fact]
+    public void Test_compute_sobol_rejects_nan_coefficients()
+    {
+        // Direct internal call exercises the NaN/Inf guard at Sensitivity.cs:88-91.
+        var coeffs = new double[] { 1.0, 2.0, double.NaN, 4.0 };
+        var ex = Assert.Throws<ArgumentException>(
+            () => Sensitivity.ComputeSobolFromCoeffs(coeffs, new[] { 4 }));
+        Assert.Contains("NaN or Inf", ex.Message);
+    }
+
+    [Fact]
+    public void Test_compute_sobol_rejects_inf_coefficients()
+    {
+        var coeffs = new double[] { 1.0, double.PositiveInfinity, 3.0, 4.0 };
+        var ex = Assert.Throws<ArgumentException>(
+            () => Sensitivity.ComputeSobolFromCoeffs(coeffs, new[] { 4 }));
+        Assert.Contains("NaN or Inf", ex.Message);
+    }
+
+    [Fact]
+    public void Test_sobol_indices_throws_when_pieces_array_partially_null()
+    {
+        // ChebyshevSpline.SobolIndices defensive guard for partial-built state.
+        // We construct via the ctor without calling Build() — Pieces are null until Build.
+        static double F(double[] p) => Math.Sin(p[0]);
+        var sp = new ChebyshevSpline(F,
+            new[] { new[] { -1.0, 1.0 } }, new[] { 8 },
+            new[] { Array.Empty<double>() });
+        // Without Build(), Pieces[i].TensorValues is null.
+        Assert.Throws<InvalidOperationException>(() => sp.SobolIndices());
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(1e8)]
+    public void SymmetricProductHasOnlyInteractionEnergy(double offset)
+    {
+        var s = new ChebyshevSpline(x => offset + x[0] * x[1],
+            [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
+        s.Build();
+        var result = s.SobolIndices();
+        // E[X|interval] = ±1/2, Var[X|interval] = 1/8, so E[X²] = 3/8.
+        Assert.Equal(9.0 / 64, result.Variance, tolerance: 1e-7);
+        Assert.All(result.FirstOrder, v => Assert.Equal(0, v, 10));
+        Assert.All(result.TotalOrder, v => Assert.Equal(1, v, 10));
+    }
+
+    [Fact]
+    public void UnequalPieceLengthsWeightTheGateProbability()
+    {
+        // X * I(Y > 1/2) has E[f|X] = X/4 and E[f|Y] = 0.
+        var s = new ChebyshevSpline(x => x[1] > 0.5 ? x[0] : 0,
+            [[-1, 1], [-1, 1]], [5, 6], [[], [0.5]]);
+        s.Build();
+        var result = s.SobolIndices();
+        Assert.Equal(0.25, result.FirstOrder[0], 12);
+        Assert.Equal(0, result.FirstOrder[1], 12);
+        Assert.Equal(1, result.TotalOrder[0], 12);
+        Assert.Equal(0.75, result.TotalOrder[1], 12);
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    public void ProbabilityVarianceOnRectangularDomain(string kind)
+    {
+        // X=3+2cos(U), Y=1+3cos(V) for independent uniform angles on [0,pi].
+        // Var(X+2Y) = 4/2 + 36/2.
+        static double F(double[] x) => x[0] + 2 * x[1];
+        double[][] domain = [[1, 5], [-2, 4]];
+        int[] nodes = [6, 6];
+        SobolResult result;
+        if (kind == "dense")
+        {
+            var dense = new ChebyshevApproximation(F, domain, nodes);
+            dense.Build();
+            result = dense.SobolIndices();
+        }
+        else if (kind == "spline")
+        {
+            var spline = new ChebyshevSpline(F, domain, nodes, [[], []]);
+            spline.Build();
+            result = spline.SobolIndices();
+        }
+        else
+        {
+            var tt = new ChebyshevTT(x => F(x), domain, nodes);
+            tt.Build(method: "svd");
+            result = tt.SobolIndices();
+        }
+        Assert.Equal(20, result.Variance, 10);
+        Assert.Equal(0.1, result.FirstOrder[0], 10);
+        Assert.Equal(0.9, result.FirstOrder[1], 10);
+    }
+
+    [Theory]
+    [InlineData(3.7)]
+    [InlineData(0.1)]
+    [InlineData(-1234.5678)]
+    [InlineData(1e6 + 0.3)]
+    [InlineData(1.0 / 3.0)]
+    public void SobolIndices_constant_spline_reports_zero_variance(double constant)
+    {
+        var spline = new ChebyshevSpline(
+            _ => constant,
+            new[] { new[] { 0.0, 1.0 }, new[] { -2.0, 5.0 } },
+            new[] { 7, 9 },
+            new[] { new[] { 0.3, 0.7 }, new[] { 0.1, 1.9, 3.3 } });
+        spline.Build();
+
+        var result = spline.SobolIndices();
+
+        Assert.Equal(0.0, result.Variance);
+        Assert.All(result.FirstOrder, s => Assert.Equal(0.0, s));
+        Assert.All(result.TotalOrder, s => Assert.Equal(0.0, s));
+    }
+
+    [Fact]
+    public void SobolIndices_small_signal_on_large_offset_is_not_lost()
+    {
+        // Only x[0] matters; the signal is ~1e-9 of the offset.
+        var spline = new ChebyshevSpline(
+            x => 1e6 + 1e-3 * x[0],
+            new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
+            new[] { 5, 5 },
+            new[] { new[] { 0.5 }, new[] { 0.4 } });
+        spline.Build();
+
+        var result = spline.SobolIndices();
+
+        Assert.True(result.Variance > 0.0);
+        Assert.Equal(1.0, result.FirstOrder[0], 3);
+        Assert.Equal(0.0, result.FirstOrder[1], 3);
+        Assert.Equal(1.0, result.TotalOrder[0], 3);
+        Assert.Equal(0.0, result.TotalOrder[1], 3);
     }
 }

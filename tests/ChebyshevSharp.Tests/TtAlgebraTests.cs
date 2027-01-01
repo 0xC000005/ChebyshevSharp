@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using Xunit;
 using ChebyshevSharp;
@@ -11,6 +12,122 @@ namespace ChebyshevSharp.Tests;
 // Tests added incrementally across Phase 2 Tasks 9 and 10.
 public class TtAlgebraTests
 {
+
+    [Fact]
+    public void Test_tt_inner_product_self_returns_positive()
+    {
+        Func<double[], double> f = (p) => p[0] + p[1];
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+        double ip = tt.InnerProduct(tt);
+        Assert.True(ip > 0);
+    }
+
+    [Fact]
+    public void Domain_comparison_is_symmetric_at_roundoff_scale()
+    {
+        double[] a = [50, 150], b = [50, Math.BitIncrement(150)];
+        Assert.True(Internal.Algebra.SameInterval(a, b));
+        Assert.True(Internal.Algebra.SameInterval(b, a));
+    }
+
+    [Fact]
+    public void Domain_comparison_rejects_disjoint_small_and_large_intervals()
+    {
+        Assert.False(Internal.Algebra.SameInterval([0, 1e-12], [2e-12, 3e-12]));
+        Assert.False(Internal.Algebra.SameInterval([1e9, 1e9 + 1], [1e9 + 2, 1e9 + 3]));
+    }
+
+    [Fact]
+    public void Domain_comparison_rejects_near_misses()
+    {
+        Assert.False(Internal.Algebra.SameInterval([100, 101], [100.00000005, 101]));
+        Assert.False(Internal.Algebra.SameInterval([1e6, 1e6 + 1e-8], [1e6 + 1e-9, 1e6 + 1.1e-8]));
+    }
+
+    private static ChebyshevTT Model(int rank)
+    {
+        var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [5, 5],
+            maxRank: rank, maxDerivativeOrder: 1);
+        t.Build(method: "svd");
+        return t.Reorder([1, 0]);
+    }
+
+    [Fact]
+    public void BinaryOperationsKeepLargerRankBudget()
+    {
+        var a = Model(2);
+        var b = Model(5);
+        Assert.Equal(5, (a + b).MaxRank);
+        Assert.Equal(5, (a - b).MaxRank);
+        a.AddInPlace(b);
+        Assert.Equal(5, a.MaxRank);
+        var c = Model(2);
+        c.SubInPlace(b);
+        Assert.Equal(5, c.MaxRank);
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("slider")]
+    [InlineData("tt")]
+    public void DomainArithmeticAcceptsRoundingOnly(string kind)
+    {
+        void Add(double hi)
+        {
+            double[][] D(double end) => [[100, end], [0, 1]];
+            static double F(double[] x) => x.Sum();
+            int[] nodes = [4, 4];
+            switch (kind)
+            {
+                case "dense":
+                    ChebyshevApproximation A(double end) => new(F, D(end), nodes);
+                    var a = A(200); var b = A(hi); a.Build(); b.Build(); _ = a + b;
+                    break;
+                case "spline":
+                    ChebyshevSpline S(double end) => new(F, D(end), nodes, [[], []]);
+                    var s = S(200); var t = S(hi); s.Build(); t.Build(); _ = s + t;
+                    break;
+                case "slider":
+                    ChebyshevSlider L(double end) => new(F, D(end), nodes, [[0], [1]], [150, 0.5]);
+                    var l = L(200); var m = L(hi); l.Build(); m.Build(); _ = l + m;
+                    break;
+                default:
+                    ChebyshevTT T(double end) => new(x => x.Sum(), D(end), nodes);
+                    var u = T(200); var v = T(hi); u.Build(0); v.Build(0);
+                    _ = u + v;
+                    _ = u.InnerProduct(v);
+                    break;
+            }
+        }
+        Add(Math.BitIncrement(200));
+        var ex = Record.Exception(() => Add(200.001));
+        Assert.NotNull(ex);
+        Assert.Contains("domain", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(1e-100)]
+    [InlineData(1e-18)]
+    [InlineData(1e-16)]
+    [InlineData(1.0)]
+    [InlineData(1e160)]
+    public void TensorAlgebraPreservesScaledInteraction(double scale)
+    {
+        var t = new ChebyshevTT(p => 1 + p[0] * p[1], [[-1, 1], [-1, 1]], [6, 6], maxRank: 4);
+        t.Build(method: "svd");
+        t.ScalarMulInPlace(scale);
+        double Normalized(ChebyshevTT train) => train.Eval([0.5, -0.5]) / scale;
+
+        Assert.Equal(0.75, Normalized(t), tolerance: 1e-12);
+        var rounded = t.Clone();
+        rounded.RoundInPlace(1e-12);
+        Assert.Equal(0.75, Normalized(rounded), tolerance: 1e-12);
+        Assert.Equal(0.75, Normalized(t.Reorder([1, 0])), tolerance: 1e-12);
+        Assert.Equal(1.5, Normalized(t + t), tolerance: 1e-12);
+    }
 }
 
 public class BinaryAlgebraTests

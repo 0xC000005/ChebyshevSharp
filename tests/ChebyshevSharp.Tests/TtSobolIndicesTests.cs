@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using ChebyshevSharp;
 using Xunit;
@@ -278,5 +279,18 @@ public class TtSobolIndicesTests
 
         Assert.Equal(0.0, result.Variance);
         Assert.All(result.FirstOrder.Concat(result.TotalOrder), index => Assert.Equal(0.0, index));
+    }
+
+    [Fact]
+    public void Test_tt_sobol_indices_1d_function()
+    {
+        // 1-D edge case: SobolIndices on a 1-D TT.
+        Func<double[], double> f = (p) => Math.Sin(p[0]);
+        var tt = new ChebyshevTT(f, new[] { new[] { -1.0, 1.0 } },
+            new[] { 8 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+        var result = tt.SobolIndices();
+        Assert.Single(result.FirstOrder);
+        Assert.True(result.FirstOrder[0] > 0.99);  // single dim explains all variance
     }
 }

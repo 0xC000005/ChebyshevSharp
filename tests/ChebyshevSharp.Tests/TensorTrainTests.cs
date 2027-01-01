@@ -510,3 +510,86 @@ public class TensorTrainCoverageTests
         Assert.True(Math.Abs(results[0]) < 0.1, $"Triple cross deriv = {results[0]:E4}");
     }
 }
+
+public class TensorTrainTests : IDisposable
+{
+    private static double[][] Cube(int d) =>
+        Enumerable.Range(0, d).Select(_ => new[] { -1.0, 1.0 }).ToArray();
+
+    private static double Coupled(double[] x) =>
+        Math.Exp(-(x[0] * x[1] + x[1] * x[2] + x[2] * x[3] + x[0] * x[3]));
+
+    [Fact]
+    public void Builds_repeat_without_a_seed()
+    {
+        static ChebyshevTT Build()
+        {
+            var tt = new ChebyshevTT(Coupled, Cube(4), [9, 9, 9, 9], maxRank: 5);
+            tt.Build();
+            return tt;
+        }
+
+        double[] x = [0.3, -0.7, 0.2, 0.9];
+        Assert.Equal(Build().Eval(x), Build().Eval(x));
+    }
+
+    [Fact]
+    public void FromValues_keeps_rank_10_on_a_small_grid()
+    {
+        ChebyshevTT Fit(Func<double[], double> f)
+        {
+            var dense = new ChebyshevApproximation(x => f(x), Cube(4), [5, 5, 5, 5]);
+            dense.Build();
+            var tt = ChebyshevTT.FromValues(dense.TensorValues!, Cube(4), [5, 5, 5, 5]);
+            Assert.Null(tt.BuildWarning);
+            return tt;
+        }
+
+        double[] x = [0.3, -0.7, 0.9, 0.5];
+        var a = Fit(x => 1 / (3 + x[0] * x[2]));
+        var b = Fit(x => 1 / (3 + x[1] * x[3]));
+        Assert.Equal(a.Eval(x) + b.Eval(x), (a + b).Eval(x), 1e-12);
+    }
+
+    [Theory]
+    [InlineData(1e-18)]
+    [InlineData(1e-14)]
+    [InlineData(1.0)]
+    public void TtSvdPreservesScaledPolynomial(double scale)
+    {
+        var t = new ChebyshevTT(p => scale * (1 + p[0] * p[1]), [[-1, 1], [-1, 1]], [6, 6]);
+        t.Build(method: "svd");
+        Assert.Equal(0.75, t.Eval([0.5, -0.5]) / scale, tolerance: 1e-12);
+    }
+
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory();
+
+    public void Dispose() => _directory.Delete(true);
+
+    [Fact]
+    public void CoincidentRootsCannotLeaveASaveableModel()
+    {
+        const double lo = 1.7e9;
+        var fit = new ChebyshevApproximation(_ => 1, [[lo, Math.BitIncrement(lo)]], [4]);
+        Assert.Throws<ArgumentException>(() => fit.Build());
+        Assert.False(fit.Built);
+        Assert.Throws<InvalidOperationException>(() => fit.Save(Path.Combine(_directory.FullName, "bad.pcb"), "binary"));
+        Assert.Throws<InvalidOperationException>(() => fit.Eval([lo]));
+    }
+
+    [Fact]
+    public void FailedSvdRebuildKeepsCrossFitAndDiagnostics()
+    {
+        bool fail = false;
+        var tt = new ChebyshevTT(p => fail ? throw new ArithmeticException() : p.Sum(),
+            [[-1, 1], [-1, 1]], [4, 4]);
+        tt.Build(seed: 42);
+        var report = tt.CrossDiagnostics;
+        Assert.NotNull(report);
+        fail = true;
+        Assert.Throws<ArithmeticException>(() => tt.Build(method: "svd"));
+        Assert.Equal("cross", tt.Method);
+        Assert.Same(report, tt.CrossDiagnostics);
+        Assert.Equal(0.75, tt.Eval([0.25, 0.5]), 10);
+    }
+}

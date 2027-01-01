@@ -1286,3 +1286,55 @@ public class TestIntegrateTtAlongDim
         Assert.Contains("does not match core.NNodes", ex.Message);
     }
 }
+
+public class CalculusTests
+{
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("slider")]
+    [InlineData("tt")]
+    public void BoundsFollowTheDimensionPermutation(string kind)
+    {
+        // Integral of x over [0,1] x [0,1/2] = (1/2)(1/2), for every value of the third coordinate.
+        double[][] domain = [[0, 1], [0, 1], [0, 1]];
+        int[] nodes = [5, 5, 5];
+        static double F(double[] x) => x[0];
+        Func<(int, double, double)[], double> integrate;
+        switch (kind)
+        {
+            case "dense":
+                var dense = new ChebyshevApproximation(F, domain, nodes);
+                dense.Build();
+                integrate = dims => dense.IntegrateOut(dims).Eval([0.3]);
+                break;
+            case "spline":
+                var spline = new ChebyshevSpline(F, domain, nodes, [[0.3], [0.4], []]);
+                spline.Build();
+                integrate = dims => spline.IntegrateOut(dims).Eval([0.3]);
+                break;
+            case "slider":
+                var slider = new ChebyshevSlider(F, domain, nodes, [[0], [1], [2]], [0.5, 0.5, 0.5]);
+                slider.Build();
+                integrate = dims => slider.IntegrateOut(dims).Eval([0.3]);
+                break;
+            default:
+                var tt = new ChebyshevTT(x => x[0], domain, nodes);
+                tt.Build(method: "svd");
+                integrate = dims => tt.IntegrateOut(dims).Eval([0.3]);
+                break;
+        }
+
+        Assert.Equal(0.25, integrate([(0, 0, 1), (1, 0, 0.5)]), 12);
+        Assert.Equal(0.25, integrate([(1, 0, 0.5), (0, 0, 1)]), 12);
+    }
+
+    [Fact]
+    public void PartialIntegralKeepsTheMiddleCoordinate()
+    {
+        var tt = new ChebyshevTT(x => x[0] + x[1], [[0, 1], [0, 1], [0, 1]], [4, 4, 4]);
+        tt.Build(method: "svd");
+        var result = Assert.IsType<ChebyshevTT>(tt.IntegrateOut((2, 0, 0.5), (0, 0, 1)));
+        Assert.Equal((0.5 + 0.3) / 2, result.Eval([0.3]), 12);
+    }
+}

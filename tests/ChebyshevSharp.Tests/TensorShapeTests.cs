@@ -100,4 +100,28 @@ public class TensorShapeTests
         Assert.Contains("GetEvaluationPoints", ex.Message);
         Assert.Contains("int.MaxValue", ex.Message);
     }
+
+    [Fact]
+    public void ShapeArithmeticDistinguishesExactLimitsFromOverflow()
+    {
+        // Prime factorization of 2^63 - 1. No allocation of the implied grid.
+        int[] dims = [7, 7, 73, 127, 337, 92737, 649657];
+        Assert.True(TensorShape.TryCheckedProduct(dims, out var product));
+        Assert.Equal(long.MaxValue, product);
+        Assert.False(TensorShape.TryCheckedProduct(dims.Append(2), out _));
+        Assert.Equal(long.MaxValue, TensorShape.ProductAtMost(dims.Append(2), long.MaxValue));
+        Assert.Equal(1, TensorShape.ProductAtMost([2], 0));
+        Assert.Equal(int.MaxValue, TensorShape.RequireArrayLength(int.MaxValue, "grid"));
+        Assert.Equal(0, TensorShape.CheckedByteSize(0, 8, "grid"));
+    }
+
+    [Fact]
+    public void InvalidSizesAreRejectedBeforeAllocation()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TensorShape.ProductAtMost([2], -1));
+        Assert.Throws<ArgumentException>(() => TensorShape.ProductAtMost([2, 0], 10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TensorShape.CheckedByteSize(-1, 8, "grid"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TensorShape.CheckedByteSize(2, 0, "grid"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TensorShape.RequireArrayLength(-1, "grid"));
+    }
 }

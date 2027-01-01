@@ -1,3 +1,7 @@
+using ChebyshevSharp;
+using System.Collections.Generic;
+using System;
+using Xunit;
 using ChebyshevSharp.Tests.Helpers;
 
 namespace ChebyshevSharp.Tests;
@@ -354,5 +358,40 @@ public class TestTtIntegrateCrossClass
         tt.Build(seed: 42);
         TestFixtures.AssertClose(expected, tt.Integrate(),
             rtol: 1e-10, atol: 1e-10);
+    }
+}
+
+public class TtIntegrateTests
+{
+    [Fact]
+    public void Test_integrate_reversed_bounds_throws_user_frame_dim()
+    {
+        // bd.lo > bd.hi must throw with user-frame dim index. Exercises line 753.
+        Func<double[], double> f = (p) => p[0] + p[1];
+        var tt = new ChebyshevTT(f,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+
+        var ex = Assert.Throws<ArgumentException>(() =>
+            tt.IntegrateOut((0, 0.5, -0.5)));
+        // The lo > hi check triggers first; message must mention "dim 0" or "lo=" or "hi="
+        Assert.Contains("dim 0", ex.Message);
+    }
+
+    [Fact]
+    public void Test_integrate_bounds_length_mismatch_throws()
+    {
+        // One pair of bounds per dimension is needed; it must throw before reaching domain validation.
+        Func<double[], double> f = (p) => p[0] + p[1] + p[2];
+        var tt = new ChebyshevTT(f,
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
+            new[] { 6, 6, 6 }, maxRank: 4, tolerance: 1e-10);
+        tt.Build(seed: 42);
+
+        // 3 dims, 1 bound — should throw.
+        var ex = Assert.Throws<ArgumentException>(() =>
+            tt.Integrate(new[] { (-0.5, 0.5) }));
+        Assert.Contains("bounds length", ex.Message);
     }
 }

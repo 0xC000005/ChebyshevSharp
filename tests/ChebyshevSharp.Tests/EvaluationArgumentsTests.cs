@@ -3,9 +3,10 @@ using Xunit;
 
 namespace ChebyshevSharp.Tests;
 
-public class EvaluationArgumentsCoverageTests
+public class EvaluationArgumentsTests
 {
     private static readonly double[][] UnitSquare =
+
     [
         [-1.0, 1.0],
         [-1.0, 1.0]
