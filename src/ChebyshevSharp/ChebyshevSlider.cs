@@ -816,6 +816,7 @@ public class ChebyshevSlider
             BuildTime = BuildTime,
             Slides = Slides.Select(s => new SlideState
             {
+                NumDimensions = s.NumDimensions,
                 TensorValues = s.TensorValuesStorage!,
                 BuildTime = s.BuildTime,
                 NEvaluations = s.NEvaluations,
@@ -1596,6 +1597,8 @@ public class ChebyshevSlider
     /// <summary>A saved slide. Its grid follows from the partition.</summary>
     internal class SlideState
     {
+        /// <summary>Not read. Without it, release 0.11.1 loads the file and returns wrong values.</summary>
+        public int NumDimensions { get; set; }
         public double[] TensorValues { get; set; } = [];
         public double BuildTime { get; set; }
         public int NEvaluations { get; set; }

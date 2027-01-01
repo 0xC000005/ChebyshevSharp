@@ -22,7 +22,8 @@ double value = restored.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
 
 JSON is the default format. It saves the domain, node counts, function values
 or TT cores, and build metadata. Nodes, weights and differentiation matrices are
-recalculated on load and give identical results, so they are not in the file.
+recalculated on load, so they are not in the file. Results are identical on the same
+platform and can differ by rounding on another.
 Loaded interpolants can evaluate, differentiate, integrate, find roots, optimize,
 compose algebraically, and save again.
 

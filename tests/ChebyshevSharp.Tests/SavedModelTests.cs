@@ -79,6 +79,15 @@ public sealed class SavedModelTests : IDisposable
         Assert.DoesNotContain("DiffMatri", json);
     }
 
+    [Fact]
+    public void SlidesKeepTheFieldThatStopsOldReleases()
+    {
+        Build("slider").Save(_path);
+        using var json = JsonDocument.Parse(File.ReadAllText(_path));
+        foreach (var slide in json.RootElement.GetProperty("Slides").EnumerateArray())
+            Assert.Equal(1, slide.GetProperty("NumDimensions").GetInt32());
+    }
+
     [Theory]
     [MemberData(nameof(Kinds))]
     public void NewerFormatIsRefused(string kind)
