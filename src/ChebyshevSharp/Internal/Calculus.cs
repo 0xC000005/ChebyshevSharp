@@ -176,7 +176,7 @@ internal static class Calculus
             var deduped = new List<double> { physical[0] };
             for (int i = 1; i < physical.Length; i++)
             {
-                if (Math.Abs(physical[i] - physical[i - 1]) > 1e-10 * (b - a + 1))
+                if (Math.Abs(physical[i] - physical[i - 1]) > 1e-10 * (b - a))
                     deduped.Add(physical[i]);
             }
             physical = deduped.ToArray();
@@ -289,7 +289,7 @@ internal static class Calculus
     /// <summary>
     /// Find roots of a Chebyshev polynomial given its coefficients.
     /// Uses the colleague matrix eigenvalue method with MathNet.Numerics.
-    /// Matches numpy.polynomial.chebyshev.chebroots / chebcompanion exactly.
+    /// Newton steps then recover the digits that the eigenvalues lose at high degree.
     /// </summary>
     private static double[] ChebyshevRoots(double[] coeffs)
     {
@@ -344,10 +344,39 @@ internal static class Calculus
         for (int i = 0; i < complexEigenvalues.Count; i++)
         {
             if (Math.Abs(complexEigenvalues[i].Imaginary) < imagTol)
-                realEigs.Add(complexEigenvalues[i].Real);
+                realEigs.Add(PolishRoot(complexEigenvalues[i].Real, coeffs.AsSpan(0, n)));
         }
 
         return realEigs.ToArray();
+    }
+
+    private static double PolishRoot(double root, ReadOnlySpan<double> coeffs)
+    {
+        var (value, slope) = ValueAndSlope(root, coeffs);
+        for (int i = 0; i < 3 && slope != 0; i++)
+        {
+            double next = root - value / slope;
+            var (nextValue, nextSlope) = ValueAndSlope(next, coeffs);
+            if (!(Math.Abs(nextValue) < Math.Abs(value)))
+                break;
+            (root, value, slope) = (next, nextValue, nextSlope);
+        }
+        return root;
+    }
+
+    // Uses T'_k = k U_{k-1}.
+    private static (double Value, double Slope) ValueAndSlope(double x, ReadOnlySpan<double> coeffs)
+    {
+        double value = coeffs[0], slope = 0;
+        double tPrevious = 1, t = x, uPrevious = 0, u = 1;
+        for (int k = 1; k < coeffs.Length; k++)
+        {
+            value += coeffs[k] * t;
+            slope += k * coeffs[k] * u;
+            (tPrevious, t) = (t, 2 * x * t - tPrevious);
+            (uPrevious, u) = (u, 2 * x * u - uPrevious);
+        }
+        return (value, slope);
     }
 
     /// <summary>

@@ -83,6 +83,9 @@ public class ChebyshevSpline
     /// <summary>Flat array of pieces in C-order (row-major).</summary>
     internal ChebyshevApproximation?[] Pieces { get; set; } = Array.Empty<ChebyshevApproximation>();
 
+    /// <summary>Warning from the first piece whose automatic build reached maxN before its error threshold. Null if none did.</summary>
+    public string? BuildWarning => Pieces.Select(p => p?.BuildWarning).FirstOrDefault(w => w != null);
+
     /// <summary>Whether Build() has been called.</summary>
     public bool Built { get; internal set; }
 
@@ -1562,114 +1565,34 @@ public class ChebyshevSpline
         {
             var bd = perDimBounds[dimToIdx[d]];
 
-            // For each position in the remaining shape (excluding dim d),
-            // sum the integrated pieces along dim d
+            // For each position in the remaining shape, sum the integrated pieces along dim d.
+            var oldShape = currentShape.ToArray();
             var newShape = currentShape.ToList();
             newShape.RemoveAt(d);
+            var newPieces = new ChebyshevApproximation?[TensorShape.Length(newShape, nameof(Integrate))];
 
-            int newTotal = TensorShape.Length(newShape, nameof(Integrate));
-
-            var newPieces = new ChebyshevApproximation?[newTotal];
-
-            if (newShape.Count > 0)
+            int newFlat = 0;
+            foreach (var index in NdIndex(newShape.ToArray()))
             {
-                int newFlat = 0;
-                foreach (var newMultiIdx in NdIndex(newShape.ToArray()))
-                {
-                    var integrated = new List<ChebyshevApproximation>();
-                    for (int pieceIdx = 0; pieceIdx < currentShape[d]; pieceIdx++)
-                    {
-                        // Build old multi index
-                        var oldMultiIdx = new int[currentShape.Count];
-                        int nd = 0;
-                        for (int dd = 0; dd < currentShape.Count; dd++)
-                        {
-                            if (dd == d)
-                                oldMultiIdx[dd] = pieceIdx;
-                            else
-                                oldMultiIdx[dd] = newMultiIdx[nd++];
-                        }
+                ChebyshevApproximation PieceAt(int along) => currentPieces[RavelMultiIndex(
+                    index.Take(d).Append(along).Concat(index.Skip(d)).ToArray(), oldShape)]!;
 
-                        int oldFlat = RavelMultiIndex(oldMultiIdx, currentShape.ToArray());
-                        var piece = currentPieces[oldFlat]!;
-
-                        if (bd == null)
-                        {
-                            integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
-                        }
-                        else
-                        {
-                            double pieceLo = currentIntervals[d][pieceIdx].Item1;
-                            double pieceHi = currentIntervals[d][pieceIdx].Item2;
-                            double overlapLo = Math.Max(bd.Value.lo, pieceLo);
-                            double overlapHi = Math.Min(bd.Value.hi, pieceHi);
-                            if (overlapLo >= overlapHi)
-                                continue;
-                            if (overlapLo == pieceLo && overlapHi == pieceHi)
-                                integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
-                            else
-                                integrated.Add((ChebyshevApproximation)piece.Integrate(
-                                    dims: new[] { d }, bounds: new[] { (overlapLo, overlapHi) }));
-                        }
-                    }
-
-                    if (integrated.Count == 0)
-                    {
-                        // Zero contribution
-                        var oldMultiIdx = new int[currentShape.Count];
-                        int nd = 0;
-                        for (int dd = 0; dd < currentShape.Count; dd++)
-                        {
-                            if (dd == d) oldMultiIdx[dd] = 0;
-                            else oldMultiIdx[dd] = newMultiIdx[nd++];
-                        }
-                        int oldFlat = RavelMultiIndex(oldMultiIdx, currentShape.ToArray());
-                        integrated.Add((ChebyshevApproximation)currentPieces[oldFlat]!.Integrate(dims: new[] { d }) * 0.0);
-                    }
-
-                    // Sum integrated pieces
-                    var result = integrated[0];
-                    for (int i = 1; i < integrated.Count; i++)
-                        result = result + integrated[i];
-
-                    newPieces[newFlat] = result;
-                    newFlat++;
-                }
-            }
-            else
-            {
-                // Single resulting piece
                 var integrated = new List<ChebyshevApproximation>();
-                for (int pieceIdx = 0; pieceIdx < currentShape[d]; pieceIdx++)
+                for (int along = 0; along < oldShape[d]; along++)
                 {
-                    var piece = currentPieces[pieceIdx]!;
-                    if (bd == null)
-                    {
-                        integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
-                    }
-                    else
-                    {
-                        double pieceLo = currentIntervals[d][pieceIdx].Item1;
-                        double pieceHi = currentIntervals[d][pieceIdx].Item2;
-                        double overlapLo = Math.Max(bd.Value.lo, pieceLo);
-                        double overlapHi = Math.Min(bd.Value.hi, pieceHi);
-                        if (overlapLo >= overlapHi)
-                            continue;
-                        if (overlapLo == pieceLo && overlapHi == pieceHi)
-                            integrated.Add((ChebyshevApproximation)piece.Integrate(dims: new[] { d }));
-                        else
-                            integrated.Add((ChebyshevApproximation)piece.Integrate(
-                                dims: new[] { d }, bounds: new[] { (overlapLo, overlapHi) }));
-                    }
+                    var (left, right) = currentIntervals[d][along];
+                    double lo = Math.Max(bd?.lo ?? left, left);
+                    double hi = Math.Min(bd?.hi ?? right, right);
+                    if (lo >= hi)
+                        continue;
+                    var pieceBounds = lo == left && hi == right ? null : new[] { (lo, hi) };
+                    integrated.Add((ChebyshevApproximation)PieceAt(along).Integrate(new[] { d }, pieceBounds));
                 }
 
                 if (integrated.Count == 0)
-                    integrated.Add((ChebyshevApproximation)currentPieces[0]!.Integrate(dims: new[] { d }) * 0.0);
+                    integrated.Add((ChebyshevApproximation)PieceAt(0).Integrate(new[] { d }) * 0.0);
 
-                var result = integrated[0];
-                for (int i = 1; i < integrated.Count; i++)
-                    result = result + integrated[i];
-                newPieces[0] = result;
+                newPieces[newFlat++] = SumPieces(integrated);
             }
 
             currentPieces = newPieces;
@@ -1681,10 +1604,6 @@ public class ChebyshevSpline
             currentNestedNNodes?.RemoveAt(d);
             currentOriginalNNodes?.RemoveAt(d);
         }
-
-        // If 0D result, should not happen (handled in full-integration branch)
-        if (currentShape.Count == 0)
-            return (double)currentPieces[0]!.Integrate();
 
         return new ChebyshevSpline
         {
@@ -1705,6 +1624,52 @@ public class ChebyshevSpline
             NestedNNodes = currentNestedNNodes?.Select(row => row.ToArray()).ToArray(),
             _cachedErrorEstimate = null,
         };
+    }
+
+    /// <summary>Add pieces on one interval, first moving them to the largest grid among them.</summary>
+    private static ChebyshevApproximation SumPieces(List<ChebyshevApproximation> pieces)
+    {
+        int[] counts = Enumerable.Range(0, pieces[0].NumDimensions)
+            .Select(d => pieces.Max(p => p.NNodes[d])).ToArray();
+        ChebyshevApproximation? sum = null;
+        foreach (var piece in pieces)
+        {
+            var moved = piece;
+            if (!piece.NNodes.SequenceEqual(counts))
+            {
+                double[] values = piece.TensorValuesStorage!;
+                for (int d = 0; d < counts.Length; d++)
+                    if (piece.NNodes[d] != counts[d])
+                        values = ResampleAxis(values, piece, d, counts[d]);
+                moved = ChebyshevApproximation.FromValues(
+                    values, counts.Length, piece.DomainStorage, counts, piece.MaxDerivativeOrder);
+            }
+            sum = sum is null ? moved : sum + moved;
+        }
+        return sum!;
+    }
+
+    private static double[] ResampleAxis(double[] values, ChebyshevApproximation piece, int axis, int count)
+    {
+        int n = piece.NNodes[axis];
+        int inner = TensorShape.Length(piece.NNodes[(axis + 1)..], nameof(Integrate));
+        int outer = values.Length / (n * inner);
+        var result = new double[TensorShape.Length([outer, count, inner], nameof(Integrate))];
+        double[] nodes = BarycentricKernel.MakeNodesForDim(
+            piece.DomainStorage[axis][0], piece.DomainStorage[axis][1], count);
+        for (int row = 0; row < count; row++)
+        {
+            var (exact, basis) = BarycentricKernel.InterpolationBasis(
+                nodes[row], piece.NodeArraysStorage[axis], piece.WeightsStorage![axis]);
+            for (int o = 0; o < outer; o++)
+                for (int k = 0; k < n; k++)
+                {
+                    double weight = basis is null ? (k == exact ? 1.0 : 0.0) : basis[k];
+                    for (int i = 0; i < inner; i++)
+                        result[(o * count + row) * inner + i] += weight * values[(o * n + k) * inner + i];
+                }
+        }
+        return result;
     }
 
     /// <summary>
@@ -1741,7 +1706,7 @@ public class ChebyshevSpline
         // Deduplicate near knot boundaries
         if (allRoots.Count > 1)
         {
-            double domainScale = Math.Abs(_domain[targetDim][1] - _domain[targetDim][0]) + 1;
+            double domainScale = Math.Abs(_domain[targetDim][1] - _domain[targetDim][0]);
             var deduped = new List<double> { allRoots[0] };
             for (int i = 1; i < allRoots.Count; i++)
             {

@@ -66,7 +66,9 @@ For a function analytic in a [Bernstein ellipse](concepts.md#bernstein-ellipse) 
 
 2. **A proxy for aliasing error.** The aliased contributions (omitted terms folding onto lower coefficients) are bounded by the same geometric decay, so they are also $O(|c_{n-1}|)$ for well-resolved functions.
 
-The practical rule: **if $|c_{n-1}|$ is small, both the truncation and aliasing errors are small, and the interpolant is well-converged.**
+For an even or odd function every other coefficient is zero, so $|c_{n-1}|$ alone can be zero whatever the error. ChebyshevSharp therefore uses the larger of the last two.
+
+The practical rule: **if both of them are small, the truncation and aliasing errors are small, and the interpolant is well-converged.**
 
 > **Warning: Heuristic, not a formal bound.**
 > This estimate is an empirical proxy, not a rigorous upper bound. Slowly
@@ -104,11 +106,11 @@ ChebyshevSharp uses an FFT-based DCT-II (via MathNet Numerics Fourier transform)
 For a $D$-dimensional interpolant on a tensor grid with $n_d$ nodes in dimension $d$, the error estimate generalizes as follows:
 
 1. **Extract 1-D slices.** For each dimension $d$, fix all other indices and extract every 1-D slice of the tensor along dimension $d$.
-2. **Compute per-slice error.** For each slice, compute the Chebyshev coefficients via DCT-II and take the magnitude of the last coefficient $|c_{n_d - 1}|$.
-3. **Maximize over slices.** Take the maximum $|c_{n_d - 1}|$ across all slices for dimension $d$. This worst-case slice represents the hardest-to-approximate 1-D cross-section of the function along that axis.
+2. **Compute per-slice error.** For each slice, compute the Chebyshev coefficients via DCT-II and take the larger magnitude of the last two coefficients, $\max(|c_{n_d - 2}|, |c_{n_d - 1}|)$. One of the two is zero for an even or odd function, so the larger one is used. The constant term $c_0$ is not counted.
+3. **Maximize over slices.** Take the maximum across all slices for dimension $d$. This worst-case slice represents the hardest-to-approximate 1-D cross-section of the function along that axis.
 4. **Sum across dimensions.** The total error estimate is the sum of per-dimension maxima:
 
-$$\hat{E} = \sum_{d=1}^{D} \max_{\text{slices along } d} |c_{n_d - 1}|$$
+$$\hat{E} = \sum_{d=1}^{D} \max_{\text{slices along } d} \max(|c_{n_d - 2}|, |c_{n_d - 1}|)$$
 
 **Why sum across dimensions?** ChebyshevSharp evaluates a multi-dimensional interpolant via *dimensional decomposition* -- contracting one axis at a time (Berrut & Trefethen 2004; see also [Multi-Dimensional Extension](concepts.md#multi-dimensional-extension)). At each contraction step, the 1-D interpolation error for that dimension is injected into the remaining computation. In the worst case, these per-dimension errors add up. The summation therefore represents a **conservative heuristic**: the total error is at most the sum of the worst per-dimension errors, assuming the errors do not cancel.
 
@@ -185,7 +187,7 @@ For $\sin(x)$, which is entire (analytic everywhere in the complex plane), the c
 
 ## ChebyshevTT Error Estimation
 
-`ChebyshevTT` also supports `ErrorEstimate()`. The estimate is computed as the sum of $\max |G_k[:, n_k{-}1, :]|$ across all dimensions $k$, where $G_k[:, n_k{-}1, :]$ is the slice of the coefficient core corresponding to the highest-order Chebyshev polynomial. This parallels the DCT-II coefficient decay used by `ChebyshevApproximation`, adapted to the TT core structure.
+`ChebyshevTT` also supports `ErrorEstimate()`. For each dimension $k$ it takes the full tensor's coefficients at index $n_k - 1$ and at index $n_k - 2$, computes the root sum of squares of each set, and keeps the larger. The estimate is the sum over dimensions. It is computed from the cores without forming the full tensor, and it scales with the function.
 
 ```csharp
 // ChebyshevTT takes a single-argument delegate (Func<double[], double>),
@@ -205,7 +207,7 @@ tt.Build(verbose: false, seed: 42);
 Console.WriteLine($"TT error estimate: {tt.ErrorEstimate():E2}");
 ```
 
-> **Note:** The TT error estimate measures trailing coefficient-core magnitude.
+> **Note:** The TT error estimate measures trailing coefficient magnitude.
 > It does not capture TT rank truncation error, TT-Cross sampling error, or
 > derivative error. Adaptive rank selection helps control
 > the sampled tensor approximation, but it is still a diagnostic rather than a
@@ -224,7 +226,7 @@ Console.WriteLine($"TT error estimate: {tt.ErrorEstimate():E2}");
 | `ChebyshevApproximation` | Per-dimension DCT-II of 1-D slices; maximize over slices per dimension; sum across dimensions. |
 | `ChebyshevSpline` | Computes `ErrorEstimate()` for each piece; returns the **maximum** across all pieces. |
 | `ChebyshevSlider` | Computes `ErrorEstimate()` for each slide; returns the **sum** across all slides. Does not capture decomposition error. |
-| `ChebyshevTT` | Sum of max last-coefficient magnitude per core across dimensions. Does not capture TT rank truncation error. |
+| `ChebyshevTT` | Root sum of squares of the trailing coefficients per dimension; sum across dimensions. Does not capture TT rank truncation error. |
 
 ## References
 

@@ -543,7 +543,8 @@ public class TestErrorEstimation
         var cheb = TestFixtures.ChebSin3D;
         double est = cheb.ErrorEstimate();
         Assert.True(est > 0, $"Expected positive error estimate, got {est}");
-        Assert.True(est < 0.1, $"Expected error estimate < 0.1, got {est}");
+        // The third axis has only 4 nodes on [1, 3].
+        Assert.True(est < 0.3, $"Expected error estimate < 0.3, got {est}");
     }
 
     [Fact]

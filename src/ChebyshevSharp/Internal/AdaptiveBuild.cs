@@ -63,7 +63,7 @@ internal static class AdaptiveBuild
             totalEvals = checked(totalEvals + approx.NEvaluations);
             totalBuildTime += approx.BuildTime;
 
-            double[] perDim = approx.ErrorEstimatePerDim();
+            double[] perDim = approx.ErrorEstimatePerDim(lastOnly: true);
             double err = perDim.Sum();
             // Seed cache so a public ErrorEstimate() call after build hits cache.
             approx.SetCachedErrorEstimate(err);
