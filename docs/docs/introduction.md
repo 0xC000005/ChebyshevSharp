@@ -22,18 +22,18 @@ $$
 p(x) = \frac{\displaystyle\sum_j \frac{w_j}{x - x_j} f_j}{\displaystyle\sum_j \frac{w_j}{x - x_j}}
 $$
 
-where $x_j$ are the Chebyshev nodes, $f_j$ are the function values at those nodes, and $w_j$ are the barycentric weights. This formula is numerically stable and evaluates in $O(n)$ time.
+where $x_j$ are the Chebyshev nodes, $f_j$ are the function values at those nodes, and $w_j$ are the barycentric weights. This formula is numerically stable and evaluates in $O(n)$ time in one dimension.
 
 For multi-dimensional problems, the function values are stored as an N-dimensional tensor and contracted one axis at a time — each contraction is a vectorized matrix-vector multiply. Derivatives are computed analytically via spectral differentiation matrices [2], not finite differences.
 
 ## Classes
 
-| Class | Purpose | Status |
-|-------|---------|--------|
-| `ChebyshevApproximation` | Core multi-dimensional Chebyshev interpolation with analytical derivatives | Available |
-| `ChebyshevSpline` | Piecewise Chebyshev interpolation with knots at singularities | Available |
-| `ChebyshevSlider` | High-dimensional approximation via the Sliding Technique | Available |
-| `ChebyshevTT` | Tensor Train Chebyshev interpolation for 5+ dimensions | Available |
+| Class | Purpose |
+|-------|---------|
+| `ChebyshevApproximation` | Core multi-dimensional Chebyshev interpolation with analytical derivatives |
+| `ChebyshevSpline` | Piecewise Chebyshev interpolation with knots at singularities |
+| `ChebyshevSlider` | High-dimensional approximation via the Sliding Technique |
+| `ChebyshevTT` | Tensor Train Chebyshev interpolation for 5+ dimensions |
 
 ## Typical Use Case: Option Pricing
 

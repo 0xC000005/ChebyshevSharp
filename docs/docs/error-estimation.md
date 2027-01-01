@@ -183,7 +183,20 @@ for (int n = 5; n <= 30; n += 5)
 }
 ```
 
-For $\sin(x)$, which is entire (analytic everywhere in the complex plane), the coefficients decay exponentially, so you should see the estimate drop by several orders of magnitude as $n$ grows.
+It prints:
+
+```text
+n= 5: ErrorEstimate = 3.91E-002
+n=10: ErrorEstimate = 1.05E-008
+n=15: ErrorEstimate = 3.86E-014
+n=20: ErrorEstimate = 4.33E-016
+```
+
+and stays near `1E-16` from there, which is the limit of double precision. The true largest
+errors for the first three are `5E-04`, `5E-11` and `8E-16`.
+
+For a function that converges slowly the estimate can be too low. For $1/(1+25x^2)$ with 20
+nodes it is `0.006`, while the true error is `0.038`.
 
 ## ChebyshevTT Error Estimation
 

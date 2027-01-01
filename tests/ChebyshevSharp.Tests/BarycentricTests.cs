@@ -172,7 +172,7 @@ public class TestBlackScholes5D
         double[] p = [100, 100, 1.0, 0.25, 0.05];
         double exact = BlackScholes.BsCallVega(S: 100, K: 100, T: 1.0, r: 0.05, sigma: 0.25, q: Q);
         double approx = cheb.Eval(p, [0, 0, 0, 1, 0]);
-        TestFixtures.AssertRelativeError(exact, approx, maxRelPercent: 3.0);
+        TestFixtures.AssertRelativeError(exact, approx, maxRelPercent: 0.001);
     }
 
     [Fact]

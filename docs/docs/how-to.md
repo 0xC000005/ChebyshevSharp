@@ -13,8 +13,8 @@ pattern.
   Chebyshev grid.
 - [Error-Driven Construction](error-driven-construction.md) increases node
   counts until a target error is reached.
-- [Adaptive Refinement](adaptive-refinement.md) explains coefficient-tail error
-  checks, Sobol indices, and refinement helpers.
+- [Adaptive Refinement](adaptive-refinement.md) covers automatic knots, Sobol
+  indices and reordering of tensor trains.
 - [Serialization & Construction](serialization.md) saves, loads, and rebuilds
   approximation objects.
 - [Parallel Build & Progress](parallel-build.md) controls multi-threaded build
@@ -36,9 +36,9 @@ pattern.
 ## Compute Derived Quantities
 
 - [Computing Greeks](greeks.md) evaluates derivatives for sensitivity analysis.
-- [Calculus](calculus.md) covers differentiation and integration operations.
+- [Calculus](calculus.md) covers integration, roots, minima and maxima.
 - [Chebyshev Algebra](algebra.md) composes, adds, and multiplies approximations.
 - [Extrusion & Slicing](extrude-slice.md) fixes or adds coordinates to reshape a
   model.
-- [Advanced Usage](advanced-usage.md) collects lower-level usage patterns and
-  caveats.
+- [Evaluation Methods](advanced-usage.md) covers evaluating many points or
+  several derivatives.

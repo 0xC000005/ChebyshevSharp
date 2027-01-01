@@ -176,14 +176,14 @@ double price = portfolio.VectorizedEval(
 ## Extrude API
 
 ```csharp
-var result = cheb.Extrude(params);
+var result = cheb.Extrude((2, new[] { 0.0, 1.0 }, 10));   // one or more tuples
 ```
 
 **Parameters**
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `params` | `(int dimIndex, double[] bounds, int nNodes)` or array of tuples | Position, domain, and node count for each new dimension |
+| tuples | `(int dimIndex, double[] bounds, int nNodes)`, one or more | Position, domain, and node count for each new dimension |
 
 - `dimIndex` -- position in the **output** space (0 = prepend, `d` = append)
 - `bounds` -- domain bounds `new[] { lo, hi }` for the new dimension
@@ -198,7 +198,7 @@ newDomain, int newN)`.
 **Errors**:
 
 - `InvalidOperationException` if the interpolant has not been built
-- `ArgumentNullException` if the params array is null
+- `ArgumentNullException` if the array of tuples is null
 - `ArgumentException` if `dimIndex` is out of range, duplicated, bounds are
   missing or non-finite, `lo >= hi`, or `nNodes < 2`
 
@@ -221,14 +221,14 @@ var cheb3d = cheb1d.Extrude(
 ## Slice API
 
 ```csharp
-var result = cheb.Slice(params);
+var result = cheb.Slice((1, 0.25));   // one or more tuples
 ```
 
 **Parameters**
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `params` | `(int dimIndex, double value)` or array of tuples | Dimension index and value at which to fix |
+| tuples | `(int dimIndex, double value)`, one or more | Dimension index and value at which to fix |
 
 - `dimIndex` -- dimension to fix (0-indexed in the current object)
 - `value` -- point at which to fix (must be within the domain)
@@ -239,7 +239,7 @@ var result = cheb.Slice(params);
 **Errors**:
 
 - `InvalidOperationException` if the interpolant has not been built
-- `ArgumentNullException` if the params array is null
+- `ArgumentNullException` if the array of tuples is null
 - `ArgumentException` if `value` is non-finite or outside the domain,
   `dimIndex` is out of range, duplicated, or if slicing all dimensions
 - `ChebyshevTT.Slice` uses `ArgumentOutOfRangeException` for invalid `dim` or
@@ -304,8 +304,8 @@ $\mathcal{D}_k \cdot [c, c, \ldots, c]^T = \mathbf{0}$.
 
 **Slicing**: Derivatives in the remaining dimensions are preserved for the
 represented interpolant. The sliced CT has valid spectral differentiation
-matrices for all surviving dimensions. `ChebyshevTT` still evaluates
-derivatives through its finite-difference `EvalMulti` path.
+matrices for all surviving dimensions. `ChebyshevTT` differentiates its
+Chebyshev basis instead, through `EvalMulti`.
 
 ```csharp
 // Extrude: derivative w.r.t. new dim is zero

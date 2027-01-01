@@ -151,14 +151,15 @@ Additional requirements for specific classes:
 - **`ChebyshevSlider`**: same `Partition` and same `PivotPoint`
 - **`ChebyshevTT`**: same dimension count, domain, node counts, and `DimOrder`;
   call `Reorder()` first when two TTs store the same user dimensions in
-  different TT positions. TT binary arithmetic does not require matching
-  `MaxDerivativeOrder`, because TT derivatives are evaluated by finite
-  differences on the resulting TT.
+  different TT positions.
 
 An exception is thrown if any of these conditions are not met:
 
-- `InvalidOperationException` -- type mismatch (e.g., adding a `ChebyshevApproximation` to a `ChebyshevSpline`) or operand not built
+- `InvalidOperationException` -- operand not built
 - `ArgumentException` -- dimension, domain, node count, derivative order, knot, or partition mismatch
+
+Adding two different classes, such as a `ChebyshevApproximation` and a `ChebyshevSpline`,
+does not compile.
 
 ```csharp
 var a = new ChebyshevApproximation(F, 2,

@@ -361,7 +361,7 @@ Each `SplinePieceNodeInfo` contains:
 
 ## See Also
 
-- [Advanced Usage](advanced-usage.md) -- arithmetic operators and algebra
+- [Chebyshev Algebra](algebra.md) -- arithmetic operators
 - [Calculus](calculus.md) -- integrate, find roots, optimize
 - [Extrusion & Slicing](extrude-slice.md) -- add/fix dimensions
 - [Serialization & Construction](serialization.md) -- persist FromValues objects
