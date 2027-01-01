@@ -24,6 +24,10 @@ how-to guides, and API reference.
 
 ### Changed
 
+- **Breaking file format change.** JSON files for dense, spline and slider models no
+  longer store nodes, weights or differentiation matrices, which are recalculated on
+  load. A 200-node model shrinks from 784 KB to 4 KB. Releases up to 0.15.2 cannot read
+  the new files. Use `.pcb` to share dense models and splines with them.
 - Evaluation no longer uses native OpenBLAS. It uses Microsoft's managed
   `System.Numerics.Tensors` package, which also works on Arm Linux. Projects that
   used `BlasSharp` only through ChebyshevSharp must now reference it directly.
@@ -48,8 +52,15 @@ how-to guides, and API reference.
   using the largest sampled residual on later sweeps. A fixed seed can produce
   a different fit and evaluation count than in earlier versions.
 
+### Removed
+
+- `ChebyshevTT.LoadWarning`. The format version in each file replaces it.
+- Support for tensor-train files saved before 0.10.0.
+
 ### Fixed
 
+- Loading a small file that claims a huge node count no longer runs out of memory.
+  Files that need more than 2 GB of differentiation matrices are refused.
 - `ChebyshevTT.SobolIndices()` stays accurate when a function has a large constant
   offset. Indices could be wrong, or far above 1, once the offset was about
   10<sup>8</sup> times larger than the variation.

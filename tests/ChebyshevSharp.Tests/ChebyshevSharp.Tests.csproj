@@ -29,21 +29,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="TestData\TtV050Sample.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
-  <ItemGroup>
     <None Include="..\..\tests\fixtures\*.pcb">
       <Link>fixtures\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="..\..\tests\fixtures\json-pre-v080\*.json">
-      <Link>fixtures\json-pre-v080\%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Include="fixtures\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

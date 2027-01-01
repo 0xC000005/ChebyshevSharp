@@ -373,36 +373,4 @@ public class SplineSerializationMetadataTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
-
-    [Fact]
-    public void Test_load_pre_v05_spline_file_uses_defaults()
-    {
-        // Simulate a pre-v0.5.0 spline file by saving then stripping the new fields.
-        string path = Path.GetTempFileName();
-        try
-        {
-            var spl = new ChebyshevSpline(
-                (x, _) => x[0] + x[1],
-                2, new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-                new[] { 5, 5 },
-                new[] { Array.Empty<double>(), Array.Empty<double>() });
-            spl.Build(verbose: false);
-            spl.Save(path);
-
-            string json = File.ReadAllText(path);
-            string oldJson = System.Text.RegularExpressions.Regex.Replace(
-                json, @",\s*""(OriginalNNodes|ErrorThreshold|MaxN|NestedNNodes)""\s*:\s*[^,}]+", "");
-            File.WriteAllText(path, oldJson);
-
-            var loaded = ChebyshevSpline.Load(path);
-            // Defaults: empty OriginalNNodes, null ErrorThreshold, MaxN=64.
-            Assert.Empty(loaded.OriginalNNodes);
-            Assert.Null(loaded.ErrorThreshold);
-            Assert.Equal(64, loaded.MaxN);
-        }
-        finally
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-    }
 }

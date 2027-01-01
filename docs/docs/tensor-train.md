@@ -399,8 +399,6 @@ double val = loaded.Eval(new[] { 100.0, 100.0, 0.5, 0.25, 0.05 });
 
 The serialized file contains all coefficient cores, TT ranks, domain, node counts, and build metadata. The original function is not saved. Loaded objects can evaluate, compute derivatives, and estimate errors immediately.
 
-If the file was saved with a different library version, a `LoadWarning` property is set with the version mismatch details.
-
 ## Properties
 
 | Property | Description |
@@ -414,7 +412,6 @@ If the file was saved with a different library version, a `LoadWarning` property
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"`, `"svd"`, or `"als"` |
 | `BuildWarning` | Warning when TT-Cross misses tolerance or ALS reaches its rank cap |
-| `LoadWarning` | Version mismatch warning (null if none) |
 
 ## Build Modes
 

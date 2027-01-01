@@ -42,9 +42,6 @@ public class ChebyshevTT
 
     private int EffectiveMaxDerivativeOrder => Math.Min(_maxDerivativeOrder, 2);
 
-    /// <summary>Warning message set when loading from a different library version.</summary>
-    public string? LoadWarning { get; private set; }
-
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
@@ -53,8 +50,7 @@ public class ChebyshevTT
 
     /// <summary>
     /// Build method that produced the current cores: <c>"cross"</c>, <c>"svd"</c>, or <c>"als"</c>.
-    /// <c>null</c> only before <see cref="Build"/> is called or after <see cref="Load"/> from a
-    /// legacy JSON file that predates this property.
+    /// <c>null</c> before <see cref="Build"/> is called.
     /// </summary>
     public string? Method { get; private set; }
 
@@ -184,7 +180,7 @@ public class ChebyshevTT
         _totalBuildEvals = totalBuildEvals;
         _maxDerivativeOrder = maxDerivativeOrder;
         _built = built;
-        _dimOrder = Enumerable.Range(0, numDimensions).ToArray();  // overwritten by Load's v2 deserialization
+        _dimOrder = Enumerable.Range(0, numDimensions).ToArray();
     }
 
     private static void ValidateFixedGridArguments(int numDimensions, double[][] domain, int[] nNodes)
@@ -1736,7 +1732,6 @@ public class ChebyshevTT
 
         var state = new TTSerializationState
         {
-            Version = GetLibraryVersion(),
             Method = Method,
             NumDimensions = _numDimensions,
             Domain = _domain,
@@ -1753,7 +1748,7 @@ public class ChebyshevTT
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.ToArray()
                 : null,
-            JsonVersion = 2,
+            JsonVersion = Internal.ModelFile.JsonVersion,
             DimOrder = (int[])_dimOrder.Clone(),
         };
 
@@ -1778,245 +1773,47 @@ public class ChebyshevTT
     /// </summary>
     /// <param name="path">Path to the saved file.</param>
     /// <returns>The restored TT interpolant.</returns>
-    /// <exception cref="InvalidOperationException">If the file cannot be deserialized as a ChebyshevTT state.</exception>
     /// <exception cref="InvalidDataException">If the file contains a malformed ChebyshevTT state.</exception>
-    public static ChebyshevTT Load(string path)
-    {
-        string json = File.ReadAllText(path);
-        var state = JsonSerializer.Deserialize<TTSerializationState>(json)
-                    ?? throw new InvalidOperationException("Failed to deserialize ChebyshevTT state.");
-
-        int jsonVersion = state.JsonVersion ?? 1;
-        ValidateSerializedState(state, state.DimOrder);
-        int[] dimOrder = state.DimOrder ?? IdentityDimOrder(state.NumDimensions);
-
-        var cores = new TensorTrainKernel.TtCore[state.NumDimensions];
-        for (int i = 0; i < state.NumDimensions; i++)
+    public static ChebyshevTT Load(string path) =>
+        Internal.ModelFile.LoadJson<TTSerializationState, ChebyshevTT>(path, state =>
         {
-            var cd = state.Cores[i];
-            cores[i] = new TensorTrainKernel.TtCore(cd.RLeft, cd.NNodes, cd.RRight, cd.Data);
-        }
+            int d = state.NumDimensions;
+            ValidateFixedGridArguments(d, state.Domain, state.NNodes);
+            ValidatePositiveRank(state.MaxRank, nameof(state.MaxRank));
+            ValidateNonNegativeFiniteTolerance(state.Tolerance, nameof(state.Tolerance));
+            ArgumentOutOfRangeException.ThrowIfNegative(state.MaxSweeps);
+            ArgumentOutOfRangeException.ThrowIfNegative(state.MaxDerivativeOrder);
+            ValidatePermutation(state.DimOrder, d);
+            if (state.TtRanks?.Length != d + 1 || state.TtRanks[0] != 1 || state.TtRanks[d] != 1)
+                throw new ArgumentException($"TtRanks must hold {d + 1} ranks that start and end with 1.");
+            if (state.Cores?.Length != d)
+                throw new ArgumentException($"Cores must hold {d} cores.");
 
-        var tt = new ChebyshevTT(
-            state.NumDimensions,
-            state.Domain,
-            state.NNodes,
-            state.MaxRank,
-            state.Tolerance,
-            state.MaxSweeps,
-            cores,
-            state.TtRanks,
-            state.BuildTime,
-            state.TotalBuildEvals,
-            // v0.8.0 migration: MaxDerivativeOrder absent in pre-v0.8.0 JSON => null => default 2
-            maxDerivativeOrder: state.MaxDerivativeOrder ?? 2);
-
-        tt.Method = state.Method;
-
-        // v0.8.0 migration: Descriptor may be absent in older files.
-        tt._descriptor = state.Descriptor;
-
-        // Restore derivative-id registry (absent in older JSON; skip if null).
-        if (state.RegisteredDerivativeOrders != null)
-        {
-            foreach (var orders in state.RegisteredDerivativeOrders)
+            var cores = state.Cores.Select((core, i) =>
             {
-                var key = new Internal.TupleKey(orders);
-                int id = tt._registeredDerivativeOrders.Count;
-                tt._registeredDerivativeOrders.Add((int[])orders.Clone());
-                tt._derivativeIdRegistry[key] = id;
-            }
-        }
+                if (core?.Data is null || core.NNodes != state.NNodes[i] ||
+                    core.RLeft != state.TtRanks[i] || core.RRight != state.TtRanks[i + 1] ||
+                    core.Data.Length != TensorShape.Length([core.RLeft, core.NNodes, core.RRight], nameof(Load)) ||
+                    !core.Data.All(double.IsFinite))
+                    throw new ArgumentException($"Cores[{i}] must hold finite values that match its ranks and node count.");
+                return new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, core.RRight, core.Data);
+            }).ToArray();
 
-        // v2 migration: restore _dimOrder (backfill identity for v1 files).
-        _ = jsonVersion; // consumed above via dimOrder derivation
-        tt._dimOrder = (int[])dimOrder.Clone();
-
-        string currentVersion = GetLibraryVersion();
-        if (state.Version != null && state.Version != currentVersion)
-        {
-            tt.LoadWarning = $"This object was saved with ChebyshevSharp {state.Version}, " +
-                             $"but you are loading it with {currentVersion}. " +
-                             "Evaluation results may differ if internal data layout changed.";
-        }
-
-        return tt;
-    }
-
-    /// <summary>
-    /// Load from a JSON file, raising <see cref="InvalidOperationException"/> if the type doesn't match.
-    /// Used for testing wrong-type load scenarios.
-    /// </summary>
-    internal static ChebyshevTT LoadStrict(string path)
-    {
-        string json = File.ReadAllText(path);
-        // Check if it's a ChebyshevTT file by checking for "Cores" key
-        if (!json.Contains("\"Cores\""))
-            throw new InvalidOperationException(
-                $"Expected a ChebyshevTT file, got a different type.");
-        return Load(path);
-    }
-
-    private static void ValidateSerializedState(TTSerializationState state, int[]? dimOrder)
-    {
-        int d = state.NumDimensions;
-        if (d <= 0)
-            throw new InvalidDataException($"NumDimensions must be positive, got {d}.");
-
-        ValidateDomain(state.Domain, d);
-        ValidatePositiveVector(state.NNodes, d, nameof(TTSerializationState.NNodes));
-
-        if (state.MaxRank <= 0)
-            throw new InvalidDataException($"MaxRank must be positive, got {state.MaxRank}.");
-        if (!double.IsFinite(state.Tolerance) || state.Tolerance < 0.0)
-            throw new InvalidDataException($"Tolerance must be finite and non-negative, got {state.Tolerance}.");
-        if (state.MaxSweeps < 0)
-            throw new InvalidDataException($"MaxSweeps must be non-negative, got {state.MaxSweeps}.");
-        if (!double.IsFinite(state.BuildTime) || state.BuildTime < 0.0)
-            throw new InvalidDataException($"BuildTime must be finite and non-negative, got {state.BuildTime}.");
-        if (state.TotalBuildEvals < 0)
-            throw new InvalidDataException($"TotalBuildEvals must be non-negative, got {state.TotalBuildEvals}.");
-        if (state.MaxDerivativeOrder is < 0)
-            throw new InvalidDataException($"MaxDerivativeOrder must be non-negative, got {state.MaxDerivativeOrder}.");
-
-        ValidatePositiveVector(state.TtRanks, d + 1, nameof(TTSerializationState.TtRanks));
-        if (state.TtRanks[0] != 1 || state.TtRanks[^1] != 1)
-            throw new InvalidDataException(
-                $"TtRanks endpoints must be 1, got [{string.Join(",", state.TtRanks)}].");
-
-        ValidateDimOrder(dimOrder, d);
-        ValidateDerivativeRegistry(state.RegisteredDerivativeOrders, d, Math.Min(state.MaxDerivativeOrder ?? 2, 2));
-
-        if (state.Cores is null)
-            throw new InvalidDataException("Cores must be present.");
-        if (state.Cores.Length != d)
-            throw new InvalidDataException($"Cores has length {state.Cores.Length}, expected {d}.");
-
-        for (int i = 0; i < d; i++)
-        {
-            CoreData core = state.Cores[i]
-                ?? throw new InvalidDataException($"Cores[{i}] must be present.");
-
-            if (core.RLeft <= 0 || core.NNodes <= 0 || core.RRight <= 0)
-                throw new InvalidDataException(
-                    $"Cores[{i}] dimensions must be positive, got ({core.RLeft}, {core.NNodes}, {core.RRight}).");
-            if (core.RLeft != state.TtRanks[i] || core.RRight != state.TtRanks[i + 1])
-                throw new InvalidDataException(
-                    $"Cores[{i}] rank shape ({core.RLeft}, {core.RRight}) does not match " +
-                    $"TtRanks[{i}:{i + 2}] = ({state.TtRanks[i]}, {state.TtRanks[i + 1]}).");
-            if (core.NNodes != state.NNodes[i])
-                throw new InvalidDataException(
-                    $"Cores[{i}].NNodes={core.NNodes} does not match NNodes[{i}]={state.NNodes[i]}.");
-            if (core.Data is null)
-                throw new InvalidDataException($"Cores[{i}].Data must be present.");
-
-            int expected = TensorShape.SavedLength(
-                new[] { core.RLeft, core.NNodes, core.RRight },
-                $"Cores[{i}].Data");
-            if (core.Data.Length != expected)
-                throw new InvalidDataException(
-                    $"Cores[{i}].Data has length {core.Data.Length}, expected {expected}.");
-
-            for (int j = 0; j < core.Data.Length; j++)
-                if (!double.IsFinite(core.Data[j]))
-                    throw new InvalidDataException($"Cores[{i}].Data[{j}] must be finite.");
-        }
-    }
-
-    private static void ValidateDomain(double[][]? domain, int numDimensions)
-    {
-        if (domain is null)
-            throw new InvalidDataException("Domain must be present.");
-        if (domain.Length != numDimensions)
-            throw new InvalidDataException($"Domain has length {domain.Length}, expected {numDimensions}.");
-
-        for (int i = 0; i < numDimensions; i++)
-        {
-            double[] bounds = domain[i]
-                ?? throw new InvalidDataException($"Domain[{i}] must be present.");
-            if (bounds.Length != 2)
-                throw new InvalidDataException($"Domain[{i}] must contain exactly two bounds.");
-
-            double lo = bounds[0];
-            double hi = bounds[1];
-            if (!double.IsFinite(lo) || !double.IsFinite(hi))
-                throw new InvalidDataException($"Domain[{i}] bounds must be finite.");
-            if (lo >= hi)
-                throw new InvalidDataException($"Domain[{i}] lower bound must be less than upper bound.");
-        }
-    }
-
-    private static void ValidatePositiveVector(int[]? values, int expectedLength, string name)
-    {
-        if (values is null)
-            throw new InvalidDataException($"{name} must be present.");
-        if (values.Length != expectedLength)
-            throw new InvalidDataException($"{name} has length {values.Length}, expected {expectedLength}.");
-
-        for (int i = 0; i < values.Length; i++)
-            if (values[i] <= 0)
-                throw new InvalidDataException($"{name}[{i}] must be positive, got {values[i]}.");
-    }
-
-    private static int[] IdentityDimOrder(int numDimensions)
-    {
-        var dimOrder = new int[numDimensions];
-        for (int i = 0; i < dimOrder.Length; i++) dimOrder[i] = i;
-        return dimOrder;
-    }
-
-    private static void ValidateDimOrder(int[]? dimOrder, int numDimensions)
-    {
-        if (dimOrder is null) return;
-
-        if (dimOrder.Length != numDimensions)
-            throw new InvalidDataException($"DimOrder has length {dimOrder.Length}, expected {numDimensions}.");
-
-        var seen = new bool[numDimensions];
-        for (int i = 0; i < dimOrder.Length; i++)
-        {
-            int value = dimOrder[i];
-            if (value < 0 || value >= numDimensions || seen[value])
-                throw new InvalidDataException(
-                    $"DimOrder must be a permutation of [0,{numDimensions - 1}], got [{string.Join(",", dimOrder)}].");
-            seen[value] = true;
-        }
-    }
-
-    private static void ValidateDerivativeRegistry(
-        int[][]? registeredDerivativeOrders,
-        int numDimensions,
-        int maxDerivativeOrder)
-    {
-        if (registeredDerivativeOrders is null) return;
-
-        for (int i = 0; i < registeredDerivativeOrders.Length; i++)
-        {
-            int[] orders = registeredDerivativeOrders[i]
-                ?? throw new InvalidDataException($"RegisteredDerivativeOrders[{i}] must be present.");
-            if (orders.Length != numDimensions)
-                throw new InvalidDataException(
-                    $"RegisteredDerivativeOrders[{i}] has length {orders.Length}, expected {numDimensions}.");
-            for (int j = 0; j < orders.Length; j++)
+            var tt = new ChebyshevTT(
+                d, state.Domain, state.NNodes, state.MaxRank, state.Tolerance, state.MaxSweeps,
+                cores, state.TtRanks, state.BuildTime, state.TotalBuildEvals,
+                maxDerivativeOrder: state.MaxDerivativeOrder)
             {
-                if (orders[j] < 0)
-                    throw new InvalidDataException(
-                        $"RegisteredDerivativeOrders[{i}][{j}] must be non-negative, got {orders[j]}.");
-                if (orders[j] > maxDerivativeOrder)
-                    throw new InvalidDataException(
-                        $"RegisteredDerivativeOrders[{i}][{j}]={orders[j]} exceeds maximum supported derivative order {maxDerivativeOrder}.");
-            }
-        }
-    }
+                Method = state.Method,
+                _descriptor = state.Descriptor,
+                _dimOrder = state.DimOrder,
+            };
+            Internal.ModelFile.RestoreDerivatives(
+                state.RegisteredDerivativeOrders, d, tt.EffectiveMaxDerivativeOrder,
+                tt._registeredDerivativeOrders, tt._derivativeIdRegistry);
+            return tt;
+        });
 
-    private static string GetLibraryVersion()
-    {
-        var asm = typeof(ChebyshevTT).Assembly;
-        var ver = asm.GetName().Version;
-        // Use 3-part Major.Minor.Build form to match JSON serialization convention
-        // (csproj <Version> is 3-part; .NET pads AssemblyVersion to 4 parts internally).
-        return ver != null ? ver.ToString(3) : "0.0.0";
-    }
 
     // ------------------------------------------------------------------
     // ToString
@@ -2502,7 +2299,6 @@ public class ChebyshevTT
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
         copy.CrossDiagnostics = CrossDiagnostics;
-        copy.LoadWarning = LoadWarning;
         copy._descriptor = _descriptor;
         copy._additionalData = _additionalData;
         copy._dimOrder = (int[])_dimOrder.Clone();
@@ -2518,30 +2314,16 @@ public class ChebyshevTT
     // Serialization DTO
     // ------------------------------------------------------------------
 
-    internal class TTSerializationState
+    internal class TTSerializationState : Internal.SavedModel
     {
-        public string? Version { get; set; }
         public string? Method { get; set; }
-        public int NumDimensions { get; set; }
-        public double[][] Domain { get; set; } = null!;
-        public int[] NNodes { get; set; } = null!;
         public int MaxRank { get; set; }
         public double Tolerance { get; set; }
         public int MaxSweeps { get; set; }
         public int[] TtRanks { get; set; } = null!;
-        public double BuildTime { get; set; }
         public int TotalBuildEvals { get; set; }
         public CoreData[] Cores { get; set; } = null!;
-        // v0.8.0 ergonomics fields (absent in pre-v0.8.0 JSON; null == not set)
-        public string? Descriptor { get; set; }
-        public string? ConstructorType { get; set; }
-        // Nullable so pre-v0.8.0 files (which lack this field) default to null => 2
-        public int? MaxDerivativeOrder { get; set; }
-        // Derivative-id registry (absent in older JSON; null == not set)
-        public int[][]? RegisteredDerivativeOrders { get; set; }
-        // v2 (v0.10.0+): JsonVersion and DimOrder; null/absent => v1 (backfill identity)
-        public int? JsonVersion { get; set; }
-        public int[]? DimOrder { get; set; }
+        public int[] DimOrder { get; set; } = null!;
     }
 
     internal class CoreData

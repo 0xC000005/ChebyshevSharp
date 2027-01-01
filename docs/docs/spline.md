@@ -381,7 +381,7 @@ var loaded = ChebyshevSpline.Load("payoff_spline.json");
 double val = loaded.Eval(new[] { 110.0, 0.5 }, new[] { 0, 0 });
 ```
 
-All piece data is preserved: nodes, weights, differentiation matrices, and tensor values. The original function is **not** saved -- only the numerical data needed for evaluation. A loaded spline has `Function = null` and cannot call `Build()` again; create a new `ChebyshevSpline` when you need to rebuild from a callable.
+The file holds the knots and the values of every piece. Nodes, weights and differentiation matrices are recalculated on load. The original function is **not** saved -- only the numerical data needed for evaluation. A loaded spline has `Function = null` and cannot call `Build()` again; create a new `ChebyshevSpline` when you need to rebuild from a callable.
 
 ## Nodes and FromValues
 

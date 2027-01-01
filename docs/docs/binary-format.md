@@ -154,7 +154,7 @@ These fields are dropped on `format="binary"`:
 | Field | Replacement |
 |---|---|
 | `Function` | always dropped (also dropped by JSON) |
-| `Weights`, `DiffMatrices` | recomputed on load from `(domain, nNodes)` |
+| `Weights`, `DiffMatrices` | recomputed on load from `(domain, nNodes)`, also for JSON |
 | Derivative-id registry | rebuilt lazily as derivative IDs are requested |
 | Cached error estimate | recomputed lazily |
 | Build telemetry (`BuildTime`, `NEvaluations`) | not preserved |

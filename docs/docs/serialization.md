@@ -20,17 +20,22 @@ var restored = ChebyshevApproximation.Load("interpolant.json");
 double value = restored.VectorizedEval(new[] { 0.5, 0.3 }, new[] { 0, 0 });
 ```
 
-JSON is the default format. It saves the class-specific numerical state needed
-for .NET round trips: domain, node counts, tensor values or TT cores,
-barycentric data, differentiation matrices, and build metadata where supported.
+JSON is the default format. It saves the domain, node counts, function values
+or TT cores, and build metadata. Nodes, weights and differentiation matrices are
+recalculated on load, so they are not in the file. Results are identical on the same
+platform and can differ by rounding on another.
 Loaded interpolants can evaluate, differentiate, integrate, find roots, optimize,
 compose algebraically, and save again.
 
 Loaded interpolants cannot call `Build()` since they do not retain the original
-function reference. Pre-transposed differentiation matrices
-(`DiffMatricesTFlat`) are recomputed on load. JSON loads reconstruct them from
-stored differentiation matrices; `.pcb` loads rebuild interpolation helpers
-from the saved domain, node counts, and tensor values.
+function reference.
+
+Each JSON file has a `JsonVersion`. A file from a newer format is refused with an
+`InvalidDataException`. Long-term compatibility between releases is not
+guaranteed before version 1.0, so keep the code that builds your models.
+
+Loading also refuses a file whose differentiation matrices would need more than
+2 GB, about 16,000 nodes on one axis. This applies to JSON and `.pcb`.
 
 ChebyshevSharp also supports a portable `.pcb` binary format for dense
 approximations and compatible splines:
@@ -54,18 +59,18 @@ throws a class-tag error.
 See [Portable Binary Format (.pcb)](binary-format.md) for format details,
 restrictions, fixture provenance, and security notes.
 
-`ChebyshevSpline` also supports `Save` and `Load` with the same JSON format. The serialized file includes all pieces and knot positions. `Nodes()` and `FromValues()` are available for `ChebyshevSpline` as well. See [Piecewise Chebyshev Interpolation](spline.md) for details.
+`ChebyshevSpline` also supports `Save` and `Load` with the same JSON format. The file holds the knots and the values of each piece. `Nodes()` and `FromValues()` are available for `ChebyshevSpline` as well. See [Piecewise Chebyshev Interpolation](spline.md) for details.
 
-`ChebyshevSlider` supports JSON `Save` and `Load`. The serialized file includes
-the partition, pivot point, pivot value, and all slide states. `Nodes()` and
+`ChebyshevSlider` supports JSON `Save` and `Load`. The file holds the partition,
+pivot point, pivot value and the values of each slide. `Nodes()` and
 `FromValues()` are not available for `ChebyshevSlider` -- use the constructor
 and `Build()` workflow instead. See [Sliding Technique](slider.md) for details.
 
 `ChebyshevTT` supports JSON `Save` and `Load`. The serialized file includes all
 coefficient cores, TT ranks, domain, node counts, dimension order, and build
 metadata. `Nodes()` and `FromValues()` are available for TT workflows;
-`FromValues()` compresses the supplied dense tensor via TT-SVD. If the file was
-saved with a different library version, a `LoadWarning` property is set. See
+`FromValues()` compresses the supplied dense tensor via TT-SVD.
+See
 [Tensor Train Interpolation](tensor-train.md) for details.
 
 ### Replacing an existing model

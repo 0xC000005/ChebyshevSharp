@@ -587,26 +587,6 @@ public class TestSplineSerialization
             File.Delete(path);
         }
     }
-
-    [Fact]
-    public void SavedFileContainsVersion()
-    {
-        // Port of test_version_mismatch_warning: C# uses JSON (not pickle),
-        // so we verify the version field is included in the serialized state.
-        var sp = SplineFixtures.SplineAbs1D;
-        string path = Path.GetTempFileName();
-        try
-        {
-            sp.Save(path);
-            string json = File.ReadAllText(path);
-            Assert.Contains("\"Version\"", json);
-            Assert.Contains("0.8.0", json);
-        }
-        finally
-        {
-            File.Delete(path);
-        }
-    }
 }
 
 // ======================================================================
