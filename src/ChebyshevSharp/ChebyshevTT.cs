@@ -2115,7 +2115,7 @@ public class ChebyshevTT
     /// <param name="additionalData">Optional data stored on the result.</param>
     /// <param name="nTrials">Maximum passes over the dimensions. The search stops earlier when a pass finds nothing better. 0 keeps the given order. Default 5.</param>
     /// <param name="seed">Seed for the builds. The default, 0, makes results repeatable.</param>
-    /// <param name="progress">Optional per-sweep progress reporter, passed to each build.</param>
+    /// <param name="progress">Optional progress reporter; receives the number of TT-Cross sweeps made so far, over all builds.</param>
     /// <param name="verbose">If true, print each build's diagnostics.</param>
     /// <returns>
     /// The build that met <paramref name="tolerance"/> with the smaller ranks, with <c>DimOrder</c>
@@ -2148,6 +2148,7 @@ public class ChebyshevTT
         if (nTrials < 0)
             throw new ArgumentOutOfRangeException(nameof(nTrials), nTrials, "nTrials must be non-negative.");
 
+        var total = RunningTotal.Of(progress);
         ChebyshevTT BuildWith(int[] order, int[] counts, int rank)
         {
             // The build passes points in the new order. Map them back to the caller's.
@@ -2160,7 +2161,7 @@ public class ChebyshevTT
             var tt = new ChebyshevTT(Permuted, numDimensions,
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
                 maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
-                additionalData: additionalData, progress: progress);
+                additionalData: additionalData, progress: total);
             tt.Build(verbose: verbose, seed: seed);
             tt._dimOrder = (int[])order.Clone();
             return tt;

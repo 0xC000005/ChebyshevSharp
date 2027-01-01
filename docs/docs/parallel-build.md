@@ -7,7 +7,7 @@ title: Parallel Build & Progress Reporting
 ChebyshevSharp exposes two constructor-time options on all four interpolant classes:
 
 - `nWorkers` (`int?`): null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
-- `progress` (`IProgress<int>?`): per-evaluation cumulative count for Approx/Spline/Slider; per-sweep for TT-Cross.
+- `progress` (`IProgress<int>?`): the number of evaluations so far for Approx/Spline/Slider, or of sweeps for TT-Cross.
 
 ## Thread-safety contract
 
@@ -39,7 +39,16 @@ with or without `nWorkers`. If several workers fail, you get one of their except
 
 ## Progress reporting
 
-Progress reports are cumulative integer counts. The total is derivable upfront via the `GetNumEvaluationPoints()` getter on Approx/Spline/Slider. For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`; TT-SVD does not currently report progress.
+Each report is the number of function evaluations made so far in the build. It goes up by one each time, also with `nWorkers`.
+
+With fixed node counts you know the total in advance:
+
+- `GetNumEvaluationPoints()` on `ChebyshevApproximation` and `ChebyshevSpline`
+- `TotalBuildEvals` on `ChebyshevSlider`, which like the reports leaves out the one evaluation at the pivot
+
+Automatic node counts and `AutoKnots` decide as they go how many evaluations they need, so there is no total to show. Every evaluation is still reported, including accuracy checks and the search for kinks.
+
+For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`. `WithAutoOrder` counts the sweeps of all its builds together. TT-SVD does not report progress.
 
 ```csharp
 var counter = new Progress<int>(n => Console.Write($"\r{n} evaluations done"));
@@ -52,7 +61,7 @@ var ap = new ChebyshevApproximation(
 ap.Build();
 ```
 
-`progress: null` is a no-op; the parallel path skips the increment entirely.
+With `nWorkers`, reports are made one at a time, so a slow callback slows the build.
 
 ## TT and `nWorkers`
 

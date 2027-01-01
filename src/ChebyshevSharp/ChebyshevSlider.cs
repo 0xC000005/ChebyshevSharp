@@ -129,7 +129,7 @@ public class ChebyshevSlider
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count across all slides.</param>
+    /// <param name="progress">Optional progress reporter; receives the number of slide evaluations made so far in this build. The pivot evaluation is not counted.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
     public ChebyshevSlider(
         Func<double[], object?, double> function,
@@ -309,7 +309,7 @@ public class ChebyshevSlider
         }
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
-        int progressOffset = 0;
+        var progress = RunningTotal.Of(_progress);
         for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
         {
             var group = _partition[slideIdx];
@@ -336,18 +336,12 @@ public class ChebyshevSlider
                 return func(fullPoint, data);
             };
 
-            // Per-slide progress shim: offsets reported values by cumulative evals so far.
-            int capturedOffset = progressOffset;
-            IProgress<int>? slideProgress = _progress is null ? null
-                : new Internal.OffsetProgress(_progress, capturedOffset);
-
             var slide = new ChebyshevApproximation(
                 slideFunc, slideDim, slideDomain, slideNNodes,
                 maxDerivativeOrder: MaxDerivativeOrder,
                 additionalData: _additionalData,
-                nWorkers: _nWorkers, progress: slideProgress);
+                nWorkers: _nWorkers, progress: progress);
             slide.Build(verbose: false);
-            progressOffset = checked(progressOffset + TensorShape.Length(slideNNodes, nameof(Build)));
             builtSlides[slideIdx] = slide;
 
             if (verbose)

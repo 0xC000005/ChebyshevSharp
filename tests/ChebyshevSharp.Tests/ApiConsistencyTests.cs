@@ -121,4 +121,70 @@ public sealed class ApiConsistencyTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => spline.Build(false));
         Assert.Equal(7, spline.Eval([0.1, 0.7], [0, 0]), 1e-14);
     }
+
+    [Theory]
+    [InlineData("dense", null)]
+    [InlineData("auto dense", null)]
+    [InlineData("auto dense", 3)]
+    [InlineData("spline", null)]
+    [InlineData("auto spline", null)]
+    [InlineData("auto spline", 3)]
+    [InlineData("auto knots", null)]
+    [InlineData("auto knots", 3)]
+    [InlineData("slider", null)]
+    public void ProgressCountsEveryEvaluationOnce(string kind, int? nWorkers)
+    {
+        int calls = 0;
+        double G(double[] x, object? _)
+        {
+            Interlocked.Increment(ref calls);
+            return Math.Exp(x[0] * x[1]) + Math.Abs(x[0] - 0.3);
+        }
+        double[][] smooth = [[0.3, 1], [0, 2]];
+        double[][] knots = [[0.3], []];
+        var reports = new List<int>();
+        var progress = new Reports(reports.Add);
+
+        int total;
+        switch (kind)
+        {
+            case "dense":
+            case "auto dense":
+                var dense = kind == "dense"
+                    ? new ChebyshevApproximation(G, 2, smooth, [4, 5], progress: progress)
+                    : new(G, 2, smooth, errorThreshold: 1e-6, nWorkers: nWorkers, progress: progress);
+                dense.Build(false);
+                total = dense.NEvaluations;
+                break;
+            case "auto knots":
+                var found = ChebyshevSpline.AutoKnots(G, 2, Square, [4, 5], nWorkers: nWorkers, progress: progress);
+                Assert.Equal(0.3, Assert.Single(found.Knots[0]), 1e-6);
+                total = calls;
+                break;
+            case "slider":
+                var slider = new ChebyshevSlider(G, 2, Square, [4, 5], [[0], [1]], [0, 1], progress: progress);
+                slider.Build(false);
+                total = calls - 1;  // The pivot is not part of a slide.
+                break;
+            default:
+                var spline = kind == "spline"
+                    ? new ChebyshevSpline(G, 2, Square, [4, 5], knots, progress: progress)
+                    : new(G, 2, Square, knots: knots, errorThreshold: 1e-6, nWorkers: nWorkers, progress: progress);
+                spline.Build(false);
+                total = spline.TotalBuildEvals;
+                break;
+        }
+        Assert.Equal(kind == "slider" ? calls - 1 : calls, total);
+        Assert.Equal(Enumerable.Range(1, total), reports);
+    }
+
+    [Fact]
+    public void AutoOrderProgressKeepsCountingSweeps()
+    {
+        var reports = new List<int>();
+        ChebyshevTT.WithAutoOrder(x => Math.Exp(x[0] * x[2]) + Math.Sin(x[1] * x[3]), 4,
+            [[-1, 1], [-1, 1], [-1, 1], [-1, 1]], [6, 6, 6, 6], progress: new Reports(reports.Add));
+        Assert.True(reports.Count > 1);
+        Assert.Equal(Enumerable.Range(1, reports.Count), reports);
+    }
 }

@@ -163,7 +163,7 @@ public class ChebyshevApproximation
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="deferBuild">If true, skip eager node materialization. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count 1..N during Build().</param>
+    /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
     /// When <paramref name="nWorkers"/> is non-null, <paramref name="function"/> may be
     /// invoked concurrently from multiple threads via <c>Parallel.For</c>. Functions that
@@ -220,7 +220,7 @@ public class ChebyshevApproximation
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
     /// <param name="nWorkers">Number of parallel workers for Build(): null (sequential), -1 (all cores), or positive int.</param>
-    /// <param name="progress">Optional progress reporter; receives cumulative evaluation count 1..N during Build().</param>
+    /// <param name="progress">Optional progress reporter; receives the number of evaluations made so far in this build.</param>
     /// <remarks>
     /// When <paramref name="nWorkers"/> is non-null, <paramref name="function"/> may be
     /// invoked concurrently from multiple threads via <c>Parallel.For</c>. Functions that
@@ -313,15 +313,16 @@ public class ChebyshevApproximation
                 "Cannot build: no function assigned. " +
                 "This object holds loaded or supplied values.");
 
+        var progress = RunningTotal.Of(_progress);
         if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
         {
             var candidate = CreateAdaptiveBuildCandidate();
-            AdaptiveBuild.RunDoublingLoop(candidate, verbose);
+            AdaptiveBuild.RunDoublingLoop(candidate, verbose, progress);
             CommitAdaptiveBuildState(candidate);
             return;
         }
 
-        BuildFixedGrid(verbose);
+        BuildFixedGrid(verbose, progress);
     }
 
     private ChebyshevApproximation CreateAdaptiveBuildCandidate()
@@ -335,8 +336,7 @@ public class ChebyshevApproximation
             maxN: MaxN,
             maxDerivativeOrder: MaxDerivativeOrder,
             additionalData: _additionalData,
-            nWorkers: _nWorkers,
-            progress: _progress);
+            nWorkers: _nWorkers);
     }
 
     private void CommitAdaptiveBuildState(ChebyshevApproximation candidate)
@@ -359,7 +359,7 @@ public class ChebyshevApproximation
     /// Build on the already-resolved (all-int) grid. The original Build() body,
     /// extracted so the doubling loop can call it once per iteration.
     /// </summary>
-    internal void BuildFixedGrid(bool verbose = true, double[]? sampled = null)
+    internal void BuildFixedGrid(bool verbose, RunningTotal? progress, double[]? sampled = null)
     {
         int total = TensorShape.Length(_nNodes, nameof(BuildFixedGrid));
         EnsureGridNodes();
@@ -369,7 +369,7 @@ public class ChebyshevApproximation
 
         var sw = Stopwatch.StartNew();
 
-        var tensorValues = sampled ?? SampleFixedGrid(total);
+        var tensorValues = sampled ?? SampleFixedGrid(total, progress);
         ValidateFiniteBuildValues(tensorValues);
 
         // Rounded roots can coincide even after all function samples succeeded.
@@ -401,10 +401,10 @@ public class ChebyshevApproximation
         _isConstructionFinished = true;
     }
 
-    internal double[] EvaluateGrid(double[][] points, IProgress<int>? progress = null) =>
+    internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
         Internal.ParallelBuild.EvaluateInParallel(Function!, points, _additionalData, _nWorkers, progress);
 
-    private double[] SampleFixedGrid(int total)
+    private double[] SampleFixedGrid(int total, RunningTotal? progress)
     {
         // Step 1: Materialize the full points array (C-order / ndindex), then
         // evaluate sequentially or in parallel via ParallelBuild.
@@ -423,7 +423,7 @@ public class ChebyshevApproximation
                 pt[d] = _nodeArrays[d][indices[d]];
             points[flat] = pt;
         }
-        return EvaluateGrid(points, _progress);
+        return EvaluateGrid(points, progress);
     }
 
     private static void ValidateFiniteBuildValues(double[] values)
@@ -1458,9 +1458,6 @@ public class ChebyshevApproximation
     /// call during <see cref="Build"/>.
     /// </summary>
     public object? GetAdditionalData() => _additionalData;
-
-    /// <summary>Internal accessor for AdaptiveBuild to read _additionalData.</summary>
-    internal object? AdditionalData => _additionalData;
 
     /// <summary>
     /// Total number of evaluation points (product of nNodes across all dimensions).
