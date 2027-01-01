@@ -24,7 +24,7 @@ See [Replacing an existing model](serialization.md#replacing-an-existing-model).
 
 | Format | Use when |
 |---|---|
-| **JSON** (default) | You need the richest .NET round trip, including build metadata, derivative registries, descriptors, and adaptive-construction metadata where the class supports them. |
+| **JSON** (default) | You need the richest .NET round trip, including build metadata and warnings, derivative registries, descriptors, and adaptive-construction metadata where the class supports them. |
 | **Binary** (`.pcb`) | You need a small, documented, primitive layout for dense approximations or flat-node splines. |
 
 ```csharp

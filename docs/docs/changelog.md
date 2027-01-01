@@ -85,6 +85,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- JSON files keep `BuildWarning` and, for tensor trains, `CrossDiagnostics`. A model that had
+  missed its tolerance looked fine after loading.
 - `ChebyshevTT.BuildWarning` is also set when `maxRank` is too small for the tolerance in
   `Build(method: "svd")` and `FromValues`.
 - `Roots()`, `Minimize()` and `Maximize()` work for very small function values and on very

@@ -1711,6 +1711,8 @@ public class ChebyshevTT
             TtRanks = _ttRanks!,
             BuildTime = _buildTime,
             TotalBuildEvals = _totalBuildEvals,
+            BuildWarning = BuildWarning,
+            CrossDiagnostics = CrossDiagnostics,
             Cores = new CoreData[_numDimensions],
             Descriptor = _descriptor,
             MaxDerivativeOrder = _maxDerivativeOrder,
@@ -1774,6 +1776,8 @@ public class ChebyshevTT
                 maxDerivativeOrder: state.MaxDerivativeOrder)
             {
                 Method = state.Method,
+                BuildWarning = state.BuildWarning,
+                CrossDiagnostics = state.CrossDiagnostics,
                 _descriptor = state.Descriptor,
                 _dimOrder = state.DimOrder,
             };
@@ -2309,6 +2313,8 @@ public class ChebyshevTT
         public int MaxSweeps { get; set; }
         public int[] TtRanks { get; set; } = null!;
         public int TotalBuildEvals { get; set; }
+        public string? BuildWarning { get; set; }
+        public CrossDiagnostics? CrossDiagnostics { get; set; }
         public CoreData[] Cores { get; set; } = null!;
         public int[] DimOrder { get; set; } = null!;
     }

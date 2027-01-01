@@ -941,6 +941,7 @@ public class ChebyshevSpline
                 BuildTime = p.BuildTime,
                 NEvaluations = p.NEvaluations,
                 AdaptiveErrorEstimate = ErrorThreshold.HasValue ? p.ErrorEstimate() : null,
+                BuildWarning = p.BuildWarning,
             }).ToArray(),
             OriginalNNodes = OriginalNNodes.Length > 0 ? OriginalNNodes : null,
             ErrorThreshold = ErrorThreshold,
@@ -1056,6 +1057,7 @@ public class ChebyshevSpline
                 piece.NEvaluations = saved.NEvaluations;
                 if (saved.AdaptiveErrorEstimate is double observed)
                     piece.SetCachedErrorEstimate(observed);
+                piece.BuildWarning = saved.BuildWarning;
                 return (ChebyshevApproximation?)piece;
             }).ToArray();
 
@@ -2551,6 +2553,7 @@ public class ChebyshevSpline
         public double BuildTime { get; set; }
         public int NEvaluations { get; set; }
         public double? AdaptiveErrorEstimate { get; set; }
+        public string? BuildWarning { get; set; }
     }
 }
 

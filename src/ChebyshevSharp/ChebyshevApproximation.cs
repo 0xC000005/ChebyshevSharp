@@ -712,6 +712,7 @@ public class ChebyshevApproximation
             OriginalNNodes = OriginalNNodes,
             ErrorThreshold = ErrorThreshold,
             AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
+            BuildWarning = BuildWarning,
             MaxN = MaxN,
             Descriptor = _descriptor,
             SpecialPoints = _specialPoints,
@@ -797,6 +798,7 @@ public class ChebyshevApproximation
             obj.BuildTime = state.BuildTime;
             obj.NEvaluations = state.NEvaluations;
             obj._cachedErrorEstimate = state.AdaptiveErrorEstimate;
+            obj.BuildWarning = state.BuildWarning;
             obj.ErrorThreshold = state.ErrorThreshold;
             obj.MaxN = state.MaxN;
             obj._descriptor = state.Descriptor;
@@ -1667,6 +1669,7 @@ public class ChebyshevApproximation
         public int?[]? OriginalNNodes { get; set; }
         public double? ErrorThreshold { get; set; }
         public double? AdaptiveErrorEstimate { get; set; }
+        public string? BuildWarning { get; set; }
         public int MaxN { get; set; } = 64;
         public double[][]? SpecialPoints { get; set; }
     }
