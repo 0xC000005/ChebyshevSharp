@@ -1076,7 +1076,6 @@ public class ChebyshevSpline
                 int n = ps.NNodes[d];
                 piece.DiffMatricesStorage[d] = ChebyshevApproximation.Unflatten2D(ps.DiffMatrices[d], n, n);
             }
-            piece.PrecomputeTransposedDiffMatrices();
             return piece;
         }).ToArray();
 

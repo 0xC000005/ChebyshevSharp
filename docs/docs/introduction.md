@@ -24,7 +24,7 @@ $$
 
 where $x_j$ are the Chebyshev nodes, $f_j$ are the function values at those nodes, and $w_j$ are the barycentric weights. This formula is numerically stable and evaluates in $O(n)$ time.
 
-For multi-dimensional problems, the function values are stored as an N-dimensional tensor and contracted one axis at a time — each contraction is a matrix-vector multiply routed through BLAS. Derivatives are computed analytically via spectral differentiation matrices [2], not finite differences.
+For multi-dimensional problems, the function values are stored as an N-dimensional tensor and contracted one axis at a time — each contraction is a vectorized matrix-vector multiply. Derivatives are computed analytically via spectral differentiation matrices [2], not finite differences.
 
 ## Classes
 

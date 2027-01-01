@@ -30,8 +30,8 @@ speedup depends on dimension, node count, and hardware (see [Performance](perfor
 
 | Method | Use case |
 |--------|----------|
-| `VectorizedEval` | Single point, single derivative order. BLAS-optimized; recommended for most uses. |
-| `Eval` | Same API shape as `VectorizedEval`, but uses loop-based contraction. |
+| `VectorizedEval` | Single point, single derivative order. Recommended for most uses. |
+| `Eval` | Same as `VectorizedEval`. |
 | `VectorizedEvalBatch` | Multiple points, same derivative order. Loops over points with JIT-compiled code. |
 | `VectorizedEvalMulti` | Single point, multiple derivative orders (e.g., price plus selected Greeks). Shares barycentric weight computation across outputs. |
 

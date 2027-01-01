@@ -18,7 +18,6 @@ public class ChebyshevApproximation
     private double[]? _tensorValues;
     private double[][]? _weights;
     private double[][,]? _diffMatrices;
-    private double[][]? _diffMatricesTFlat;
 
     /// <summary>
     /// Function used by <see cref="Build"/>. Null for objects restored from saved
@@ -72,13 +71,6 @@ public class ChebyshevApproximation
     {
         get => CloneHelpers.DeepCopy(_diffMatrices);
         internal set => _diffMatrices = value;
-    }
-
-    /// <summary>Pre-transposed diff matrices flattened to double[] for BLAS GEMM (row-major).</summary>
-    internal double[][]? DiffMatricesTFlat
-    {
-        get => _diffMatricesTFlat;
-        set => _diffMatricesTFlat = value;
     }
 
     internal double[][] DomainStorage
@@ -346,7 +338,6 @@ public class ChebyshevApproximation
         _tensorValues = candidate._tensorValues;
         _weights = candidate._weights;
         _diffMatrices = candidate._diffMatrices;
-        _diffMatricesTFlat = candidate._diffMatricesTFlat;
         NEvaluations = candidate.NEvaluations;
         BuildTime = candidate.BuildTime;
         BuildWarning = candidate.BuildWarning;
@@ -389,7 +380,6 @@ public class ChebyshevApproximation
         NEvaluations = sampled == null ? total : 0;
 
         // Pre-transpose diff matrices for VectorizedEval
-        PrecomputeTransposedDiffMatrices();
 
         sw.Stop();
         BuildTime = sw.Elapsed.TotalSeconds;
@@ -444,7 +434,7 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
-    /// Evaluate using dimensional decomposition with barycentric interpolation.
+    /// Evaluate the interpolant or a derivative. Same as <see cref="VectorizedEval"/>.
     /// </summary>
     /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
     /// <param name="derivativeOrder">Derivative order per dimension.</param>
@@ -452,42 +442,7 @@ public class ChebyshevApproximation
     /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
     /// <exception cref="ArgumentException">If <paramref name="point"/> or <paramref name="derivativeOrder"/> has the wrong length.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
-    public double Eval(double[] point, int[] derivativeOrder)
-    {
-        if (_tensorValues == null)
-            throw new InvalidOperationException("Call Build() first");
-        EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
-        EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
-
-        double[] current = _tensorValues;
-        for (int d = NumDimensions - 1; d > 0; d--)
-        {
-            int columns = _nNodes[d];
-            int rows = current.Length / columns;
-            if (derivativeOrder[d] == 0)
-            {
-                // All rows share the same coordinate and interpolation basis.
-                var basis = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
-                current = BarycentricKernel.InterpolateLastAxis(current, rows, columns, basis, useBlas: false);
-                continue;
-            }
-
-            var next = new double[rows];
-            var values = new double[columns];
-            for (int i = 0; i < rows; i++)
-            {
-                Array.Copy(current, i * columns, values, 0, columns);
-                next[i] = BarycentricKernel.BarycentricDerivativeAnalytical(
-                    point[d], _nodeArrays[d], values, _weights![d], _diffMatrices![d], derivativeOrder[d]);
-            }
-            current = next;
-        }
-
-        return derivativeOrder[0] == 0
-            ? BarycentricKernel.BarycentricInterpolate(point[0], _nodeArrays[0], current, _weights![0])
-            : BarycentricKernel.BarycentricDerivativeAnalytical(
-                point[0], _nodeArrays[0], current, _weights![0], _diffMatrices![0], derivativeOrder[0]);
-    }
+    public double Eval(double[] point, int[] derivativeOrder) => VectorizedEval(point, derivativeOrder);
 
     /// <summary>
     /// Evaluate the function value (no derivatives) at the given point.
@@ -508,8 +463,8 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
-    /// Fully vectorized evaluation using matrix operations.
-    /// Uses BLAS-style matrix-vector products where possible.
+    /// Evaluate the interpolant or a derivative by contracting one axis at a time
+    /// with vectorized arithmetic.
     /// </summary>
     /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
     /// <param name="derivativeOrder">Derivative order per dimension.</param>
@@ -524,40 +479,14 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
-        double[] current = _tensorValues;
-
-        // Track tensor dimensions without shape array allocations.
-        // leadSize = product of all dims before current last dim.
-        // After contracting dim d, leadSize shrinks accordingly.
-        int totalSize = current.Length;
-
-        for (int d = NumDimensions - 1; d >= 0; d--)
-        {
-            double x = point[d];
-            int deriv = derivativeOrder[d];
-            int lastDim = _nNodes[d];
-            int leadSize = totalSize / lastDim;
-
-            // Apply differentiation matrix if derivative order > 0
-            if (deriv > 0)
-            {
-                double[] dTFlat = _diffMatricesTFlat![d];
-                for (int o = 0; o < deriv; o++)
-                    current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
-            }
-
-            var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
-            current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
-            totalSize = leadSize;
-        }
-
-        return current[0];
+        if (NumDimensions == 1)
+            return BarycentricKernel.BarycentricInterpolate(
+                point[0], _nodeArrays[0], DifferentiatedValues(derivativeOrder[0]), _weights![0]);
+        return BarycentricKernel.Contract(_tensorValues, EvaluationWeights(point, derivativeOrder));
     }
 
     /// <summary>
     /// Evaluate at multiple points.
-    /// Hoists derivative-matrix matmuls outside the per-point loop (they are
-    /// point-independent), then does only barycentric reductions per point.
     /// </summary>
     /// <param name="points">Points inside the declared domain as double[N][numDimensions].</param>
     /// <param name="derivativeOrder">Derivative order per dimension.</param>
@@ -572,56 +501,27 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
-        // Hoist: apply all derivative-matrix matmuls once — they are point-independent.
-        // Process from last dimension to first to match VectorizedEval ordering.
-        double[] tensorWithDerivs = ApplyDerivativePasses(_tensorValues, _nNodes, derivativeOrder);
-
         double[] results = new double[points.Length];
-        int totalSize = _tensorValues.Length;
-
+        double[]? values = NumDimensions == 1 ? DifferentiatedValues(derivativeOrder[0]) : null;
         for (int i = 0; i < points.Length; i++)
-        {
-            double[] current = tensorWithDerivs;
-            int curSize = totalSize;
-
-            // Per-point: only the barycentric reduction (no derivative passes).
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                double x = points[i][d];
-                int lastDim = _nNodes[d];
-                int leadSize = curSize / lastDim;
-
-                var basis = BarycentricKernel.InterpolationBasis(x, _nodeArrays[d], _weights![d]);
-                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, basis);
-                curSize = leadSize;
-            }
-
-            results[i] = current[0];
-        }
+            results[i] = values != null
+                ? BarycentricKernel.BarycentricInterpolate(points[i][0], _nodeArrays[0], values, _weights![0])
+                : BarycentricKernel.Contract(_tensorValues, EvaluationWeights(points[i], derivativeOrder));
 
         return results;
     }
 
-    /// <summary>
-    /// Apply differentiation-matrix passes to the full coefficient tensor (all axes,
-    /// shape unchanged). Used to hoist the point-independent part of
-    /// <see cref="VectorizedEvalBatch"/> outside the per-point loop.
-    /// </summary>
-    private double[] ApplyDerivativePasses(double[] tensor, int[] shape, int[] derivativeOrder)
+    // In one dimension, differentiating the values once serves every point.
+    private double[] DifferentiatedValues(int order) =>
+        order == 0 ? _tensorValues! : BarycentricKernel.Differentiate(_tensorValues!, _diffMatrices![0], order);
+
+    private double[][] EvaluationWeights(double[] point, int[] derivativeOrder)
     {
-        double[] result = tensor;
-        // Process from last dimension to first (matches VectorizedEval ordering).
-        for (int d = NumDimensions - 1; d >= 0; d--)
-        {
-            int deriv = derivativeOrder[d];
-            if (deriv > 0)
-            {
-                double[,] dm = _diffMatrices![d];
-                for (int o = 0; o < deriv; o++)
-                    result = BarycentricKernel.MatmulAlongAxis(result, shape, d, dm);
-            }
-        }
-        return result;
+        var weights = new double[NumDimensions][];
+        for (int d = 0; d < NumDimensions; d++)
+            weights[d] = BarycentricKernel.EvaluationWeights(
+                point[d], _nodeArrays[d], _weights![d], _diffMatrices![d], derivativeOrder[d]);
+        return weights;
     }
 
     /// <summary>
@@ -640,38 +540,15 @@ public class ChebyshevApproximation
         EvaluationArguments.ValidatePointInDomain(point, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
 
-        // Pre-compute dimension info (shared across all derivative orders)
-        var dimInfo = new (int ExactIndex, double[]? Basis)[NumDimensions];
-        for (int d = 0; d < NumDimensions; d++)
-            dimInfo[d] = BarycentricKernel.InterpolationBasis(point[d], _nodeArrays[d], _weights![d]);
-
+        // The value weights are shared across all derivative orders.
+        double[][] basis = EvaluationWeights(point, new int[NumDimensions]);
         double[] results = new double[derivativeOrders.Length];
-        int tensorSize = _tensorValues.Length;
-
+        var weights = new double[NumDimensions][];
         for (int q = 0; q < derivativeOrders.Length; q++)
         {
-            int[] derivOrder = derivativeOrders[q];
-            double[] current = _tensorValues;
-            int totalSize = tensorSize;
-
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                int deriv = derivOrder[d];
-                int lastDim = _nNodes[d];
-                int leadSize = totalSize / lastDim;
-
-                if (deriv > 0)
-                {
-                    double[] dTFlat = _diffMatricesTFlat![d];
-                    for (int o = 0; o < deriv; o++)
-                        current = BarycentricKernel.MatmulLastAxisMatrixFlat(current, leadSize, lastDim, dTFlat, lastDim);
-                }
-
-                current = BarycentricKernel.InterpolateLastAxis(current, leadSize, lastDim, dimInfo[d]);
-                totalSize = leadSize;
-            }
-
-            results[q] = current[0];
+            for (int d = 0; d < NumDimensions; d++)
+                weights[d] = BarycentricKernel.DerivativeWeights(basis[d], _diffMatrices![d], derivativeOrders[q][d]);
+            results[q] = BarycentricKernel.Contract(_tensorValues, weights);
         }
 
         return results;
@@ -910,7 +787,6 @@ public class ChebyshevApproximation
             obj._diffMatrices[d] = Unflatten2D(state.DiffMatrices[d], n, n);
         }
 
-        obj.PrecomputeTransposedDiffMatrices();
 
         // v0.5.0 migration: OriginalNNodes / ErrorThreshold / MaxN may be absent in older files.
         if (state.OriginalNNodes != null)
@@ -1176,7 +1052,6 @@ public class ChebyshevApproximation
         for (int d = 0; d < numDimensions; d++)
             obj._diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(obj._nodeArrays[d], obj._weights[d]);
 
-        obj.PrecomputeTransposedDiffMatrices();
 
         obj._constructorType = "from_values";
         obj._isConstructionFinished = true;
@@ -1200,7 +1075,6 @@ public class ChebyshevApproximation
             _nodeArrays = Internal.CloneHelpers.DeepCopy(source._nodeArrays)!,
             _weights = Internal.CloneHelpers.DeepCopy(source._weights),
             _diffMatrices = Internal.CloneHelpers.DeepCopy(source._diffMatrices),
-            _diffMatricesTFlat = Internal.CloneHelpers.DeepCopy(source._diffMatricesTFlat),
             _tensorValues = tensorValues,
             BuildTime = 0.0,
             NEvaluations = 0,
@@ -1268,7 +1142,6 @@ public class ChebyshevApproximation
             _cachedErrorEstimate = null,
             _isConstructionFinished = true,
         };
-        result.PrecomputeTransposedDiffMatrices();
         return result;
     }
 
@@ -1335,7 +1208,6 @@ public class ChebyshevApproximation
             _cachedErrorEstimate = null,
             _isConstructionFinished = true,
         };
-        result.PrecomputeTransposedDiffMatrices();
         return result;
     }
 
@@ -1434,7 +1306,6 @@ public class ChebyshevApproximation
             _cachedErrorEstimate = null,
             _isConstructionFinished = true,
         };
-        result.PrecomputeTransposedDiffMatrices();
         return result;
     }
 
@@ -1653,28 +1524,6 @@ public class ChebyshevApproximation
         }
     }
 
-    /// <summary>
-    /// Pre-compute transposed diff matrices as flat arrays for BLAS GEMM.
-    /// Called after differentiation matrices are set in Build, FromValues, Load, Extrude, Slice, and Integrate.
-    /// </summary>
-    internal void PrecomputeTransposedDiffMatrices()
-    {
-        if (_diffMatrices == null) return;
-        _diffMatricesTFlat = new double[_diffMatrices.Length][];
-        for (int d = 0; d < _diffMatrices.Length; d++)
-        {
-            int rows = _diffMatrices[d].GetLength(0);
-            int cols = _diffMatrices[d].GetLength(1);
-            // Transpose and flatten in one pass (row-major)
-            int flatLength = TensorShape.Length([rows, cols], nameof(PrecomputeTransposedDiffMatrices));
-            var flat = new double[flatLength];
-            for (int i = 0; i < rows; i++)
-                for (int j = 0; j < cols; j++)
-                    flat[j * rows + i] = _diffMatrices[d][i, j];
-            _diffMatricesTFlat[d] = flat;
-        }
-    }
-
     private static double[] Extract1DSlice(double[] data, int[] shape, int dim, int otherFlat, int[] otherShape)
     {
         int ndim = shape.Length;
@@ -1858,7 +1707,6 @@ public class ChebyshevApproximation
         for (int d = 0; d < NumDimensions; d++)
             _diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], _weights[d]);
 
-        PrecomputeTransposedDiffMatrices();
 
         _evaluationPointsCache = null;
         _isConstructionFinished = true;
@@ -1922,7 +1770,6 @@ public class ChebyshevApproximation
         copy.TensorValues = Internal.CloneHelpers.DeepCopy(_tensorValues);
         copy.Weights = Internal.CloneHelpers.DeepCopy(_weights);
         copy.DiffMatrices = Internal.CloneHelpers.DeepCopy(_diffMatrices);
-        copy.DiffMatricesTFlat = Internal.CloneHelpers.DeepCopy(_diffMatricesTFlat);
         copy.MaxDerivativeOrder = MaxDerivativeOrder;
         copy.MaxN = MaxN;
         copy.ErrorThreshold = ErrorThreshold;

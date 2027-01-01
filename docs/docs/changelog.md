@@ -24,6 +24,13 @@ how-to guides, and API reference.
 
 ### Changed
 
+- Evaluation no longer uses native OpenBLAS. It uses Microsoft's managed
+  `System.Numerics.Tensors` package, which also works on Arm Linux. Projects that
+  used `BlasSharp` only through ChebyshevSharp must now reference it directly.
+- Derivatives of dense models are faster, up to about 30 times on large grids, and
+  concurrent evaluation of large grids no longer stalls on garbage collection.
+  Values on some very large grids are slower. Results can differ by rounding.
+- `ChebyshevApproximation.Eval` and `VectorizedEval` now share one implementation.
 - **Compatibility change.** Arithmetic and TT inner products now use the same
   domain comparison. Endpoint differences must be at most both 8ε times
   the largest absolute endpoint and √ε times the smaller interval width,
