@@ -1677,16 +1677,17 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
+        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         // Find roots in each piece
         var allRoots = new List<double>();
         foreach (var piece in sliced.Pieces)
         {
-            double[] pieceRoots = Calculus.Roots1D(piece!.TensorValuesStorage!, piece.DomainStorage[0]);
+            double[] pieceRoots = Calculus.Roots1D(piece!, scale);
             allRoots.AddRange(pieceRoots);
         }
 
-        AddKnotJumpRoots(sliced, allRoots);
+        AddKnotJumpRoots(sliced, allRoots, 1e-15 * scale);
 
         if (allRoots.Count == 0)
             return Array.Empty<double>();
@@ -1709,7 +1710,7 @@ public class ChebyshevSpline
         return allRoots.ToArray();
     }
 
-    private static void AddKnotJumpRoots(ChebyshevSpline sliced, List<double> roots)
+    private static void AddKnotJumpRoots(ChebyshevSpline sliced, List<double> roots, double noise)
     {
         if (sliced._knots.Length == 0 || sliced._knots[0].Length == 0)
             return;
@@ -1722,15 +1723,15 @@ public class ChebyshevSpline
             double leftLimit = leftPiece.Eval(new[] { knot });
             double rightLimit = rightPiece.Eval(new[] { knot });
 
-            if (IsZeroCrossingAtJump(leftLimit, rightLimit))
+            if (IsZeroCrossingAtJump(leftLimit, rightLimit, noise))
                 roots.Add(knot);
         }
     }
 
-    private static bool IsZeroCrossingAtJump(double leftLimit, double rightLimit)
+    private static bool IsZeroCrossingAtJump(double leftLimit, double rightLimit, double noise)
     {
-        return leftLimit < 0.0 && rightLimit > 0.0
-            || leftLimit > 0.0 && rightLimit < 0.0;
+        return leftLimit < -noise && rightLimit > noise
+            || leftLimit > noise && rightLimit < -noise;
     }
 
     /// <summary>
@@ -1748,14 +1749,13 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
+        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         double bestVal = double.PositiveInfinity;
         double bestLoc = 0.0;
         foreach (var piece in sliced.Pieces)
         {
-            var (val, loc) = Calculus.Optimize1D(
-                piece!.TensorValuesStorage!, piece.NodeArraysStorage[0], piece.WeightsStorage![0],
-                piece.DiffMatricesStorage![0], piece.DomainStorage[0], "min");
+            var (val, loc) = Calculus.Optimize1D(piece!, scale, "min");
             if (val < bestVal)
             {
                 bestVal = val;
@@ -1781,14 +1781,13 @@ public class ChebyshevSpline
             NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
+        double scale = sliced.Pieces.Max(piece => piece!.Scale);
 
         double bestVal = double.NegativeInfinity;
         double bestLoc = 0.0;
         foreach (var piece in sliced.Pieces)
         {
-            var (val, loc) = Calculus.Optimize1D(
-                piece!.TensorValuesStorage!, piece.NodeArraysStorage[0], piece.WeightsStorage![0],
-                piece.DiffMatricesStorage![0], piece.DomainStorage[0], "max");
+            var (val, loc) = Calculus.Optimize1D(piece!, scale, "max");
             if (val > bestVal)
             {
                 bestVal = val;

@@ -1055,7 +1055,9 @@ public class ChebyshevSlider
                         var newTv = new double[tv.Length];
                         for (int j = 0; j < tv.Length; j++)
                             newTv[j] = tv[j] + delta;
+                        double scale = slides[i].Scale;
                         slides[i] = ChebyshevApproximation.FromGrid(slides[i], newTv);
+                        slides[i].SourceScale = scale;
                     }
                 }
 
@@ -1128,11 +1130,13 @@ public class ChebyshevSlider
         for (int i = 0; i < n; i++)
             values[i] = Eval(new[] { chebNodes[i] }, zeroOrder);
 
-        return ChebyshevApproximation.FromValues(
+        var model = ChebyshevApproximation.FromValues(
             values,
             numDimensions: 1,
             domain: new[] { new[] { a, b } },
             nNodes: new[] { n });
+        model.SourceScale = Slides[0].SourceScale;
+        return model;
     }
 
     /// <summary>

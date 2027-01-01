@@ -81,6 +81,10 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `Roots()`, `Minimize()` and `Maximize()` work for very small function values and on very
+  wide domains. They could miss roots or return an endpoint. A slice that is zero up to
+  rounding no longer reports roots for large function values, and the minimum of a constant
+  is no longer a rounding error inside the domain.
 - `ChebyshevSlider` no longer gives wrong values when the function changes the array it is
   given. The pivot itself could move.
 - `ChebyshevTT.GetEvaluationPoints()` lists points in the same order as `ToDense()` after

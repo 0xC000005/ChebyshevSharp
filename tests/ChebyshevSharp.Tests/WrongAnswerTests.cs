@@ -186,4 +186,92 @@ public class WrongAnswerTests
         Assert.Equal([0.3, 0.2], slider.PivotPoint);
         Assert.Equal(1.5, slider.Eval([0.5, 0.5], [0, 0]), 1e-14);
     }
+
+    private static ChebyshevApproximation Fit1D(Func<double, double> f, double lo, double hi, int n)
+    {
+        var model = new ChebyshevApproximation((x, _) => f(x[0]), 1, [[lo, hi]], [n]);
+        model.Build(verbose: false);
+        return model;
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1e-12)]
+    [InlineData(1e-16)]
+    [InlineData(1e-200)]
+    public void Roots_and_extrema_do_not_depend_on_the_size_of_the_values(double size)
+    {
+        Assert.Equal([0.3], Fit1D(x => size * (x - 0.3), -1, 1, 5).Roots(), (a, b) => Math.Abs(a - b) < 1e-14);
+
+        var wave = Fit1D(x => size * Math.Sin(5 * x + 0.5), -1, 1, 24);
+        double[] exact = [(-Math.PI - 0.5) / 5, -0.1, (Math.PI - 0.5) / 5];
+        Assert.Equal(exact, wave.Roots(), (a, b) => Math.Abs(a - b) < 1e-12);
+        Assert.Equal((Math.PI / 2 - 0.5) / 5, wave.Maximize().location, 1e-7);
+    }
+
+    [Fact]
+    public void Minimum_is_found_on_a_very_wide_domain()
+    {
+        var (value, location) = Fit1D(x => 1e-6 * Math.Pow(x / 1e10 - 0.3, 2), 0, 1e10, 8).Minimize();
+        Assert.Equal(3e9, location, 1e3);
+        Assert.Equal(0, value, 1e-20);
+    }
+
+    [Fact]
+    public void Minimum_of_a_constant_is_not_a_rounding_error_inside_the_domain()
+    {
+        for (int i = 1; i <= 20; i++)
+            Assert.Equal(1, Math.Abs(Fit1D(_ => i / 7.0, -1, 1, 20).Minimize().location));
+    }
+
+    public static TheoryData<string, double> ZeroSlices
+    {
+        get
+        {
+            var data = new TheoryData<string, double>();
+            foreach (string kind in new[] { "dense", "spline", "tt", "slider" })
+                foreach (double size in new[] { 1e-16, 1, 1e6 })
+                    data.Add(kind, size);
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(ZeroSlices))]
+    public void A_slice_that_is_zero_up_to_rounding_has_no_roots(string kind, double size)
+    {
+        for (int i = 1; i < 20; i++)
+        {
+            double c = 0.097 * i - 0.95;
+            double F(double[] x) => size * (x[1] - c) * Math.Cos(2 * x[0] + 1);
+            var at = new Dictionary<int, double> { [1] = c };
+            double[] direct, sliced;
+            switch (kind)
+            {
+                case "dense":
+                    var dense = new ChebyshevApproximation((x, _) => F(x), 2, Cube(2), [20, 9]);
+                    dense.Build(verbose: false);
+                    (direct, sliced) = (dense.Roots(0, at), dense.Slice((1, c)).Clone().Roots());
+                    break;
+                case "spline":
+                    var spline = new ChebyshevSpline((x, _) => F(x), 2, Cube(2), [20, 9], [[0.1], [0.2]]);
+                    spline.Build(verbose: false);
+                    (direct, sliced) = (spline.Roots(0, at), spline.Slice((1, c)).Roots());
+                    break;
+                case "tt":
+                    var tt = new ChebyshevTT(F, 2, Cube(2), [20, 9]);
+                    tt.Build(verbose: false);
+                    (direct, sliced) = (tt.Roots(0, at), tt.Slice(1, c).Clone().Roots());
+                    break;
+                default:
+                    var slider = new ChebyshevSlider(
+                        (x, _) => size * (Math.Cos(x[1]) - Math.Cos(c)), 2, Cube(2), [20, 9], [[0], [1]], [0.1, 0.2]);
+                    slider.Build(verbose: false);
+                    (direct, sliced) = (slider.Roots(0, at), slider.Slice((1, c)).Roots());
+                    break;
+            }
+            Assert.Empty(direct);
+            Assert.Empty(sliced);
+        }
+    }
 }

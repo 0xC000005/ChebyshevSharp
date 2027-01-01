@@ -30,6 +30,7 @@ public class ChebyshevTT
     private double _buildTime;
     private int _totalBuildEvals;
     private double? _cachedErrorEstimate;
+    private double _sourceScale;  // Scale of the tensor train that this one is a slice of, or 0.
     private string? _descriptor;
     private readonly int _maxDerivativeOrder = 2;
     private object? _additionalData;
@@ -941,6 +942,18 @@ public class ChebyshevTT
     }
 
     /// <summary>
+    /// Size of the values whose rounding errors this model carries: the norm of all
+    /// coefficients, here or in the tensor train that this one is a slice of.
+    /// </summary>
+    private double Scale()
+    {
+        if (_sourceScale > 0) return _sourceScale;
+        var cores = (TensorTrainKernel.TtCore[])_coeffCores!.Clone();
+        TensorTrainKernel.OrthRightSweep(cores, 0);
+        return cores[0].Data.Aggregate(0.0, double.Hypot);
+    }
+
+    /// <summary>
     /// Build a 1-D ChebyshevApproximation from this 1-D TT. Uses ToDense() to
     /// extract the values vector (which already applies the inverse permutation
     /// so values are in user frame), then constructs a ChebyshevApproximation
@@ -959,11 +972,14 @@ public class ChebyshevTT
         double[] values = ToDense();
         double a = _domain[0][0];
         double b = _domain[0][1];
-        return ChebyshevApproximation.FromValues(
+        var model = ChebyshevApproximation.FromValues(
             values,
             numDimensions: 1,
             domain: new[] { new[] { a, b } },
             nNodes: new[] { _nNodes[0] });
+        // Rounding errors of a tensor train are up to 4e-15 of its norm, more than a dense model's.
+        model.SourceScale = 10 * _sourceScale;
+        return model;
     }
 
     /// <summary>
@@ -1423,6 +1439,7 @@ public class ChebyshevTT
             newDimOrder[k] = newDimIndex[survivingOrigDims[k]];
 
         var sliced = BuildResultFromCores(newCores, newDomain, newNNodes);
+        sliced._sourceScale = Scale();
         sliced._dimOrder = newDimOrder;
         return sliced;
     }
@@ -2261,6 +2278,7 @@ public class ChebyshevTT
         copy.Method = Method;
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
+        copy._sourceScale = _sourceScale;
         copy.CrossDiagnostics = CrossDiagnostics;
         copy._descriptor = _descriptor;
         copy._additionalData = _additionalData;

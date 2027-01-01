@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Numerics.Tensors;
 using System.Text;
 using System.Text.Json;
 using ChebyshevSharp.Internal;
@@ -128,6 +129,13 @@ public class ChebyshevApproximation
     internal int?[] OriginalNNodes { get; set; } = Array.Empty<int?>();
 
     private double? _cachedErrorEstimate;
+
+    /// <summary>Scale of the model that this one is a slice of, or 0.</summary>
+    internal double SourceScale { get; set; }
+
+    /// <summary>Size of the values whose rounding errors this model carries.</summary>
+    internal double Scale => Math.Max(SourceScale, Math.Abs(TensorPrimitives.MaxMagnitude<double>(_tensorValues)));
+
     private string? _descriptor;
     private string _constructorType = "function";
     private bool _isConstructionFinished;
@@ -1065,6 +1073,7 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
+            SourceScale = Scale,
             _isConstructionFinished = true,
         };
         return result;
@@ -1181,7 +1190,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
 
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
-        return Calculus.Roots1D(sliced._tensorValues!, sliced._domain[0]);
+        return Calculus.Roots1D(sliced, sliced.Scale);
     }
 
     /// <summary>
@@ -1197,9 +1206,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(
-            sliced._tensorValues!, sliced._nodeArrays[0], sliced._weights![0],
-            sliced._diffMatrices![0], sliced._domain[0], "min");
+        return Calculus.Optimize1D(sliced, sliced.Scale, "min");
     }
 
     /// <summary>
@@ -1215,9 +1222,7 @@ public class ChebyshevApproximation
         var (targetDim, sliceParams) = Calculus.ValidateCalculusArgs(NumDimensions, dim, fixedDims, _domain);
         ChebyshevApproximation sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        return Calculus.Optimize1D(
-            sliced._tensorValues!, sliced._nodeArrays[0], sliced._weights![0],
-            sliced._diffMatrices![0], sliced._domain[0], "max");
+        return Calculus.Optimize1D(sliced, sliced.Scale, "max");
     }
 
     // ------------------------------------------------------------------
@@ -1613,6 +1618,7 @@ public class ChebyshevApproximation
         copy.ErrorThreshold = ErrorThreshold;
         copy._cachedErrorEstimate = _cachedErrorEstimate;
         copy.BuildWarning = BuildWarning;
+        copy.SourceScale = SourceScale;
         copy.OriginalNNodes = Internal.CloneHelpers.DeepCopy(OriginalNNodes)!;
         copy.NEvaluations = NEvaluations;
         copy.BuildTime = BuildTime;
