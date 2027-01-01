@@ -1,138 +1,78 @@
 ---
 _layout: landing
+title: Fast copies of slow pricing functions
+description: ChebyshevSharp is a .NET library that replaces a slow, smooth function of several inputs with a polynomial, and gives you its values and Greeks in about a microsecond.
 ---
 
 # ChebyshevSharp
 
-These pages describe the development version. The [changelog](docs/changelog.md) lists what the
-latest release does not have yet.
+**Replace a slow pricing function with a fast copy, and get its Greeks too.**
 
-Fast Chebyshev interpolation, derivatives, splines, Slider, Tensor Train, and
-finite-horizon dynamic programming tools for .NET.
-
-Use ChebyshevSharp when direct model evaluations are expensive but repeated
-values, sensitivities, integrals, roots, or surrogate evaluations need to run
-quickly inside a .NET application.
-
-<p>
-  <a class="btn btn-primary" href="docs/getting-started.md">Get Started</a>
-  <a class="btn btn-default" href="docs/which-class.md">Choose a Class</a>
-  <a class="btn btn-default" href="api/ChebyshevSharp.yml">API</a>
-</p>
+ChebyshevSharp calls your function at a few hundred chosen points and fits a polynomial through them.
+After that, values, derivatives, integrals and roots come from the polynomial, and your function is
+not called again. It needs .NET 10 or later and no native libraries.
 
 ```bash
 dotnet add package ChebyshevSharp
 ```
 
-## What Do You Want to Do?
+<p>
+  <a class="btn btn-primary" href="docs/getting-started.md">Build your first one</a>
+  <a class="btn btn-default" href="docs/which-class.md">Choose a class</a>
+  <a class="btn btn-default" href="api/ChebyshevSharp.yml">API</a>
+</p>
 
-<div class="row">
-  <div class="col-md-6">
-    <h3><a href="docs/tutorials.md">Learn by following</a></h3>
-    <p>
-      Start with guided introductions and worked case studies. Use this path
-      when you are new to the library or want to see a complete modelling
-      workflow before adapting it.
-    </p>
-    <ul>
-      <li><a href="docs/introduction.md">Read the introduction</a></li>
-      <li><a href="docs/getting-started.md">Build your first interpolant</a></li>
-      <li><a href="docs/examples.md">Run the example projects</a></li>
-    </ul>
-  </div>
-  <div class="col-md-6">
-    <h3><a href="docs/how-to.md">Solve a task</a></h3>
-    <p>
-      Jump to concrete API patterns for construction, refinement,
-      differentiation, serialization, high-dimensional models, and dynamic
-      programming.
-    </p>
-    <ul>
-      <li><a href="docs/error-driven-construction.md">Control approximation error</a></li>
-      <li><a href="docs/greeks.md">Compute sensitivities and Greeks</a></li>
-      <li><a href="docs/tensor-train.md">Build a Tensor Train interpolant</a></li>
-    </ul>
-  </div>
-</div>
+## What You Gain
 
-<div class="row">
-  <div class="col-md-6">
-    <h3><a href="docs/concepts.md">Understand the math</a></h3>
-    <p>
-      Use the concept pages when you need the numerical assumptions behind
-      Chebyshev nodes, spectral convergence, interpolation stability,
-      piecewise smoothness, Sobol indices, and performance.
-    </p>
-    <ul>
-      <li><a href="docs/concepts.md">Review the mathematical concepts</a></li>
-      <li><a href="docs/error-estimation.md">Understand error estimates</a></li>
-      <li><a href="docs/performance.md">Read the performance notes</a></li>
-    </ul>
-  </div>
-  <div class="col-md-6">
-    <h3><a href="docs/reference.md">Look up details</a></h3>
-    <p>
-      Use reference pages when you need exact API documentation, validation
-      commands, file formats, citations, release history, or contribution
-      rules.
-    </p>
-    <ul>
-      <li><a href="api/ChebyshevSharp.yml">Open the API reference</a></li>
-      <li><a href="docs/testing-and-validation.md">Check validation commands</a></li>
-      <li><a href="docs/changelog.md">Read the release notes</a></li>
-    </ul>
-  </div>
-</div>
+Take a one-year knock-out call that is checked against its barrier every day. It has no closed-form
+price. The direct method in the example steps back through 252 days.
 
-## Common Workflows
+| | Direct | ChebyshevSharp |
+|---|---:|---:|
+| One price | 8 ms | 0.0003 ms |
+| Cost up front | none | 495 prices, about 4 s |
+| Largest price error | | 0.00002 |
+| Largest Delta error | | 0.0002 |
+| Largest Gamma error | | 0.0005 |
 
-| If you want to... | Start here |
-|-------------------|------------|
-| Choose between dense, spline, Slider, and TT models | [Which Class Should I Use?](docs/which-class.md) |
-| Build a smooth dense approximation | [Getting Started](docs/getting-started.md) |
-| Build from a precomputed Chebyshev grid | [Pre-computed Values](docs/from-values.md) |
-| Handle kinks, singularities, or known breakpoints | [Piecewise Chebyshev Interpolation](docs/spline.md) and [Special Points](docs/special-points.md) |
-| Work with high-dimensional functions | [Sliding Technique](docs/slider.md) and [Tensor Train Interpolation](docs/tensor-train.md) |
-| Compute derivatives, Greeks, integrals, roots, or algebraic combinations | [Computing Greeks](docs/greeks.md), [Calculus](docs/calculus.md), and [Chebyshev Algebra](docs/algebra.md) |
-| Solve a finite-horizon Bellman problem | [Continuous-State Dynamic Programming](docs/continuous-state-dynamic-programming.md) |
-| Save, load, validate, or benchmark a model | [Serialization](docs/serialization.md), [Testing & Validation](docs/testing-and-validation.md), and [Performance](docs/performance.md) |
+[!code-csharp[](../examples/QuickStart/Program.cs#build)]
 
-## Case Studies
+The second argument of `Eval` says how many times to differentiate in each input. `KnockOutCall` is
+your pricer: it takes a `double[]` and returns a `double`. The full program is in
+[examples/QuickStart](https://github.com/0xC000005/ChebyshevSharp/blob/main/examples/QuickStart/Program.cs).
 
-These tutorials are public, reproducible examples of how Chebyshev methods behave
-in applied numerical workflows.
+The errors are the largest over 200 random points and a grid that includes the edges of the domain,
+against the direct price and its finite differences. Delta and Gamma are worst at the edges, so build
+on a slightly wider domain than you will query. The times are from one thread of an Intel Core i7-12700K,
+after .NET has warmed up.
 
-- [Fixed-Rate Bond Case Study](docs/fixed-rate-bond-surrogate.md) shows when not
-  to use a surrogate: the exact cashflow formula beats every fit.
-- [Callable Bond Case Study](docs/callable-bond-surrogate.md) interpolates the
-  value of not calling the bond, and shows how far a coarse pricing tree can be off.
-- [American Option Case Study](docs/american-option-dynamic-chebyshev.md)
-  compares regression, reinforcement-learning-style simulation, and dynamic
-  Chebyshev continuation approximation.
+## Is It Right for Your Problem?
 
-## Minimal Example
+It pays off when **all three** are true:
 
-```csharp
-using ChebyshevSharp;
+- **The function is slow,** even when it is written well. If a formula gives the answer, use the formula.
+  The [fixed-rate bond study](docs/fixed-rate-bond-surrogate.md) shows one beating every fit.
+- **You need more values than the build costs.** The example breaks even after about 500 prices.
+- **The function is smooth,** or you know where its kinks are. Monte Carlo prices are noisy, so use the
+  same random numbers at every grid point.
 
-double Function(double[] x) =>
-    Math.Sin(x[0]) + Math.Cos(x[1]);
+## Choose a Class
 
-var cheb = new ChebyshevApproximation(
-    function: Function,
-    domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-    nNodes: new[] { 11, 11 });
+| Your function | Use |
+|---|---|
+| Smooth, and the full grid is affordable (7 inputs with 11 nodes each is already 19 million values) | [`ChebyshevApproximation`](docs/getting-started.md) |
+| Has a kink or jump at a known place, such as a strike | [`ChebyshevSpline`](docs/spline.md) |
+| Many inputs, in groups that barely affect each other | [`ChebyshevSlider`](docs/slider.md) |
+| Many inputs that do affect each other | [`ChebyshevTT`](docs/tensor-train.md) |
+| A decision at each date, such as early exercise | [`FiniteHorizonBellmanSolver`](docs/continuous-state-dynamic-programming.md) |
 
-cheb.Build();
+## See It on Real Products
 
-double value = cheb.Eval(new[] { 0.5, 0.3 });
-double dx0 = cheb.Eval(new[] { 0.5, 0.3 }, new[] { 1, 0 });
-```
+- **[American put with fixed exercise dates](docs/american-option-dynamic-chebyshev.md).** Price, Delta and
+  Gamma in 9 µs per spot, after a build of 0.3 s.
+- **[Callable bond](docs/callable-bond-surrogate.md).** An 80-step pricing tree is off by up to 15% in curve
+  risk. The Chebyshev model shows it.
+- **[Fixed-rate bond](docs/fixed-rate-bond-surrogate.md).** When *not* to use this library.
 
-## Project Links
-
-- [NuGet package](https://www.nuget.org/packages/ChebyshevSharp)
-- [GitHub repository](https://github.com/0xC000005/ChebyshevSharp)
-- [Support & Reporting](docs/support.md)
-- [Contributing](docs/contributing.md)
-- [Citations](docs/citations.md)
+These pages describe the development version. The [changelog](docs/changelog.md) lists what the
+latest release does not have yet.

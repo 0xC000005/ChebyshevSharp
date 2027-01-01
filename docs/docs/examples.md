@@ -22,13 +22,12 @@ dotnet run --project examples/AmericanOptionDynamicChebyshev/AmericanOptionDynam
 
 ## QuickStart
 
-`examples/QuickStart` demonstrates the standard dense workflow:
+`examples/QuickStart` prices a knock-out call that is checked against its barrier every day:
 
-1. Define a smooth 2D function on a bounded domain.
-2. Build a `ChebyshevApproximation` on a tensor-product Chebyshev grid.
-3. Evaluate the value and first derivatives at an interior point.
-4. Compare the interpolated values with the original function.
-5. Print the `ErrorEstimate()` diagnostic.
+1. Build a `ChebyshevApproximation` in spot, volatility and rate from 495 direct prices.
+2. Evaluate the price, Delta and Gamma, next to the direct price and its finite differences.
+3. Measure the largest price error at 100 random points.
+4. Time one price, direct and from the model.
 
 Use this example before adapting the larger snippets in
 [Getting Started](getting-started.md).

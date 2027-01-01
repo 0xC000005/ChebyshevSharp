@@ -11,10 +11,9 @@ dotnet run --project examples/TensorTrainHighDim/TensorTrainHighDim.csproj
 
 ## QuickStart
 
-`QuickStart` builds a dense 2D `ChebyshevApproximation`, evaluates a point,
-computes first derivatives, and compares the interpolated values with the
-original function. Use it as the smallest runnable example for the standard
-build/evaluate/check workflow.
+`QuickStart` replaces a slow pricer, a knock-out call checked every day, with a
+`ChebyshevApproximation`. It compares price, Delta and Gamma with the direct
+method, measures the largest error and times both. Start here.
 
 ## SliderPartitionValidation
 
