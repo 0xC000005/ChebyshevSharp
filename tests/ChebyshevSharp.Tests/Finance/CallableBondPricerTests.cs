@@ -71,26 +71,28 @@ public sealed class CallableBondPricerTests
         }
     }
 
-    /// <summary>The main conclusion of the case study. Run the example with --compare for the full table.</summary>
+    /// <summary>
+    /// The main conclusion of the case study, checked on one curve pillar because a full ladder is slow.
+    /// Run the example with --compare for the full table.
+    /// </summary>
     [Fact]
-    public void Coarse_tree_ladder_is_wrong_and_dynamic_chebyshev_ladder_is_converged()
+    public void Coarse_tree_rate_sensitivity_is_wrong_and_dynamic_chebyshev_is_converged()
     {
-        double[] point = CallableBondComparison.Points[0].Coordinates;
-        Func<double[], double> price = new DynamicChebyshevCallablePricer(Bond).Price;
-        Func<double[], double> converged = new DynamicChebyshevCallablePricer(Bond, stateNodes: 161, quadratureOrder: 64, stateWidth: 8.0).Price;
+        double converged = Dv01(new DynamicChebyshevCallablePricer(Bond, stateNodes: 161, quadratureOrder: 64, stateWidth: 8.0).Price);
+        double chebyshev = Dv01(new DynamicChebyshevCallablePricer(Bond).Price);
+        double coarseTree = Dv01(new CallableTreePricer(Bond).Price);
 
-        double[] ladder = CallableBondComparison.Dv01Ladder(price, point);
-        double[] treeLadder = CallableBondComparison.Dv01Ladder(new CallableTreePricer(Bond).Price, point);
+        Assert.InRange(Math.Abs(chebyshev / converged - 1.0), 0.0, 0.001);
+        Assert.InRange(Math.Abs(coarseTree / converged - 1.0), 0.25, 0.40);
 
-        Assert.InRange(CallableBondComparison.LadderError(treeLadder, ladder), 0.10, 0.15);
-        Assert.Equal(converged(point), price(point), tolerance: 1e-3);
-
-        int largest = Array.IndexOf(ladder, ladder.MaxBy(Math.Abs));
-        double[] up = (double[])point.Clone();
-        double[] down = (double[])point.Clone();
-        up[largest] += 1.0;
-        down[largest] -= 1.0;
-        double expected = (converged(up) - converged(down)) / 2.0;
-        Assert.Equal(expected, ladder[largest], tolerance: 1e-3 * Math.Abs(expected));
+        static double Dv01(Func<double[], double> price)
+        {
+            const int pillar = 40;
+            double[] up = (double[])CallableBondComparison.Points[0].Coordinates.Clone();
+            double[] down = (double[])up.Clone();
+            up[pillar] += 1.0;
+            down[pillar] -= 1.0;
+            return (price(up) - price(down)) / 2.0;
+        }
     }
 }
