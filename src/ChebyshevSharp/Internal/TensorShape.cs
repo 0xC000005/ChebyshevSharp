@@ -82,6 +82,23 @@ internal static class TensorShape
         }
     }
 
+    /// <summary>Element count of a shape, checked to fit one array.</summary>
+    public static int Length(IEnumerable<int> shape, string operation) =>
+        RequireArrayLength(CheckedProduct(shape, operation), operation, shape);
+
+    /// <summary><see cref="Length"/> for shapes read from a file.</summary>
+    public static int SavedLength(int[] shape, string name)
+    {
+        try
+        {
+            return Length(shape, name);
+        }
+        catch (Exception ex) when (ex is ArgumentException or OverflowException)
+        {
+            throw new InvalidDataException($"{name} shape [{string.Join(",", shape)}] is invalid.", ex);
+        }
+    }
+
     public static int RequireArrayLength(long elementCount, string operation, IEnumerable<int>? shape = null)
     {
         if (elementCount < 0) throw new ArgumentOutOfRangeException(nameof(elementCount));

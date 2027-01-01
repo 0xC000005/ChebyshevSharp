@@ -67,49 +67,12 @@ internal static class ExtrudeSlice
     /// </summary>
     internal static double[] ExtrudeTensor(double[] data, int[] shape, int axis, int nNew)
     {
-        int ndim = shape.Length;
-
-        // Compute new shape
-        var newShape = new List<int>(shape);
-        newShape.Insert(axis, nNew);
-
-        int newTotal = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(newShape, nameof(ExtrudeTensor)),
-            nameof(ExtrudeTensor),
-            newShape);
-
-        double[] result = new double[newTotal];
-
-        // Compute strides for old and new shapes
-        int[] oldStrides = ComputeStrides(shape);
-        int[] newStrides = ComputeStrides(newShape.ToArray());
-
-        // For each element in result, compute index in source
-        int[] newIdx = new int[newShape.Count];
-        for (int flat = 0; flat < newTotal; flat++)
-        {
-            // Decompose flat into multi-index
-            int remaining = flat;
-            for (int d = 0; d < newShape.Count; d++)
-            {
-                newIdx[d] = remaining / newStrides[d];
-                remaining %= newStrides[d];
-            }
-
-            // Map to old index (skip the new axis)
-            int oldFlat = 0;
-            int oldDim = 0;
-            for (int d = 0; d < newShape.Count; d++)
-            {
-                if (d == axis)
-                    continue;
-                oldFlat += newIdx[d] * oldStrides[oldDim];
-                oldDim++;
-            }
-
-            result[flat] = data[oldFlat];
-        }
-
+        var result = new double[TensorShape.Length([.. shape, nNew], nameof(ExtrudeTensor))];
+        int lead = TensorShape.Length(shape[..axis], nameof(ExtrudeTensor));
+        int trail = data.Length / lead;
+        for (int i = 0; i < lead; i++)
+            for (int k = 0; k < nNew; k++)
+                Array.Copy(data, i * trail, result, (i * nNew + k) * trail, trail);
         return result;
     }
 
@@ -123,18 +86,5 @@ internal static class ExtrudeSlice
         return exactIndex >= 0
             ? BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIndex)
             : BarycentricKernel.TensordotVector(data, shape, axis, basis!);
-    }
-
-    private static int[] ComputeStrides(int[] shape)
-    {
-        int[] strides = new int[shape.Length];
-        if (shape.Length == 0) return strides;
-        strides[shape.Length - 1] = 1;
-        for (int i = shape.Length - 2; i >= 0; i--)
-            strides[i] = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(shape.Skip(i + 1), nameof(ComputeStrides)),
-                nameof(ComputeStrides),
-                shape.Skip(i + 1));
-        return strides;
     }
 }

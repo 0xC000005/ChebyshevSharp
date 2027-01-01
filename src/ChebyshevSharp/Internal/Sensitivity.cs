@@ -29,61 +29,6 @@ internal static class Sensitivity
         return variance <= scale * RelativeVarianceNoiseFloor;
     }
 
-    private static void AddWeightedCoreContraction(
-        double[,] source,
-        TensorTrainKernel.TtCore core,
-        double[] weights,
-        int startDegree,
-        int endDegreeExclusive,
-        double[,] target)
-    {
-        int rL = core.RLeft, rR = core.RRight;
-        for (int a = 0; a < rR; a++)
-            for (int b = 0; b < rR; b++)
-            {
-                double acc = 0.0;
-                for (int i = 0; i < rL; i++)
-                    for (int j = 0; j < rL; j++)
-                    {
-                        double sij = source[i, j];
-                        if (sij == 0.0) continue;
-                        for (int p = startDegree; p < endDegreeExclusive; p++)
-                            acc += sij * core[i, p, a] * weights[p] * core[j, p, b];
-                    }
-                target[a, b] += acc;
-            }
-    }
-
-    private static double ContractNonconstantWeightedSquared(
-        TensorTrainKernel.TtCore[] cores,
-        double[][] weights)
-    {
-        var zero = new double[1, 1];
-        var nonzero = new double[1, 1];
-        zero[0, 0] = 1.0;
-
-        for (int k = 0; k < cores.Length; k++)
-        {
-            var core = cores[k];
-            var nextZero = new double[core.RRight, core.RRight];
-            var nextNonzero = new double[core.RRight, core.RRight];
-
-            // Still all-zero multi-index: only degree 0 may be selected.
-            AddWeightedCoreContraction(zero, core, weights[k], 0, 1, nextZero);
-
-            // Already nonzero: any degree keeps the path nonconstant.
-            AddWeightedCoreContraction(nonzero, core, weights[k], 0, core.NNodes, nextNonzero);
-
-            // First nonzero degree can occur in this core.
-            AddWeightedCoreContraction(zero, core, weights[k], 1, core.NNodes, nextNonzero);
-
-            zero = nextZero;
-            nonzero = nextNonzero;
-        }
-
-        return nonzero[0, 0];
-    }
-
     /// <summary>Convert flat row-major index → multi-index (one int per dimension).</summary>
     private static int[] UnravelIndex(long flat, int[] shape)
     {
@@ -135,12 +80,8 @@ internal static class Sensitivity
         for (int d = 0; d < nDim; d++)
         {
             int n = shape[d];
-            int outer = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(shape.Take(d), nameof(ChebyshevCoefficientsND)),
-                nameof(ChebyshevCoefficientsND));
-            int inner = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(shape.Skip(d + 1), nameof(ChebyshevCoefficientsND)),
-                nameof(ChebyshevCoefficientsND));
+            int outer = TensorShape.Length(shape.Take(d), nameof(ChebyshevCoefficientsND));
+            int inner = TensorShape.Length(shape.Skip(d + 1), nameof(ChebyshevCoefficientsND));
 
             var slice = new double[n];
             for (int o = 0; o < outer; o++)
@@ -175,10 +116,7 @@ internal static class Sensitivity
         double[][] intervalLengths)
     {
         int nDim = pieceShape.Length;
-        int totalPieces = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(pieceShape, nameof(ComputeSobolFromPiecewiseCoeffs)),
-            nameof(ComputeSobolFromPiecewiseCoeffs),
-            pieceShape);
+        int totalPieces = TensorShape.Length(pieceShape, nameof(ComputeSobolFromPiecewiseCoeffs));
 
         if (pieceCoeffs.Length != totalPieces)
             throw new ArgumentException(
@@ -223,10 +161,7 @@ internal static class Sensitivity
 
             int[] coeffShape = pieceCoeffShapes[flatPiece];
             double[] coeffs = pieceCoeffs[flatPiece];
-            int expectedCoeffLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(coeffShape, nameof(ComputeSobolFromPiecewiseCoeffs)),
-                nameof(ComputeSobolFromPiecewiseCoeffs),
-                coeffShape);
+            int expectedCoeffLength = TensorShape.Length(coeffShape, nameof(ComputeSobolFromPiecewiseCoeffs));
             if (coeffs.Length != expectedCoeffLength)
                 throw new ArgumentException(
                     $"pieceCoeffs[{flatPiece}].Length={coeffs.Length} does not match prod(pieceCoeffShapes[{flatPiece}])={expectedCoeffLength}.");
@@ -371,10 +306,7 @@ internal static class Sensitivity
         if (nDim == 1) return 0.0;
 
         int[] complementPieceShape = RemoveDimension(pieceShape, dim);
-        int complementPieceCount = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(complementPieceShape, nameof(ComplementProjectionEnergy)),
-            nameof(ComplementProjectionEnergy),
-            complementPieceShape);
+        int complementPieceCount = TensorShape.Length(complementPieceShape, nameof(ComplementProjectionEnergy));
         var complementCoeffShapes = new int[complementPieceCount][];
         for (int i = 0; i < complementPieceCount; i++)
             complementCoeffShapes[i] = new int[nDim - 1];
@@ -458,15 +390,12 @@ internal static class Sensitivity
         for (int src = 0, dst = 0; src < pieceIndex.Length; src++)
             if (src != removedDim) compIndex[dst++] = pieceIndex[src];
 
-        return TensorShape.RequireArrayLength(
-            RavelIndex(compIndex, complementPieceShape),
-            nameof(RavelComplementPiece),
-            complementPieceShape);
+        return checked((int)RavelIndex(compIndex, complementPieceShape));
     }
 
     /// <summary>
     /// Compute first-order and total-order Sobol sensitivity indices directly from
-    /// TT coefficient cores. O(d · n · r²) per dimension — no dense materialization.
+    /// TT coefficient cores. O(d · n · r³), with no dense materialization.
     /// Mirrors PyChebyshev <c>_sensitivity.py:_compute_sobol_from_tt_cores</c>.
     /// </summary>
     /// <param name="cores">
@@ -481,173 +410,73 @@ internal static class Sensitivity
     internal static SobolResult ComputeSobolFromTtCores(TensorTrainKernel.TtCore[] cores)
     {
         int d = cores.Length;
-
-        // Per-dim Chebyshev inner-product weights:
-        // w[k][0] = 1,  w[k][p ≥ 1] = 1/2
-        var wFull = new double[d][];
+        // Fold the square root of each Chebyshev norm into the cores, so energies are
+        // plain sums of squares.
+        var right = new TensorTrainKernel.TtCore[d];
         for (int k = 0; k < d; k++)
         {
-            int nk = cores[k].NNodes;
-            wFull[k] = new double[nk];
-            for (int p = 1; p < nk; p++) wFull[k][p] = 0.5;
-            wFull[k][0] = 1.0;
+            var core = cores[k];
+            right[k] = new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, core.RRight);
+            for (int i = 0; i < core.RLeft; i++)
+                for (int p = 0; p < core.NNodes; p++)
+                    for (int a = 0; a < core.RRight; a++)
+                        right[k][i, p, a] = core[i, p, a] * Math.Sqrt(ChebyshevNormSquared(p));
         }
+        // Orthonormal cores on the right keep the energy in the remaining core. Summing
+        // squares there never cancels a large constant, unlike products of Gram matrices.
+        for (int k = d - 1; k > 0; k--)
+            (right[k - 1], right[k]) = TensorTrainKernel.OrthRightCore(right[k - 1], right[k]);
 
-        // ---- constant term c_0 (all-zero multi-index)
-        // v = product of cores[k][:, 0, :] chained left-to-right from [1.0]
-        double[] v = new double[cores[0].RLeft];
-        v[0] = 1.0;
-        for (int k = 0; k < d; k++)
-        {
-            var A = cores[k];
-            int rL = A.RLeft, rR = A.RRight;
-            var vnew = new double[rR];
-            for (int j = 0; j < rR; j++)
-            {
-                double acc = 0.0;
-                for (int i = 0; i < rL; i++) acc += v[i] * A[i, 0, j];
-                vnew[j] = acc;
-            }
-            v = vnew;
-        }
-        double c0 = v[0];  // scalar since rRight of last core == 1
-        double constantWeightedSquared = c0 * c0;
-        double variance = ContractNonconstantWeightedSquared(cores, wFull);
-        double totalWeightedSquared = constantWeightedSquared + variance;
-
-        if (IsNumericalZeroVariance(variance, totalWeightedSquared))
-        {
-            return new SobolResult(new double[d], new double[d], 0.0);
-        }
-
-        // ---- Precompute left partial matrices L[0..d] and right partial matrices R[0..d]
-        // L[0] = [[1]], L[k+1] = einsum("ij,ipa,jpb->ab", L[k], Aw_k, A_k)
-        // R[d] = [[1]], R[k]   = einsum("ab,ipa,jpb->ij", R[k+1], Aw_k, A_k)
-        var L = new double[d + 1][,];
-        L[0] = new double[1, 1];
-        L[0][0, 0] = 1.0;
-        for (int k = 0; k < d; k++)
-        {
-            var A = cores[k];
-            int rL = A.RLeft, nk = A.NNodes, rR = A.RRight;
-            var Lnew = new double[rR, rR];
-            for (int a = 0; a < rR; a++)
-                for (int b = 0; b < rR; b++)
-                {
-                    double acc = 0.0;
-                    for (int i = 0; i < rL; i++)
-                        for (int j = 0; j < rL; j++)
-                        {
-                            double lij = L[k][i, j];
-                            for (int p = 0; p < nk; p++)
-                                acc += lij * A[i, p, a] * wFull[k][p] * A[j, p, b];
-                        }
-                    Lnew[a, b] = acc;
-                }
-            L[k + 1] = Lnew;
-        }
-
-        var R = new double[d + 1][,];
-        R[d] = new double[1, 1];
-        R[d][0, 0] = 1.0;
+        // Chains of degree-zero slices to the right of each axis.
+        var rightConstant = new double[d + 1][];
+        rightConstant[d] = [1.0];
         for (int k = d - 1; k >= 0; k--)
         {
-            var A = cores[k];
-            int rL = A.RLeft, nk = A.NNodes, rR = A.RRight;
-            var Rnew = new double[rL, rL];
-            for (int i = 0; i < rL; i++)
-                for (int j = 0; j < rL; j++)
-                {
-                    double acc = 0.0;
-                    for (int a = 0; a < rR; a++)
-                        for (int b = 0; b < rR; b++)
-                        {
-                            double rab = R[k + 1][a, b];
-                            for (int p = 0; p < nk; p++)
-                                acc += rab * A[i, p, a] * wFull[k][p] * A[j, p, b];
-                        }
-                    Rnew[i, j] = acc;
-                }
-            R[k] = Rnew;
+            rightConstant[k] = new double[right[k].RLeft];
+            for (int i = 0; i < right[k].RLeft; i++)
+                for (int a = 0; a < right[k].RRight; a++)
+                    rightConstant[k][i] += right[k][i, 0, a] * rightConstant[k + 1][a];
         }
 
         var firstOrder = new double[d];
         var totalOrder = new double[d];
-
-        for (int j = 0; j < d; j++)
+        double variance = 0.0;
+        double[] leftConstant = [1.0];
+        var center = right[0];
+        for (int k = 0; k < d; k++)
         {
-            // ---- first-order energy[j]:
-            // alpha_j >= 1 AND alpha_k = 0 for all k != j
-            // left[r_j] = chain cores[k][:,0,:] for k < j (left @ core)
-            var left = new double[cores[j].RLeft];
-            left[0] = 1.0;
-            for (int k = 0; k < j; k++)
+            // Coefficients whose degrees are all zero before axis k.
+            var core = right[k];
+            var nextConstant = new double[core.RRight];
+            for (int p = 0; p < core.NNodes; p++)
             {
-                var A = cores[k];
-                int rL = A.RLeft, rR = A.RRight;
-                var lnew = new double[rR];
-                for (int b = 0; b < rR; b++)
+                double coefficient = 0.0;
+                for (int a = 0; a < core.RRight; a++)
                 {
-                    double acc = 0.0;
-                    for (int i = 0; i < rL; i++) acc += left[i] * A[i, 0, b];
-                    lnew[b] = acc;
+                    double value = 0.0;
+                    for (int i = 0; i < core.RLeft; i++) value += leftConstant[i] * core[i, p, a];
+                    if (p == 0) nextConstant[a] = value;
+                    else variance += value * value;
+                    coefficient += value * rightConstant[k + 1][a];
                 }
-                left = lnew;
+                if (p > 0) firstOrder[k] += coefficient * coefficient;
             }
+            leftConstant = nextConstant;
 
-            // right[r_{j+1}] = chain cores[k][:,0,:] for k > j (core @ right), right-to-left
-            var right = new double[cores[j].RRight];
-            right[0] = 1.0;
-            for (int k = d - 1; k > j; k--)
-            {
-                var A = cores[k];
-                int rL = A.RLeft, rR = A.RRight;
-                var rnew = new double[rL];
-                for (int i = 0; i < rL; i++)
-                {
-                    double acc = 0.0;
-                    for (int b = 0; b < rR; b++) acc += A[i, 0, b] * right[b];
-                    rnew[i] = acc;
-                }
-                right = rnew;
-            }
+            for (int i = 0; i < center.RLeft; i++)
+                for (int p = 1; p < center.NNodes; p++)
+                    for (int a = 0; a < center.RRight; a++)
+                        totalOrder[k] += center[i, p, a] * center[i, p, a];
+            if (k + 1 < d) (_, center) = TensorTrainKernel.OrthLeftCore(center, right[k + 1]);
+        }
 
-            var Gj = cores[j];
-            int rLj = Gj.RLeft, njNodes = Gj.NNodes, rRj = Gj.RRight;
-            double sumSquared = 0.0;
-            for (int m = 1; m < njNodes; m++)  // skip m=0 (constant slice)
-            {
-                // coef_m = left @ G_j[:, m, :] @ right  (scalar)
-                double coefM = 0.0;
-                for (int i = 0; i < rLj; i++)
-                {
-                    double lGi = 0.0;
-                    for (int a = 0; a < rRj; a++) lGi += Gj[i, m, a] * right[a];
-                    coefM += left[i] * lGi;
-                }
-                sumSquared += coefM * coefM;
-            }
-            firstOrder[j] = sumSquared * 0.5 / variance;
-
-            // ---- total-order energy[j]:
-            // sum every weighted coefficient where alpha_j > 0. Computing this
-            // directly avoids cancellation in total - alpha_j_zero for functions
-            // with a large constant offset and tiny but valid sensitivity signal.
-            int rLjj = cores[j].RLeft, rRjj = cores[j].RRight;
-            double sumAlphaJPositive = 0.0;
-            for (int i = 0; i < rLjj; i++)
-                for (int jj = 0; jj < rLjj; jj++)
-                {
-                    double lij = L[j][i, jj];
-                    for (int a = 0; a < rRjj; a++)
-                        for (int b = 0; b < rRjj; b++)
-                        {
-                            double rab = R[j + 1][a, b];
-                            for (int p = 1; p < cores[j].NNodes; p++)
-                                sumAlphaJPositive += lij * cores[j][i, p, a] * wFull[j][p] * cores[j][jj, p, b] * rab;
-                        }
-                }
-            totalOrder[j] = sumAlphaJPositive / variance;
+        double constant = leftConstant[0];
+        if (IsNumericalZeroVariance(variance, constant * constant + variance))
+            return new SobolResult(new double[d], new double[d], 0.0);
+        for (int k = 0; k < d; k++)
+        {
+            firstOrder[k] /= variance;
+            totalOrder[k] /= variance;
         }
 
         return new SobolResult(firstOrder, totalOrder, variance);

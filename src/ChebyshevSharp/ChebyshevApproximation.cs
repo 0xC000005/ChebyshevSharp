@@ -362,10 +362,7 @@ public class ChebyshevApproximation
     /// </summary>
     internal void BuildFixedGrid(bool verbose = true, double[]? sampled = null)
     {
-        int total = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(_nNodes, nameof(BuildFixedGrid)),
-            nameof(BuildFixedGrid),
-            _nNodes);
+        int total = TensorShape.Length(_nNodes, nameof(BuildFixedGrid));
         EnsureGridNodes();
 
         if (verbose)
@@ -700,10 +697,7 @@ public class ChebyshevApproximation
         {
             double maxErrThisDim = 0.0;
             int[] otherShape = _nNodes.Where((_, i) => i != d).ToArray();
-            int otherTotal = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(otherShape, nameof(ErrorEstimatePerDim)),
-                nameof(ErrorEstimatePerDim),
-                otherShape);
+            int otherTotal = TensorShape.Length(otherShape, nameof(ErrorEstimatePerDim));
 
             for (int otherFlat = 0; otherFlat < otherTotal; otherFlat++)
             {
@@ -1088,10 +1082,7 @@ public class ChebyshevApproximation
     {
         ValidateFixedGridArguments(nameof(Nodes), numDimensions, domain, nNodes);
 
-        int totalPoints = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(Nodes)),
-            nameof(Nodes),
-            nNodes);
+        int totalPoints = TensorShape.Length(nNodes, nameof(Nodes));
 
         double[][] nodesPerDim = new double[numDimensions][];
         for (int d = 0; d < numDimensions; d++)
@@ -1143,10 +1134,7 @@ public class ChebyshevApproximation
         ValidateFixedGridArguments(nameof(FromValues), numDimensions, domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
-        int expectedTotal = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(FromValues)),
-            nameof(FromValues),
-            nNodes);
+        int expectedTotal = TensorShape.Length(nNodes, nameof(FromValues));
 
         if (tensorValues.Length != expectedTotal)
             throw new ArgumentException(
@@ -1678,10 +1666,7 @@ public class ChebyshevApproximation
             int rows = _diffMatrices[d].GetLength(0);
             int cols = _diffMatrices[d].GetLength(1);
             // Transpose and flatten in one pass (row-major)
-            int flatLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rows, cols }, nameof(PrecomputeTransposedDiffMatrices)),
-                nameof(PrecomputeTransposedDiffMatrices),
-                new[] { rows, cols });
+            int flatLength = TensorShape.Length([rows, cols], nameof(PrecomputeTransposedDiffMatrices));
             var flat = new double[flatLength];
             for (int i = 0; i < rows; i++)
                 for (int j = 0; j < cols; j++)
@@ -1700,9 +1685,7 @@ public class ChebyshevApproximation
         int[] strides = new int[ndim];
         strides[ndim - 1] = 1;
         for (int i = ndim - 2; i >= 0; i--)
-            strides[i] = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(shape.Skip(i + 1), nameof(Extract1DSlice)),
-                nameof(Extract1DSlice));
+            strides[i] = TensorShape.Length(shape.Skip(i + 1), nameof(Extract1DSlice));
 
         // Decompose otherFlat into multi-index for other dimensions
         int[] otherStrides = new int[otherShape.Length];
@@ -1710,9 +1693,7 @@ public class ChebyshevApproximation
         {
             otherStrides[otherShape.Length - 1] = 1;
             for (int i = otherShape.Length - 2; i >= 0; i--)
-                otherStrides[i] = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(otherShape.Skip(i + 1), nameof(Extract1DSlice)),
-                    nameof(Extract1DSlice));
+                otherStrides[i] = TensorShape.Length(otherShape.Skip(i + 1), nameof(Extract1DSlice));
         }
 
         int baseIdx = 0;
@@ -1738,10 +1719,7 @@ public class ChebyshevApproximation
     {
         int rows = matrix.GetLength(0);
         int cols = matrix.GetLength(1);
-        int flatLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rows, cols }, nameof(Flatten2D)),
-            nameof(Flatten2D),
-            new[] { rows, cols });
+        int flatLength = TensorShape.Length([rows, cols], nameof(Flatten2D));
         double[] flat = new double[flatLength];
         for (int i = 0; i < rows; i++)
             for (int j = 0; j < cols; j++)
@@ -1798,10 +1776,7 @@ public class ChebyshevApproximation
     {
         if (_nNodes.Length != NumDimensions)
             throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
-        return TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(_nNodes, nameof(GetNumEvaluationPoints)),
-            nameof(GetNumEvaluationPoints),
-            _nNodes);
+        return TensorShape.Length(_nNodes, nameof(GetNumEvaluationPoints));
     }
 
     /// <summary>
@@ -1815,10 +1790,7 @@ public class ChebyshevApproximation
 
         int num = GetNumEvaluationPoints();
         int ndim = NumDimensions;
-        int coordinateCount = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { num, ndim }, nameof(GetEvaluationPoints)),
-            nameof(GetEvaluationPoints),
-            new[] { num, ndim });
+        int coordinateCount = TensorShape.Length([num, ndim], nameof(GetEvaluationPoints));
         EnsureGridNodes();
         var points = new double[coordinateCount];
         var indices = new int[ndim];
@@ -1863,10 +1835,7 @@ public class ChebyshevApproximation
             throw new InvalidOperationException(
                 "interpolant is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
 
-        int expected = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(_nNodes, nameof(SetOriginalFunctionValues)),
-            nameof(SetOriginalFunctionValues),
-            _nNodes);
+        int expected = TensorShape.Length(_nNodes, nameof(SetOriginalFunctionValues));
         if (values.Length != expected)
             throw new ArgumentException(
                 $"values has {values.Length} entries, expected {expected} for nNodes=[{string.Join(",", _nNodes)}]");

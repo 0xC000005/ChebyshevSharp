@@ -10,7 +10,7 @@ internal static class TensorTrainAlgebra
 {
     /// <summary>
     /// Frobenius inner product of two TTs' Chebyshev coefficient tensors.
-    /// Computes Σ_{i_1,…,i_d} C_a[i] * C_b[i] in O(d * n * r_a^2 * r_b^2).
+    /// Computes Σ_{i_1,…,i_d} C_a[i] * C_b[i] in O(d * n * r^3).
     /// Mirrors Python's <c>ChebyshevTT.inner_product</c> (tensor_train.py:1431).
     /// </summary>
     /// <param name="coresA">Coefficient cores of the first TT.</param>
@@ -20,46 +20,28 @@ internal static class TensorTrainAlgebra
         TensorTrainKernel.TtCore[] coresA,
         TensorTrainKernel.TtCore[] coresB)
     {
-        int d = coresA.Length;
-        // M starts as 1x1 identity: shape (rA_0, rB_0) = (1, 1).
-        int rAcur = 1, rBcur = 1;
-        double[] M = { 1.0 };
-
-        for (int k = 0; k < d; k++)
+        double[] environment = [1.0];
+        for (int k = 0; k < coresA.Length; k++)
         {
-            var A = coresA[k];   // (rA_left, n, rA_right)
-            var B = coresB[k];   // (rB_left, n, rB_right)
-            int n = A.NNodes;
-            int rAr = A.RRight, rBr = B.RRight;
-
-            // newM[a, b] = sum_{i, j, p} M[i, j] * A[i, p, a] * B[j, p, b]
-            int newMLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rAr, rBr }, nameof(InnerProductCores)),
-                nameof(InnerProductCores),
-                new[] { rAr, rBr });
-            var newM = new double[newMLength];
-            for (int a = 0; a < rAr; a++)
-                for (int b = 0; b < rBr; b++)
+            // next[a, b] = Σ environment[i, j] * A[i, p, a] * B[j, p, b], contracting B first.
+            var (A, B) = (coresA[k], coresB[k]);
+            int rB = B.RRight;
+            var next = new double[TensorShape.Length([A.RRight, rB], nameof(InnerProductCores))];
+            var row = new double[rB];
+            for (int i = 0; i < A.RLeft; i++)
+                for (int p = 0; p < A.NNodes; p++)
                 {
-                    double s = 0;
-                    for (int i = 0; i < rAcur; i++)
-                        for (int j = 0; j < rBcur; j++)
-                        {
-                            double mij = M[i * rBcur + j];
-                            if (mij == 0) continue;
-                            for (int p = 0; p < n; p++)
-                                s += mij * A[i, p, a] * B[j, p, b];
-                        }
-                    newM[a * rBr + b] = s;
+                    Array.Clear(row);
+                    for (int j = 0; j < B.RLeft; j++)
+                        for (int b = 0; b < rB; b++)
+                            row[b] += environment[i * B.RLeft + j] * B[j, p, b];
+                    for (int a = 0; a < A.RRight; a++)
+                        for (int b = 0; b < rB; b++)
+                            next[a * rB + b] += A[i, p, a] * row[b];
                 }
-
-            M = newM;
-            rAcur = rAr;
-            rBcur = rBr;
+            environment = next;
         }
-
-        // M is (1, 1) at the end since rA_d = rB_d = 1.
-        return M[0];
+        return environment[0];
     }
 
     /// <summary>
@@ -200,10 +182,7 @@ internal static class TensorTrainAlgebra
         {
             int rL = result[k].RLeft, n = result[k].NNodes, rR = result[k].RRight;
             // Reshape (rL, n*rR), QR of transpose
-            int rows = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { n, rR }, nameof(RoundCores)),
-                nameof(RoundCores),
-                new[] { n, rR });
+            int rows = TensorShape.Length([n, rR], nameof(RoundCores));
             var Mt = new double[rows, rL];
             for (int i = 0; i < rL; i++)
                 for (int j = 0; j < n; j++)
@@ -314,10 +293,7 @@ internal static class TensorTrainAlgebra
 
         // Form joint M[rL, nA, nB, rR] = Σ_rM A · B
         // M is stored row-major: M[l, a, b, r] at index ((l * nA + a) * nB + b) * rR + r
-        int jointLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rL, nA, nB, rR }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { rL, nA, nB, rR });
+        int jointLength = TensorShape.Length([rL, nA, nB, rR], nameof(TtSwapAdjacent));
         var M = new double[jointLength];
         for (int l = 0; l < rL; l++)
             for (int a = 0; a < nA; a++)
@@ -331,10 +307,7 @@ internal static class TensorTrainAlgebra
                     }
 
         // Transpose middle axes: Mt[l, b, a, r] = M[l, a, b, r]
-        int transposedLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rL, nB, nA, rR }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { rL, nB, nA, rR });
+        int transposedLength = TensorShape.Length([rL, nB, nA, rR], nameof(TtSwapAdjacent));
         var Mt = new double[transposedLength];
         for (int l = 0; l < rL; l++)
             for (int a = 0; a < nA; a++)
@@ -344,14 +317,8 @@ internal static class TensorTrainAlgebra
                             M[((l * nA + a) * nB + b) * rR + r];
 
         // Reshape to matrix: rows = (rL × nB), cols = (nA × rR)
-        int rows = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rL, nB }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { rL, nB });
-        int cols = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { nA, rR }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { nA, rR });
+        int rows = TensorShape.Length([rL, nB], nameof(TtSwapAdjacent));
+        int cols = TensorShape.Length([nA, rR], nameof(TtSwapAdjacent));
         var matData = new double[rows, cols];
         for (int row = 0; row < rows; row++)
             for (int col = 0; col < cols; col++)
@@ -378,19 +345,13 @@ internal static class TensorTrainAlgebra
         }
 
         // Repack: A' = U * S, shape (rL, nB, keep); B' = Vh, shape (keep, nA, rR).
-        int aNewLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { rL, nB, keep }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { rL, nB, keep });
+        int aNewLength = TensorShape.Length([rL, nB, keep], nameof(TtSwapAdjacent));
         var aNewData = new double[aNewLength];
         for (int row = 0; row < rows; row++)
             for (int k = 0; k < keep; k++)
                 aNewData[row * keep + k] = U[row, k] * S[k];
 
-        int bNewLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { keep, nA, rR }, nameof(TtSwapAdjacent)),
-            nameof(TtSwapAdjacent),
-            new[] { keep, nA, rR });
+        int bNewLength = TensorShape.Length([keep, nA, rR], nameof(TtSwapAdjacent));
         var bNewData = new double[bNewLength];
         for (int k = 0; k < keep; k++)
             for (int col = 0; col < cols; col++)

@@ -347,18 +347,12 @@ public class ChebyshevSlider
                 additionalData: _additionalData,
                 nWorkers: _nWorkers, progress: slideProgress);
             slide.Build(verbose: false);
-            progressOffset = checked(progressOffset + TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(slideNNodes, nameof(Build)),
-                nameof(Build),
-                slideNNodes));
+            progressOffset = checked(progressOffset + TensorShape.Length(slideNNodes, nameof(Build)));
             builtSlides[slideIdx] = slide;
 
             if (verbose)
             {
-                int slideEvals = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(slideNNodes, nameof(Build)),
-                    nameof(Build),
-                    slideNNodes);
+                int slideEvals = TensorShape.Length(slideNNodes, nameof(Build));
                 Console.WriteLine(
                     $"  Slide {slideIdx + 1}/{_partition.Length}: " +
                     $"dims [{string.Join(", ", group)}], {slideEvals:N0} slide-grid evals");
@@ -788,10 +782,7 @@ public class ChebyshevSlider
             foreach (var group in _partition)
             {
                 int[] slideShape = group.Select(d => _nNodes[d]).ToArray();
-                int slideEvals = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(slideShape, nameof(TotalBuildEvals)),
-                    nameof(TotalBuildEvals),
-                    slideShape);
+                int slideEvals = TensorShape.Length(slideShape, nameof(TotalBuildEvals));
                 total = checked(total + slideEvals);
             }
             return TensorShape.RequireArrayLength(total, nameof(TotalBuildEvals));
@@ -990,7 +981,7 @@ public class ChebyshevSlider
         ValidateApproxVectorArray(slide.Weights, slide.NNodes, $"Slides[{slideIndex}].Weights");
         ValidateDiffMatrices(slide.DiffMatrices, slide.DiffMatrixSizes, slide.NNodes, slideIndex);
 
-        int expectedTensorLength = CheckedArrayLengthForInvalidData(slide.NNodes, $"Slides[{slideIndex}].TensorValues");
+        int expectedTensorLength = TensorShape.SavedLength(slide.NNodes, $"Slides[{slideIndex}].TensorValues");
         ValidateFiniteVector(
             slide.TensorValues,
             expectedTensorLength,
@@ -1116,7 +1107,7 @@ public class ChebyshevSlider
                 throw new InvalidDataException(
                     $"{sizeName}[{i}] must equal [{nNodes[i]},{nNodes[i]}], got [{string.Join(",", size)}].");
 
-            int expectedLength = CheckedArrayLengthForInvalidData(size, $"{matrixName}[{i}]");
+            int expectedLength = TensorShape.SavedLength(size, $"{matrixName}[{i}]");
             ValidateFiniteVector(matrices[i], expectedLength, $"{matrixName}[{i}]");
         }
     }
@@ -1144,19 +1135,6 @@ public class ChebyshevSlider
                     throw new InvalidDataException(
                         $"RegisteredDerivativeOrders[{i}][{j}]={orders[j]} exceeds MaxDerivativeOrder {maxDerivativeOrder}.");
             }
-        }
-    }
-
-    private static int CheckedArrayLengthForInvalidData(int[] shape, string name)
-    {
-        try
-        {
-            long product = TensorShape.CheckedProduct(shape, name);
-            return TensorShape.RequireArrayLength(product, name, shape);
-        }
-        catch (Exception ex) when (ex is ArgumentException or OverflowException or ArgumentOutOfRangeException)
-        {
-            throw new InvalidDataException($"{name} shape [{string.Join(",", shape)}] is invalid.", ex);
         }
     }
 
@@ -1684,9 +1662,7 @@ public class ChebyshevSlider
             for (int i = 0; i < _partition.Length; i++)
             {
                 var group = _partition[i];
-                int slideEvals = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(group.Select(d => _nNodes[d]), nameof(ToString)),
-                    nameof(ToString));
+                int slideEvals = TensorShape.Length(group.Select(d => _nNodes[d]), nameof(ToString));
                 lines.Add(
                     $"    [{i}] dims [{string.Join(", ", group)}]: " +
                     $"{slideEvals:N0} slide-grid evals, " +
@@ -1756,10 +1732,7 @@ public class ChebyshevSlider
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
 
         int total = GetNumEvaluationPoints();
-        int coordinateCount = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { total, NumDimensions }, nameof(GetEvaluationPoints)),
-            nameof(GetEvaluationPoints),
-            new[] { total, NumDimensions });
+        int coordinateCount = TensorShape.Length([total, NumDimensions], nameof(GetEvaluationPoints));
         var points = new double[coordinateCount];
         int offset = 0;
 

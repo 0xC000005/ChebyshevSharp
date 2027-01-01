@@ -30,10 +30,7 @@ internal static class TensorTrainKernel
             RLeft = rLeft;
             NNodes = nNodes;
             RRight = rRight;
-            int length = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { rLeft, nNodes, rRight }, nameof(TtCore)),
-                nameof(TtCore),
-                new[] { rLeft, nNodes, rRight });
+            int length = TensorShape.Length([rLeft, nNodes, rRight], nameof(TtCore));
             Data = new double[length];
         }
 
@@ -451,10 +448,7 @@ internal static class TensorTrainKernel
                 int rr = right.GetLength(0);
                 int nk = n[k];
                 int cap = rankCaps[k + 1];
-                int leftRows = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(new[] { rl, nk }, nameof(TtCross)),
-                    nameof(TtCross),
-                    new[] { rl, nk });
+                int leftRows = TensorShape.Length([rl, nk], nameof(TtCross));
 
                 // Build cross matrix C of shape (rl * nk, rr)
                 double[,] C = new double[leftRows, rr];
@@ -542,10 +536,7 @@ internal static class TensorTrainKernel
                 int rr = right.GetLength(0);
                 int nk = n[k];
                 int cap = rankCaps[k];
-                int rightCols = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(new[] { nk, rr }, nameof(TtCross)),
-                    nameof(TtCross),
-                    new[] { nk, rr });
+                int rightCols = TensorShape.Length([nk, rr], nameof(TtCross));
 
                 // Build cross matrix C of shape (rl, nk * rr)
                 double[,] C = new double[rl, rightCols];
@@ -907,14 +898,11 @@ internal static class TensorTrainKernel
     /// QR-orthogonalize core_k from the left; absorb R into core_{k+1}.
     /// Mirror of Python's _orth_left_core (tensor_train.py:695).
     /// </summary>
-    private static (TtCore NewCk, TtCore NewCk1) OrthLeftCore(TtCore coreK, TtCore coreK1)
+    internal static (TtCore NewCk, TtCore NewCk1) OrthLeftCore(TtCore coreK, TtCore coreK1)
     {
         int r0 = coreK.RLeft, n = coreK.NNodes, r1 = coreK.RRight;
         // Unfold (r0, n, r1) → (r0*n, r1) row-major
-        int rows = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { r0, n }, nameof(OrthLeftCore)),
-            nameof(OrthLeftCore),
-            new[] { r0, n });
+        int rows = TensorShape.Length([r0, n], nameof(OrthLeftCore));
         var matrix = new double[rows, r1];
         for (int i = 0; i < r0; i++)
             for (int j = 0; j < n; j++)
@@ -953,15 +941,12 @@ internal static class TensorTrainKernel
     /// Mirror of Python's _orth_right_core (tensor_train.py:717).
     /// Implemented via QR on the transposed unfolding.
     /// </summary>
-    private static (TtCore NewCkm1, TtCore NewCk) OrthRightCore(TtCore coreKm1, TtCore coreK)
+    internal static (TtCore NewCkm1, TtCore NewCk) OrthRightCore(TtCore coreKm1, TtCore coreK)
     {
         int rPrev = coreK.RLeft, n = coreK.NNodes, rNext = coreK.RRight;
         // Unfold core_k as (r_prev, n*r_next), then QR of its transpose gives
         // Qt of shape (n*r_next, k_rank), Rt of shape (k_rank, r_prev).
-        int rows = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { n, rNext }, nameof(OrthRightCore)),
-            nameof(OrthRightCore),
-            new[] { n, rNext });
+        int rows = TensorShape.Length([n, rNext], nameof(OrthRightCore));
         var Mt = new double[rows, rPrev];
         for (int i = 0; i < rPrev; i++)
             for (int j = 0; j < n; j++)
@@ -1048,14 +1033,8 @@ internal static class TensorTrainKernel
             var c = cores[k];
             int rL = c.RLeft, n = c.NNodes, rR = c.RRight;
             // newAcc[(prevProd * n + j), b] = sum_a acc[prevProd, a] * c[a, j, b]
-            int newProd = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { prodN, n }, nameof(ReconstructDense)),
-                nameof(ReconstructDense),
-                new[] { prodN, n });
-            int newLength = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(new[] { newProd, rR }, nameof(ReconstructDense)),
-                nameof(ReconstructDense),
-                new[] { newProd, rR });
+            int newProd = TensorShape.Length([prodN, n], nameof(ReconstructDense));
+            int newLength = TensorShape.Length([newProd, rR], nameof(ReconstructDense));
             var newAcc = new double[newLength];
             for (int p = 0; p < prodN; p++)
                 for (int j = 0; j < n; j++)
@@ -1090,10 +1069,7 @@ internal static class TensorTrainKernel
         double[]? precomputedB = null)
     {
         int d = cores.Length;
-        int total = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(nNodes, nameof(AlsFixedRankSweep)),
-            nameof(AlsFixedRankSweep),
-            nNodes);
+        int total = TensorShape.Length(nNodes, nameof(AlsFixedRankSweep));
 
         // Use precomputed b if provided; otherwise materialise target values.
         double[] b;
@@ -1136,22 +1112,13 @@ internal static class TensorTrainKernel
                     if (k < d - 1) OrthRightSweep(cores, k);
 
                     int rL = cores[k].RLeft, nK = cores[k].NNodes, rR = cores[k].RRight;
-                    int unknowns = TensorShape.RequireArrayLength(
-                        TensorShape.CheckedProduct(new[] { rL, nK, rR }, nameof(AlsFixedRankSweep)),
-                        nameof(AlsFixedRankSweep),
-                        new[] { rL, nK, rR });
+                    int unknowns = TensorShape.Length([rL, nK, rR], nameof(AlsFixedRankSweep));
 
                     // Build A: (total, unknowns).
                     // L_rows[flat, alpha] = product of cores [0..k-1] at idx
                     // R_rows[flat, beta]  = product of cores [k+1..d-1] at idx
-                    int lRowsLength = TensorShape.RequireArrayLength(
-                        TensorShape.CheckedProduct(new[] { total, rL }, nameof(AlsFixedRankSweep)),
-                        nameof(AlsFixedRankSweep),
-                        new[] { total, rL });
-                    int rRowsLength = TensorShape.RequireArrayLength(
-                        TensorShape.CheckedProduct(new[] { total, rR }, nameof(AlsFixedRankSweep)),
-                        nameof(AlsFixedRankSweep),
-                        new[] { total, rR });
+                    int lRowsLength = TensorShape.Length([total, rL], nameof(AlsFixedRankSweep));
+                    int rRowsLength = TensorShape.Length([total, rR], nameof(AlsFixedRankSweep));
                     double[] Lrows = new double[lRowsLength];
                     double[] Rrows = new double[rRowsLength];
                     int[] iks = new int[total];

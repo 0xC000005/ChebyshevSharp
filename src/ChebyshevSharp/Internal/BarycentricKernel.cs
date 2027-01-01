@@ -228,10 +228,7 @@ internal static class BarycentricKernel
     /// </summary>
     internal static unsafe double[] MatmulLastAxisMatrixFlat(double[] data, int leadSize, int lastDim, double[] rhsFlat, int rhsCols)
     {
-        int resultLength = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(new[] { leadSize, rhsCols }, nameof(MatmulLastAxisMatrixFlat)),
-            nameof(MatmulLastAxisMatrixFlat),
-            new[] { leadSize, rhsCols });
+        int resultLength = TensorShape.Length([leadSize, rhsCols], nameof(MatmulLastAxisMatrixFlat));
         double[] result = new double[resultLength];
         fixed (double* pA = data, pB = rhsFlat, pC = result)
         {
@@ -253,22 +250,9 @@ internal static class BarycentricKernel
     /// <returns>New flat tensor with diff matrix applied along the specified axis.</returns>
     internal static double[] MatmulAlongAxis(double[] data, int[] shape, int axis, double[,] diffMatrix)
     {
-        int ndim = shape.Length;
         int n_axis = shape[axis];
-
-        // Compute trailSize = product of dimensions after axis
-        int[] trailingShape = shape.Skip(axis + 1).ToArray();
-        int trailSize = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(trailingShape, nameof(MatmulAlongAxis)),
-            nameof(MatmulAlongAxis),
-            trailingShape);
-
-        // Compute leadSize = product of dimensions before axis
-        int[] leadingShape = shape.Take(axis).ToArray();
-        int leadSize = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(leadingShape, nameof(MatmulAlongAxis)),
-            nameof(MatmulAlongAxis),
-            leadingShape);
+        int trailSize = TensorShape.Length(shape[(axis + 1)..], nameof(MatmulAlongAxis));
+        int leadSize = TensorShape.Length(shape[..axis], nameof(MatmulAlongAxis));
 
         double[] result = new double[data.Length];
 
@@ -295,76 +279,23 @@ internal static class BarycentricKernel
         return result;
     }
 
+    /// <summary>Element counts before and after an axis, with their product checked.</summary>
+    private static (int Lead, int Trail) SplitAxis(int[] shape, int axis, string operation)
+    {
+        TensorShape.Length([.. shape[..axis], .. shape[(axis + 1)..]], operation);
+        return (TensorShape.Length(shape[..axis], operation), TensorShape.Length(shape[(axis + 1)..], operation));
+    }
+
     /// <summary>
     /// Extract a 1-D slice from a flat N-D tensor along a given dimension at a given index.
     /// For indexing: takes all elements where dimension d has a specific index value.
     /// </summary>
     internal static double[] TakeAlongAxis(double[] data, int[] shape, int axis, int index)
     {
-        int ndim = shape.Length;
-        int[] newShape = new int[ndim - 1];
-        for (int i = 0, j = 0; i < ndim; i++)
-        {
-            if (i != axis) newShape[j++] = shape[i];
-        }
-
-        int totalNew = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(newShape, nameof(TakeAlongAxis)),
-            nameof(TakeAlongAxis),
-            newShape);
-
-        double[] result = new double[totalNew];
-
-        // Compute strides for the original tensor
-        int[] strides = new int[ndim];
-        strides[ndim - 1] = 1;
-        for (int i = ndim - 2; i >= 0; i--)
-        {
-            int[] trailingShape = shape.Skip(i + 1).ToArray();
-            strides[i] = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(trailingShape, nameof(TakeAlongAxis)),
-                nameof(TakeAlongAxis),
-                trailingShape);
-        }
-
-        // For each element in the result, compute the corresponding index in the source
-        int[] newStrides = new int[newShape.Length];
-        if (newShape.Length > 0)
-        {
-            newStrides[newShape.Length - 1] = 1;
-            for (int i = newShape.Length - 2; i >= 0; i--)
-            {
-                int[] trailingShape = newShape.Skip(i + 1).ToArray();
-                newStrides[i] = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(trailingShape, nameof(TakeAlongAxis)),
-                    nameof(TakeAlongAxis),
-                    trailingShape);
-            }
-        }
-
-        for (int flatIdx = 0; flatIdx < totalNew; flatIdx++)
-        {
-            // Decompose flatIdx into multi-index in newShape
-            int remaining = flatIdx;
-            int srcIdx = 0;
-            int newDim = 0;
-            for (int d = 0; d < ndim; d++)
-            {
-                if (d == axis)
-                {
-                    srcIdx += index * strides[d];
-                }
-                else
-                {
-                    int coord = remaining / newStrides[newDim];
-                    remaining %= newStrides[newDim];
-                    srcIdx += coord * strides[d];
-                    newDim++;
-                }
-            }
-            result[flatIdx] = data[srcIdx];
-        }
-
+        var (lead, trail) = SplitAxis(shape, axis, nameof(TakeAlongAxis));
+        var result = new double[lead * trail];
+        for (int i = 0; i < lead; i++)
+            Array.Copy(data, (i * shape[axis] + index) * trail, result, i * trail, trail);
         return result;
     }
 
@@ -374,73 +305,12 @@ internal static class BarycentricKernel
     /// </summary>
     internal static double[] TensordotVector(double[] data, int[] shape, int axis, double[] weights)
     {
-        int ndim = shape.Length;
-        int axisLen = shape[axis];
-
-        int[] newShape = new int[ndim - 1];
-        for (int i = 0, j = 0; i < ndim; i++)
-        {
-            if (i != axis) newShape[j++] = shape[i];
-        }
-
-        int totalNew = TensorShape.RequireArrayLength(
-            TensorShape.CheckedProduct(newShape, nameof(TensordotVector)),
-            nameof(TensordotVector),
-            newShape);
-
-        double[] result = new double[totalNew];
-
-        // Compute strides for the original tensor
-        int[] strides = new int[ndim];
-        strides[ndim - 1] = 1;
-        for (int i = ndim - 2; i >= 0; i--)
-        {
-            int[] trailingShape = shape.Skip(i + 1).ToArray();
-            strides[i] = TensorShape.RequireArrayLength(
-                TensorShape.CheckedProduct(trailingShape, nameof(TensordotVector)),
-                nameof(TensordotVector),
-                trailingShape);
-        }
-
-        // Compute strides for the result
-        int[] newStrides = new int[newShape.Length];
-        if (newShape.Length > 0)
-        {
-            newStrides[newShape.Length - 1] = 1;
-            for (int i = newShape.Length - 2; i >= 0; i--)
-            {
-                int[] trailingShape = newShape.Skip(i + 1).ToArray();
-                newStrides[i] = TensorShape.RequireArrayLength(
-                    TensorShape.CheckedProduct(trailingShape, nameof(TensordotVector)),
-                    nameof(TensordotVector),
-                    trailingShape);
-            }
-        }
-
-        int axisStride = strides[axis];
-
-        for (int flatIdx = 0; flatIdx < totalNew; flatIdx++)
-        {
-            // Decompose flatIdx into multi-index in newShape
-            int remaining = flatIdx;
-            int baseIdx = 0;
-            int newDim = 0;
-            for (int d = 0; d < ndim; d++)
-            {
-                if (d == axis)
-                    continue;
-                int coord = remaining / newStrides[newDim];
-                remaining %= newStrides[newDim];
-                baseIdx += coord * strides[d];
-                newDim++;
-            }
-
-            double sum = 0.0;
-            for (int k = 0; k < axisLen; k++)
-                sum += data[baseIdx + k * axisStride] * weights[k];
-            result[flatIdx] = sum;
-        }
-
+        var (lead, trail) = SplitAxis(shape, axis, nameof(TensordotVector));
+        var result = new double[lead * trail];
+        for (int i = 0; i < lead; i++)
+            for (int k = 0; k < weights.Length; k++)
+                for (int j = 0; j < trail; j++)
+                    result[i * trail + j] += data[(i * weights.Length + k) * trail + j] * weights[k];
         return result;
     }
 
