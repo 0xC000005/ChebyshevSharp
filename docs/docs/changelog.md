@@ -78,6 +78,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `ChebyshevSlider` no longer gives wrong values when the function changes the array it is
+  given. The pivot itself could move.
 - `ChebyshevTT.GetEvaluationPoints()` lists points in the same order as `ToDense()` after
   `Reorder()`. Function values sampled on those points gave a wrong model in `FromValues()`.
 - The dynamic-programming examples use state ranges that cover the states they can reach.

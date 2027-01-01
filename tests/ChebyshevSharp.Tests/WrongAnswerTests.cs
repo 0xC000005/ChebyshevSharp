@@ -176,4 +176,14 @@ public class WrongAnswerTests
         for (int i = 0; i < dense.Length; i++)
             Assert.Equal(F(points[(3 * i)..(3 * i + 3)]), dense[i], 1e-10);
     }
+
+    [Fact]
+    public void Slider_pivot_survives_a_function_that_edits_its_argument()
+    {
+        static double F(double[] x, object? _) { x[0] *= 2; return x[0] + x[1]; }
+        var slider = new ChebyshevSlider(F, 2, Cube(2), [6, 6], [[0], [1]], [0.3, 0.2]);
+        slider.Build(verbose: false);
+        Assert.Equal([0.3, 0.2], slider.PivotPoint);
+        Assert.Equal(1.5, slider.Eval([0.5, 0.5], [0, 0]), 1e-14);
+    }
 }

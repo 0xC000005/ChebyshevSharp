@@ -294,7 +294,7 @@ public class ChebyshevSlider
         var sw = Stopwatch.StartNew();
 
         // Evaluate pivot value
-        double pivotValue = Function(_pivotPoint, _additionalData);
+        double pivotValue = Function((double[])_pivotPoint.Clone(), _additionalData);
         ValidateFinitePivotValue(pivotValue);
 
         int totalEvals = TotalBuildEvals;
