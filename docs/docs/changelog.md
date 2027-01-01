@@ -116,6 +116,8 @@ how-to guides, and API reference.
 - **Breaking change.** `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work before the spline is
   built, so you know where to sample for `SetOriginalFunctionValues()`. With automatic node
   counts they throw `InvalidOperationException` until `Build()` has run. The count used to be 0.
+- `ChebyshevApproximation.SetOriginalFunctionValues()` says that the node counts are automatic
+  instead of failing with an index error, and `ToString()` shows `auto` for them before `Build()`.
 - **Breaking change.** `Build()` after `SetOriginalFunctionValues()` throws. It used to replace the supplied values.
 - **Breaking change.** `Load()` raises `InvalidDataException` for every invalid JSON file, on all
   four classes. Damaged JSON raised `JsonException`, and loading another class's file could

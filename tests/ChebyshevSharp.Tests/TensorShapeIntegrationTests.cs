@@ -40,7 +40,7 @@ public class TensorShapeIntegrationTests
         var ex = Assert.Throws<OverflowException>(() =>
             deferred.SetOriginalFunctionValues([0.0]));
 
-        Assert.Contains("SetOriginalFunctionValues", ex.Message);
+        Assert.Contains("GetNumEvaluationPoints", ex.Message);
         Assert.Contains("46341", ex.Message);
     }
 

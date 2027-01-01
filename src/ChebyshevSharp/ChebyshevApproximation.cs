@@ -1299,7 +1299,6 @@ public class ChebyshevApproximation
     public override string ToString()
     {
         bool built = _tensorValues != null;
-        long totalNodes = TensorShape.CheckedProduct(_nNodes, nameof(ToString));
         string status = built ? "built" : "not built";
 
         int maxDisplay = 6;
@@ -1317,7 +1316,9 @@ public class ChebyshevApproximation
 
         var sb = new StringBuilder();
         sb.AppendLine($"ChebyshevApproximation ({NumDimensions}D, {status})");
-        sb.AppendLine($"  Nodes:       {nodesStr} ({totalNodes:N0} total)");
+        sb.AppendLine(_nNodes.Length == NumDimensions
+            ? $"  Nodes:       {nodesStr} ({TensorShape.CheckedProduct(_nNodes, nameof(ToString)):N0} total)"
+            : "  Nodes:       auto");
         sb.AppendLine($"  Domain:      {domainStr}");
 
         if (built)
@@ -1523,7 +1524,7 @@ public class ChebyshevApproximation
     /// <param name="values">Flat C-order tensor of length nNodes[0]*nNodes[1]*...</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
     /// <exception cref="ArgumentException">Thrown when values length does not match the expected product of nNodes.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when the interpolant is already constructed.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the interpolant is already constructed or its node counts are automatic.</exception>
     public void SetOriginalFunctionValues(double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
@@ -1531,7 +1532,7 @@ public class ChebyshevApproximation
             throw new InvalidOperationException(
                 "interpolant is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
 
-        int expected = TensorShape.Length(_nNodes, nameof(SetOriginalFunctionValues));
+        int expected = GetNumEvaluationPoints();
         if (values.Length != expected)
             throw new ArgumentException(
                 $"values has {values.Length} entries, expected {expected} for nNodes=[{string.Join(",", _nNodes)}]");
