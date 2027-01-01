@@ -334,7 +334,7 @@ public class TestFromValuesApprox
     }
 
     [Fact]
-    public void Integrate_Partial_ResultSupportsVectorizedDerivatives()
+    public void Integrate_Partial_ResultSupportsBatchDerivatives()
     {
         static double F(double[] x) => x[0] * x[0] + x[1];
 

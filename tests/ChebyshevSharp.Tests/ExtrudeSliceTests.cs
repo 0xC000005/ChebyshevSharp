@@ -567,7 +567,7 @@ public class TestExtrudeSliceEdgeCases
     }
 
     [Fact]
-    public void Vectorized_eval_batch_extruded()
+    public void Eval_batch_extruded()
     {
         var ct2 = Cheb1D.Extrude((1, new[] { -2.0, 2.0 }, 7));
         double[][] pts =
@@ -582,7 +582,7 @@ public class TestExtrudeSliceEdgeCases
     }
 
     [Fact]
-    public void Vectorized_eval_batch_sliced()
+    public void Eval_batch_sliced()
     {
         var ct1 = Cheb2D.Slice((1, 0.3));
         double[][] pts =
@@ -601,7 +601,7 @@ public class TestExtrudeSliceEdgeCases
     }
 
     [Fact]
-    public void Vectorized_eval_multi_extruded()
+    public void Eval_multi_extruded()
     {
         var ct3 = Cheb2D.Extrude((2, new[] { 0.0, 5.0 }, 9));
         double[] pt = { 0.5, -0.3, 2.5 };
@@ -618,7 +618,7 @@ public class TestExtrudeSliceEdgeCases
     }
 
     [Fact]
-    public void Vectorized_eval_multi_sliced()
+    public void Eval_multi_sliced()
     {
         var ct1 = Cheb2D.Slice((1, 0.4));
         int[][] derivOrders =
