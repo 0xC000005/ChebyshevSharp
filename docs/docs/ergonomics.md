@@ -21,6 +21,10 @@ approx.Build();
 approx.Descriptor = "Black-Scholes 2D, vol=20%";
 ```
 
+A clone keeps the descriptor. Slices, extrusions, integrals, sums and multiples of a dense model,
+spline or slider start without one. Those of a tensor train keep it, and so does `ChebyshevSlider.IntegrateOut`. Give such a
+model its own descriptor if the old one no longer fits.
+
 ## Derivative ID Registry
 
 Stable session-local int per derivative-orders tuple:
