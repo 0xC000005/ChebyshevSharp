@@ -65,6 +65,9 @@ how-to guides, and API reference.
 - `ChebyshevSpline.AutoKnots` scans five lines per dimension when there are two or more
   inputs, and ignores kinks whose position depends on other inputs.
 
+- `FiniteHorizonBellmanSolver` no longer computes derivatives it does not use. A test problem
+  with 65 nodes solved about twice as fast.
+
 ### Removed
 
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full
@@ -75,6 +78,9 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- The dynamic-programming examples use state ranges that cover the states they can reach.
+  The stochastic-growth example printed wrong values and actions. Both now print exact
+  values too, and the API reference says what happens outside the range.
 - The American-option example compares every method on the same exercise dates and splits
   its integrals at the exercise boundary, so Gamma converges there. Its page is rewritten.
 - `ChebyshevTT.WithAutoOrder` could return a smaller model that had missed the tolerance

@@ -43,15 +43,6 @@ $$
 \pi_i(x)=\arg\max_a Q_i(x,a).
 $$
 
-This follows the same documentation style used by numerical economics and
-portfolio libraries: define problem primitives first, then show concrete
-examples. QuantEcon describes dynamic-programming solvers in terms of value
-functions, policies, algorithms, and solve results. CVXPortfolio separates
-portfolio policies, objective terms, constraints, and simulators. PyPortfolioOpt
-separates expected-return models, risk models, objectives, and optimizers. The
-same separation is useful here: ChebyshevSharp should expose the Bellman
-collocation machinery independently from any single finance product.
-
 ## Current API
 
 The main types live in `ChebyshevSharp.DynamicProgramming`.
@@ -113,16 +104,16 @@ The runnable code is:
 dotnet run --project examples/ContinuousStateDynamicProgramming/ContinuousStateDynamicProgramming.csproj
 ```
 
-Representative output:
+Output, with the exact value beside each result:
 
 ```text
 Continuous-state DP: dynamic asset allocation
-Wealth | value | action | dV/dWealth
-  50.0 |  7.60083 | risky    |   0.075610
- 100.0 | 10.74943 | risky    |   0.053848
- 150.0 | 13.16192 | risky    |   0.043399
- 200.0 | 15.08648 | risky    |   0.031351
-Build evaluations: 279
+Wealth | value | exact value | action | dV/dWealth
+   50.0 |  7.60048 |  7.60052 | risky    |  0.07608
+  100.0 | 10.74898 | 10.74876 | risky    |  0.05377
+  150.0 | 13.16427 | 13.16449 | risky    |  0.04389
+  200.0 | 15.20122 | 15.20104 | risky    |  0.03802
+Build evaluations: 549
 ```
 
 This is the general dynamic-allocation pattern: state, action grid, transition
@@ -159,16 +150,41 @@ The same example command prints:
 
 ```text
 Continuous-state DP: stochastic growth
-Capital | value | action | dV/dCapital
-    1.0 | -1.36661 | save-20  |    0.350000
-    2.0 | -1.12401 | save-20  |    0.175000
-    4.0 | -0.88141 | save-20  |    0.087500
-    6.0 | -0.73949 | save-20  |    0.058333
-Build evaluations: 396
+Capital | value | exact value | action | dV/dCapital
+    1.0 | -2.62726 | -2.62727 | save-40  |  0.51901
+    2.0 | -2.26750 | -2.26750 | save-40  |  0.25952
+    4.0 | -1.90773 | -1.90773 | save-40  |  0.12976
+    6.0 | -1.69728 | -1.69728 | save-40  |  0.08651
+Build evaluations: 780
 ```
 
 The purpose is not to be a full economic model. The point is to show that the
 same Chebyshev Bellman API is not tied to option exercise.
+
+## Choose the State Range
+
+The range must cover the states your transitions can reach, not only the states you want
+to query. Outside the range, `nextValue` returns the value at the nearest edge without
+a warning. Every state beyond that edge then looks equally good.
+
+The growth example shows how much this matters. From capital 1, the next capital is
+between 0.18 and 0.66. If the range starts at 0.5 instead of 0.05, the solver returns
+`-1.36661` and `save-20`. The right answer is `-2.62727` and `save-40`.
+
+Sometimes no range can hold every next state. In the allocation example, wealth near the
+top of the range can always grow past it. The cut-off value puts a kink in the value
+function, and a single polynomial spreads that error over the whole range. This is why
+the allocation results are off in the fourth decimal, even at wealth 50. Adding nodes
+helps only slowly.
+
+If you know how the value behaves beyond the range, continue it there inside
+`ActionValue`. In the allocation example, continuing it in proportion to \(\sqrt{W}\)
+makes the same 61 nodes accurate to about `1e-8`. Otherwise, extend the range well beyond
+the states you query and check that the answers stop changing when you widen it again.
+
+With few steps and outcomes you can also compare with the exact value, as `ExactValue` in
+the example does. It follows every action and outcome, so its cost grows exponentially
+with the number of steps.
 
 ## Example 3: American Option Optimal Stopping
 
@@ -215,9 +231,8 @@ For any continuous-state Bellman model:
    discretization when available.
 5. Inspect derivatives only on smooth active branches; derivative jumps can
    occur where the optimal action changes.
-6. Treat state-domain edges carefully. The solver clamps internal next-state
-   lookups to the fitted domain, while public model evaluation rejects states
-   outside the domain.
+6. Widen the state range and confirm the answers don't change. See
+   [Choose the state range](#choose-the-state-range).
 
 ## Current Limits
 

@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\examples\FixedRateBondSurrogate\FixedRateBondSurrogate.csproj" />
     <ProjectReference Include="..\..\examples\CallableBondSurrogate\CallableBondSurrogate.csproj" />
     <ProjectReference Include="..\..\examples\AmericanOptionDynamicChebyshev\AmericanOptionDynamicChebyshev.csproj" />
+    <ProjectReference Include="..\..\examples\ContinuousStateDynamicProgramming\ContinuousStateDynamicProgramming.csproj" />
   </ItemGroup>
 
   <ItemGroup>

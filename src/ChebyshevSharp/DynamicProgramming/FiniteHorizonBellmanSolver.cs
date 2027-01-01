@@ -34,11 +34,7 @@ public sealed class FiniteHorizonBellmanSolver
 
             var stepSolution = new FiniteHorizonBellmanStepSolution(step, actionApproximations);
             stepSolutions[step] = stepSolution;
-            nextValue = state =>
-            {
-                double boundedState = Math.Clamp(state, problem.StateLower, problem.StateUpper);
-                return stepSolution.Evaluate(boundedState, problem.StateLower, problem.StateUpper).Value;
-            };
+            nextValue = state => stepSolution.Best(Math.Clamp(state, problem.StateLower, problem.StateUpper)).Value;
         }
 
         return new FiniteHorizonBellmanModel(

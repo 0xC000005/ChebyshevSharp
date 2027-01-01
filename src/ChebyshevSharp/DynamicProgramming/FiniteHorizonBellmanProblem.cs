@@ -66,6 +66,11 @@ public sealed class FiniteHorizonBellmanProblem
     public Func<double, double> TerminalValue { get; }
 
     /// <summary>Action-value callback used during backward induction.</summary>
+    /// <remarks>
+    /// Before the last step, the next-step value function returns its value at the nearest bound
+    /// for a state outside [<see cref="StateLower"/>, <see cref="StateUpper"/>]. Choose bounds that
+    /// cover the states the transition can reach, or values and actions can be wrong.
+    /// </remarks>
     public Func<BellmanStepContext, double, BellmanAction, Func<double, double>, double> ActionValue { get; }
 
     /// <summary>Maximum derivative order requested from each Chebyshev action-value branch. Must be at least 2.</summary>

@@ -1,4 +1,5 @@
 using ChebyshevSharp.DynamicProgramming;
+using Example = ContinuousStateDynamicProgramming.Program;
 
 namespace ChebyshevSharp.Tests.DynamicProgramming;
 
@@ -32,91 +33,41 @@ public sealed class FiniteHorizonBellmanSolverTests
         Assert.Equal(2, model.StepSolutions[0].ActionValues.Count);
     }
 
-    [Fact]
-    public void Solver_reuses_value_function_for_dynamic_asset_allocation_grid()
+    // With square-root utility each action scales the value by a fixed factor, so the exact
+    // answer is factor^3 * sqrt(wealth), using the all-risky factor because it is the largest.
+    [Theory]
+    [InlineData(50.0)]
+    [InlineData(100.0)]
+    [InlineData(200.0)]
+    public void Asset_allocation_matches_the_closed_form(double wealth)
     {
-        BellmanAction[] allocations =
-        [
-            new(0, "cash", 0.0),
-            new(1, "balanced", 0.5),
-            new(2, "risky", 1.0),
-        ];
-        double[] riskyReturns = [-0.10, 0.18];
-        double[] probabilities = [0.45, 0.55];
-        const double riskFreeReturn = 0.02;
-
-        var problem = new FiniteHorizonBellmanProblem(
-            StepCount: 3,
-            StateLower: 25.0,
-            StateUpper: 250.0,
-            StateNodeCount: 31,
-            Actions: allocations,
-            TerminalValue: Math.Sqrt,
-            ActionValue: (context, wealth, action, nextValue) =>
-            {
-                double riskyWeight = action.Value;
-                double expected = 0.0;
-                for (int i = 0; i < riskyReturns.Length; i++)
-                {
-                    double grossReturn = (1.0 - riskyWeight) * (1.0 + riskFreeReturn)
-                        + riskyWeight * (1.0 + riskyReturns[i]);
-                    expected += probabilities[i] * nextValue(wealth * grossReturn);
-                }
-
-                return expected;
-            });
+        FiniteHorizonBellmanProblem problem = Example.AssetAllocation();
+        double factor = 0.45 * Math.Sqrt(0.90) + 0.55 * Math.Sqrt(1.18);
+        double exact = Math.Pow(factor, 3) * Math.Sqrt(wealth);
 
         FiniteHorizonBellmanModel model = new FiniteHorizonBellmanSolver().Solve(problem);
-        BellmanEvaluation lowWealth = model.Evaluate(80.0);
-        BellmanEvaluation highWealth = model.Evaluate(160.0);
+        BellmanEvaluation evaluation = model.Evaluate(wealth);
 
-        Assert.True(highWealth.Value > lowWealth.Value);
-        Assert.Contains(highWealth.Action.Name, new[] { "cash", "balanced", "risky" });
-        Assert.True(double.IsFinite(highWealth.FirstDerivative));
-        Assert.Equal(3 * allocations.Length * 31, model.BuildEvaluations);
+        Assert.Equal(exact, evaluation.Value, 5e-4);
+        Assert.Equal(0.5 * exact / wealth, evaluation.FirstDerivative, 2e-4);
+        Assert.Equal("risky", evaluation.Action.Name);
+        Assert.Equal(3 * 3 * 61, model.BuildEvaluations);
     }
 
-    [Fact]
-    public void Solver_handles_stochastic_growth_with_savings_action_grid()
+    [Theory]
+    [InlineData(1.0, -2.627265)]
+    [InlineData(2.0, -2.267503)]
+    [InlineData(4.0, -1.907733)]
+    [InlineData(6.0, -1.697278)]
+    public void Stochastic_growth_matches_the_exact_value_and_action(double capital, double exact)
     {
-        BellmanAction[] savingsRates =
-        [
-            new(0, "save-20", 0.20),
-            new(1, "save-40", 0.40),
-            new(2, "save-60", 0.60),
-        ];
-        double[] productivityShocks = [0.9, 1.1];
-        const double beta = 0.95;
-        const double alpha = 0.35;
+        FiniteHorizonBellmanProblem problem = Example.StochasticGrowth();
 
-        var problem = new FiniteHorizonBellmanProblem(
-            StepCount: 4,
-            StateLower: 0.5,
-            StateUpper: 8.0,
-            StateNodeCount: 33,
-            Actions: savingsRates,
-            TerminalValue: capital => Math.Log(1.0 + capital),
-            ActionValue: (context, capital, action, nextValue) =>
-            {
-                double output = Math.Pow(capital, alpha);
-                double savings = action.Value * output;
-                double consumption = Math.Max(output - savings, 1e-12);
-                double expectedNext = 0.0;
-                foreach (double shock in productivityShocks)
-                {
-                    expectedNext += 0.5 * nextValue(Math.Max(0.05, shock * savings));
-                }
+        BellmanEvaluation evaluation = new FiniteHorizonBellmanSolver().Solve(problem).Evaluate(capital);
 
-                return Math.Log(consumption) + beta * expectedNext;
-            });
-
-        FiniteHorizonBellmanModel model = new FiniteHorizonBellmanSolver().Solve(problem);
-        BellmanEvaluation smallCapital = model.Evaluate(1.0);
-        BellmanEvaluation largeCapital = model.Evaluate(4.0);
-
-        Assert.True(largeCapital.Value > smallCapital.Value);
-        Assert.Contains(largeCapital.Action.Name, new[] { "save-20", "save-40", "save-60" });
-        Assert.True(double.IsFinite(largeCapital.Value));
+        Assert.Equal(exact, Example.ExactValue(problem, capital), 1e-6);
+        Assert.Equal(exact, evaluation.Value, 2e-6);
+        Assert.Equal("save-40", evaluation.Action.Name);
     }
 
     [Fact]
