@@ -84,7 +84,11 @@ jobs:
         run: dotnet build $TEST_PROJECT --no-restore
 
       - name: Run tests
-        run: dotnet test $TEST_PROJECT --no-build --verbosity normal --collect:"XPlat Code Coverage" -- RunConfiguration.DisableParallelization=true
+        # Only the library counts towards coverage. Measuring the example pricers as well makes their tests much slower.
+        run: >-
+          dotnet test $TEST_PROJECT --no-build --verbosity normal --collect:"XPlat Code Coverage" --
+          RunConfiguration.DisableParallelization=true
+          "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[ChebyshevSharp]*"
 
       - name: Upload coverage to Codecov
         if: matrix.version == '10.0'

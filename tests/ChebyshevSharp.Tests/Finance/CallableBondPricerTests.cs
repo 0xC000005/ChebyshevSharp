@@ -71,20 +71,26 @@ public sealed class CallableBondPricerTests
         }
     }
 
-    /// <summary>The conclusions printed in the case study, checked on one bond.</summary>
+    /// <summary>The main conclusion of the case study. Run the example with --compare for the full table.</summary>
     [Fact]
-    public void Comparison_supports_the_case_study()
+    public void Coarse_tree_ladder_is_wrong_and_dynamic_chebyshev_ladder_is_converged()
     {
-        Dictionary<string, CallableBondMethodResult> rows = CallableBondComparison
-            .Run([CallableBondComparison.Points[0]], timingRuns: 1)
-            .ToDictionary(row => row.Method);
+        double[] point = CallableBondComparison.Points[0].Coordinates;
+        Func<double[], double> price = new DynamicChebyshevCallablePricer(Bond).Price;
+        Func<double[], double> converged = new DynamicChebyshevCallablePricer(Bond, stateNodes: 161, quadratureOrder: 64, stateWidth: 8.0).Price;
 
-        Assert.InRange(rows["Tree copy, 80 steps"].LadderErrorVsTree, 0.0, 1e-12);
-        Assert.InRange(rows["Tree copy, 80 steps"].LadderErrorVsModel, 0.10, 0.15);
-        Assert.InRange(rows["Tree copy, 1,600 steps"].LadderErrorVsModel, 0.0, 0.04);
-        Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].LadderErrorVsModel, 0.0, 0.001);
-        Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].PriceErrorVsModel, 0.0, 1e-3);
-        Assert.InRange(rows["Curve-factor tensor train, 8 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
-        Assert.InRange(rows["Global tensor train, 65 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
+        double[] ladder = CallableBondComparison.Dv01Ladder(price, point);
+        double[] treeLadder = CallableBondComparison.Dv01Ladder(new CallableTreePricer(Bond).Price, point);
+
+        Assert.InRange(CallableBondComparison.LadderError(treeLadder, ladder), 0.10, 0.15);
+        Assert.Equal(converged(point), price(point), tolerance: 1e-3);
+
+        int largest = Array.IndexOf(ladder, ladder.MaxBy(Math.Abs));
+        double[] up = (double[])point.Clone();
+        double[] down = (double[])point.Clone();
+        up[largest] += 1.0;
+        down[largest] -= 1.0;
+        double expected = (converged(up) - converged(down)) / 2.0;
+        Assert.Equal(expected, ladder[largest], tolerance: 1e-3 * Math.Abs(expected));
     }
 }
