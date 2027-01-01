@@ -24,7 +24,7 @@ double integral = (double)cheb.Integrate();
 var marginal = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 2 });
 
 // Integrate with sub-interval bounds
-double partial = (double)cheb.Integrate(
+var partial = (ChebyshevApproximation)cheb.Integrate(
     dims: new[] { 0, 1 },
     bounds: new[] { (90.0, 110.0), (0.15, 0.35) }
 );
@@ -86,7 +86,7 @@ Find all roots (zero crossings) of the interpolant along a single dimension usin
 double[] roots = cheb1d.Roots();
 
 // For a multi-dimensional interpolant, fix other dimensions
-double[] roots = cheb3d.Roots(
+double[] rootsAlongSpot = cheb3d.Roots(
     dim: 0,
     fixedDims: new Dictionary<int, double> { { 1, 0.25 }, { 2, 1.0 } }
 );

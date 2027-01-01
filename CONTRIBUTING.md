@@ -43,7 +43,7 @@ a pull request:
 dotnet restore
 dotnet format --verify-no-changes --verbosity minimal
 dotnet build --configuration Release --no-restore
-dotnet test --configuration Release --no-build --verbosity minimal --collect:"XPlat Code Coverage"
+dotnet test --configuration Release --no-build --verbosity minimal --collect:"XPlat Code Coverage" -- RunConfiguration.DisableParallelization=true
 dotnet pack src/ChebyshevSharp --configuration Release --no-build --output artifacts/packages
 docfx docs/docfx.json --warningsAsErrors
 ```

@@ -8,12 +8,6 @@ Install ChebyshevSharp from NuGet:
 dotnet add package ChebyshevSharp
 ```
 
-Or add to your `.csproj`:
-
-```xml
-<PackageReference Include="ChebyshevSharp" Version="0.15.0" />
-```
-
 ChebyshevSharp is fully managed. It needs no native libraries on Windows, Linux or macOS.
 
 ## Quick Start
@@ -78,7 +72,7 @@ double error = cheb.ErrorEstimate();
 Console.WriteLine($"Estimated max error: {error:E2}");
 ```
 
-`ErrorEstimate()` extracts Chebyshev coefficients via DCT-II and uses the larger magnitude of the last two coefficients as a proxy for interpolation error. For well-resolved functions, the actual error is typically smaller than this estimate. If the error is too large, increase the node counts.
+`ErrorEstimate()` extracts Chebyshev coefficients via DCT-II and uses the larger magnitude of the last two coefficients as a proxy for interpolation error. It is usually larger than the actual error once a smooth function is well resolved, but it is not a bound; see [Error Estimation](error-estimation.md). If the error is too large, increase the node counts.
 
 ### 5. Save for later
 
@@ -126,7 +120,7 @@ guide and trade-offs.
 - [Tensor Train Interpolation](tensor-train.md) — high-dimensional approximation with general coupling via ChebyshevTT
 - [Computing Greeks](greeks.md) — analytical derivatives for option Greeks
 - [Calculus](calculus.md) — integration, root-finding, minimization, maximization
-- [Advanced Usage](advanced-usage.md) — batch/multi eval, extrusion, slicing, arithmetic operators
+- [Evaluation Methods](advanced-usage.md) — evaluating many points or several derivatives
 - [Error Estimation](error-estimation.md) — measuring interpolation accuracy via DCT-II
 - [Serialization & Construction](serialization.md) — `Save`, `Load`, `FromValues`, `Nodes`
 - [Performance](performance.md) — how evaluation works, and benchmark results

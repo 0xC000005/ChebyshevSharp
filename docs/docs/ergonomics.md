@@ -1,13 +1,12 @@
 ---
 uid: ergonomics
-title: Ergonomics
+title: Accessors and Metadata
 ---
 
-# Ergonomics
+# Accessors and Metadata
 
-ChebyshevSharp v0.8.0 adds a suite of ergonomic accessors and constructor
-sugar features across all four interpolant classes. This page summarizes the
-new surface.
+This page lists the properties, labels and constructor shortcuts that the four model
+classes share.
 
 ## Descriptors
 

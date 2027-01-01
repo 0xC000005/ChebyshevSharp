@@ -11,8 +11,8 @@ technical details.
 
 - [API Reference](../api/ChebyshevSharp.yml) is generated from the public C# XML
   documentation.
-- [Ergonomics](ergonomics.md) summarizes API design choices and recommended
-  calling patterns.
+- [Accessors and Metadata](ergonomics.md) lists the properties, labels and
+  constructor shortcuts that the model classes share.
 - [Portable Binary Format (.pcb)](binary-format.md) documents the persisted
   approximation format.
 

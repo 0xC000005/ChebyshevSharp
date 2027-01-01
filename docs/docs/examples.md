@@ -320,5 +320,5 @@ adapting the finance-specific American option case study.
 
 Run the examples when changing public workflows, constructor defaults,
 serialization behavior, domain validation, or documentation snippets that show
-first-use code. CI runs the examples in the `Format, Pack, and Docs` job, so a
-PR that breaks the examples should fail before merge.
+first-use code. CI runs five of them. It does not run
+`CallableBondSurrogate` or `AmericanOptionDynamicChebyshev`, but the test suite covers both.

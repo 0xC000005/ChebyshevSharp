@@ -153,7 +153,7 @@ Full documentation is available at **[0xc000005.github.io/ChebyshevSharp](https:
 - [Continuous-State Dynamic Programming](https://0xc000005.github.io/ChebyshevSharp/docs/continuous-state-dynamic-programming.html)
 - [Computing Greeks](https://0xc000005.github.io/ChebyshevSharp/docs/greeks.html)
 - [Chebyshev Algebra](https://0xc000005.github.io/ChebyshevSharp/docs/algebra.html)
-- [Advanced Usage](https://0xc000005.github.io/ChebyshevSharp/docs/advanced-usage.html)
+- [Evaluation Methods](https://0xc000005.github.io/ChebyshevSharp/docs/advanced-usage.html)
 - [Calculus](https://0xc000005.github.io/ChebyshevSharp/docs/calculus.html)
 - [Error Estimation](https://0xc000005.github.io/ChebyshevSharp/docs/error-estimation.html)
 - [Serialization](https://0xc000005.github.io/ChebyshevSharp/docs/serialization.html)

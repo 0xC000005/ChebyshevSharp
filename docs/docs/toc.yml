@@ -6,6 +6,8 @@
       href: introduction.md
     - name: Getting Started
       href: getting-started.md
+    - name: Which Class Should I Use?
+      href: which-class.md
     - name: Examples
       href: examples.md
     - name: Fixed-Rate Bond Case Study
@@ -14,8 +16,6 @@
       href: callable-bond-surrogate.md
     - name: American Option Case Study
       href: american-option-dynamic-chebyshev.md
-    - name: Which Class Should I Use?
-      href: which-class.md
 
 - name: Concepts
   items:
@@ -58,7 +58,7 @@
       href: algebra.md
     - name: Extrusion & Slicing
       href: extrude-slice.md
-    - name: Advanced Usage
+    - name: Evaluation Methods
       href: advanced-usage.md
     - name: Serialization & Construction
       href: serialization.md
@@ -69,7 +69,7 @@
   items:
     - name: Reference Overview
       href: reference.md
-    - name: Ergonomics
+    - name: Accessors and Metadata
       href: ergonomics.md
     - name: Portable Binary Format (.pcb)
       href: binary-format.md

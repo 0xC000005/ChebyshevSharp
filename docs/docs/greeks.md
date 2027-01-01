@@ -79,23 +79,20 @@ double vega  = results[3];
 double rho   = results[4];
 ```
 
-`VectorizedEvalMulti` shares intermediate barycentric weight computation across all
-requested derivative orders, making it significantly faster than calling
-`VectorizedEval` five separate times.
+`VectorizedEvalMulti` computes the interpolation weights once for all requested orders. On
+small grids that saves some time. On this 5-D grid it takes as long as five separate
+`VectorizedEval` calls, so use whichever is clearer.
 
 ## How It Works
 
 1. **At build time**: Pre-compute the spectral differentiation matrix $D$ from the
    Chebyshev node positions. This matrix maps function values at nodes to derivative
    values at those same nodes.
-2. **At query time**: Apply $D$ to the function value tensor before barycentric
-   interpolation. For dimension $k$ with derivative order $m_k$, the tensor is
-   contracted against $D^{m_k}$ along axis $k$.
-3. **For second derivatives**: Apply $D$ twice ($D^2 \mathbf{f}$). This computes
-   second-derivative values at the nodes, which are then interpolated to the query
-   point.
-4. **Interpolate** the resulting derivative values to the query point using the
-   standard barycentric formula.
+2. **At query time**: Compute the barycentric interpolation weights for each dimension.
+   For a derivative of order $m$ in some dimension, multiply that dimension's weights by
+   $D$ from the right, $m$ times.
+3. **Contract** the tensor with these weights, exactly as for a value. The tensor itself is
+   never multiplied by $D$, so a derivative costs about the same as a value.
 
 This provides **exact derivatives of the interpolating polynomial**. Because the
 differentiation matrix computes derivatives of the degree-$n$ polynomial $p(x)$
@@ -119,17 +116,17 @@ compute the $k$-th derivative by applying $D$ repeatedly. If you need third-orde
 derivatives, set it to 3:
 
 ```csharp
-var cheb = new ChebyshevApproximation(
-    function: MyFunction,
+var cubic = new ChebyshevApproximation(
+    function: (x, _) => Math.Sin(x[0] + x[1] * x[2]),
     numDimensions: 3,
     domain: new[] { new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 }, new[] { 0.0, 1.0 } },
     nNodes: new[] { 15, 15, 15 },
     maxDerivativeOrder: 3
 );
-cheb.Build();
+cubic.Build();
 
-// Third derivative is now available
-double d3f = cheb.VectorizedEval(point, new[] { 3, 0, 0 });
+// Third derivative along the first input
+double d3f = cubic.VectorizedEval(new[] { 0.5, 0.5, 0.5 }, new[] { 3, 0, 0 });
 ```
 
 Higher derivative orders require more nodes for accurate results. A practical
@@ -143,19 +140,20 @@ an independent finite-difference check.
 
 ## Accuracy
 
-With 11 nodes per dimension on a 5D Black-Scholes test:
+For the 5-D Black-Scholes call above, with a 2% dividend yield, compared with the closed
+formulas on nine evenly spaced points per dimension, edges included. Each entry is the
+largest error divided by the largest value of that Greek:
 
-| Greek | Max Relative Error |
-|-------|--------------------|
-| Delta | < 0.01% |
-| Gamma | < 0.01% |
-| Vega  | ~1.98% |
-| Rho   | < 0.01% |
+| Nodes per dimension | Price | Delta | Gamma | Vega | Rho |
+|---:|---:|---:|---:|---:|---:|
+| 11 | 0.001% | 0.23% | 7.8% | 0.04% | 0.004% |
+| 13 | 0.0001% | 0.04% | 1.8% | 0.006% | 0.0005% |
+| 15 | 0.00001% | 0.005% | 0.34% | 0.0009% | 0.0001% |
 
-Vega has slightly higher error because the volatility sensitivity involves a product
-of multiple terms in the Black-Scholes formula, but remains well within practical
-tolerance for most applications. Increasing the node count to 13--15 per dimension
-reduces Vega error below 0.1%.
+**Gamma needs the most nodes**, because each derivative magnifies the error. These are worst
+cases. At spot and strike 100, one year and 25% volatility, every Greek is within 0.0002% with
+11 nodes. Where a Greek is almost zero, for example far out of the money, its *relative* error
+can be very large.
 
 > **Tensor Train derivatives.** `ChebyshevTT` differentiates the Chebyshev basis
 > analytically, up to order 2 per dimension, without forming the full tensor.
@@ -169,7 +167,7 @@ reduces Vega error below 0.1%.
 > zero. For example, if dimensions 0--1 form one group and dimensions 2--4 form another,
 > then $\partial^2 V / \partial x_0 \, \partial x_2 = 0$ identically. Only derivatives
 > within the same group are non-trivial. `EvalMulti` is available on sliders for
-> convenience, but it is not the dense `VectorizedEvalMulti` shared-contraction path.
+> convenience, but it evaluates each order separately.
 > See [Sliding Technique](slider.md#derivatives).
 
 ## References
