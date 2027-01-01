@@ -26,7 +26,6 @@ body:
         - Existing API improvement
         - New public API
         - Performance
-        - PyChebyshev parity
         - Unsure
     validations:
       required: true

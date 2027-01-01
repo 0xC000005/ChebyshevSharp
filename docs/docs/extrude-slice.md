@@ -266,10 +266,13 @@ extruding two CTs to a common grid, all standard operators work:
 
 ```csharp
 // Different risk factors
-var ctA = new ChebyshevApproximation(F,
+double ByRate(double[] x) => x[0] * Math.Exp(-x[1]); // spot, rate
+double ByVol(double[] x) => x[0] * x[1];             // spot, vol
+
+var ctA = new ChebyshevApproximation(ByRate,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.01, 0.08 } },
     new[] { 11, 11 });
-var ctB = new ChebyshevApproximation(G,
+var ctB = new ChebyshevApproximation(ByVol,
     new[] { new[] { 80.0, 120.0 }, new[] { 0.15, 0.35 } },
     new[] { 11, 11 });
 ctA.Build();
