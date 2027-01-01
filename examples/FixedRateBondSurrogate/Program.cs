@@ -58,6 +58,15 @@ public static class FixedRateBondExample
         Write("Any bond in the family: 60 rates, coupon and maturity", FixedRateBondComparison.RunAnyBond());
         Write("30-year bonds only: 60 rates and coupon", FixedRateBondComparison.RunThirtyYearBonds());
 
+        output.WriteLine("Price change per basis point of the 10-year rate, 4.5% bond");
+        CashflowBondPricer pricer = FixedRateBondComparison.CreatePricer();
+        foreach (double years in new[] { 9.5, 10.0, 10.5, 11.0, 30.0 })
+        {
+            double[] point = [.. new double[CashflowBondPricer.CurveCount], 0.045, years];
+            output.WriteLine($"{years,4:F1} years {pricer.Risk(point).Dv01[19],10:F4}");
+        }
+
+        output.WriteLine();
         output.WriteLine("Price of the 4.5% bond as its maturity moves by one day");
         output.WriteLine($"{"maturity",-12} {"first payment",14} {"last payment",14} {"price",10}");
         MaturityPrice[] rows =
