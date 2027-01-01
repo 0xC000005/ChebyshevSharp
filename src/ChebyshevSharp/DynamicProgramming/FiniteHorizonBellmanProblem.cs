@@ -70,6 +70,7 @@ public sealed class FiniteHorizonBellmanProblem
     /// Before the last step, the next-step value function returns its value at the nearest bound
     /// for a state outside [<see cref="StateLower"/>, <see cref="StateUpper"/>]. Choose bounds that
     /// cover the states the transition can reach, or values and actions can be wrong.
+    /// <see cref="FiniteHorizonBellmanModel.ClampedLookups"/> counts how often this happened.
     /// </remarks>
     public Func<BellmanStepContext, double, BellmanAction, Func<double, double>, double> ActionValue { get; }
 

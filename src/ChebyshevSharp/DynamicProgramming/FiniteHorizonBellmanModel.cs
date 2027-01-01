@@ -10,12 +10,14 @@ public sealed class FiniteHorizonBellmanModel
         double stateLower,
         double stateUpper,
         IReadOnlyList<FiniteHorizonBellmanStepSolution> stepSolutions,
-        int buildEvaluations)
+        int buildEvaluations,
+        int clampedLookups)
     {
         StateLower = stateLower;
         StateUpper = stateUpper;
         StepSolutions = stepSolutions;
         BuildEvaluations = buildEvaluations;
+        ClampedLookups = clampedLookups;
     }
 
     /// <summary>Lower state-domain bound.</summary>
@@ -29,6 +31,13 @@ public sealed class FiniteHorizonBellmanModel
 
     /// <summary>Total number of function evaluations used to build action-value branches.</summary>
     public int BuildEvaluations { get; }
+
+    /// <summary>
+    /// How many times <see cref="FiniteHorizonBellmanProblem.ActionValue"/> asked for the value of a
+    /// next state outside [<see cref="StateLower"/>, <see cref="StateUpper"/>] and got the value at
+    /// the nearest bound. If it is not 0, widen the range and check that the answers stay the same.
+    /// </summary>
+    public int ClampedLookups { get; }
 
     /// <summary>Evaluate the solved value and selected action at the first step.</summary>
     public BellmanEvaluation Evaluate(double state)

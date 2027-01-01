@@ -70,6 +70,26 @@ public sealed class FiniteHorizonBellmanSolverTests
         Assert.Equal("save-40", evaluation.Action.Name);
     }
 
+    // The last step uses TerminalValue, which has no bounds. The step before it looks up the
+    // solved value once per node, here at 3 nodes.
+    [Theory]
+    [InlineData(0.0, 0)]
+    [InlineData(1.0, 3)]
+    [InlineData(-1.0, 3)]
+    public void Model_counts_lookups_outside_the_state_range(double move, int expected)
+    {
+        var problem = new FiniteHorizonBellmanProblem(
+            StepCount: 2,
+            StateLower: 0.0,
+            StateUpper: 1.0,
+            StateNodeCount: 3,
+            Actions: [new BellmanAction(0, "move")],
+            TerminalValue: state => state,
+            ActionValue: (_, state, _, nextValue) => nextValue(state + move));
+
+        Assert.Equal(expected, new FiniteHorizonBellmanSolver().Solve(problem).ClampedLookups);
+    }
+
     [Fact]
     public void Solver_rejects_invalid_problem_definitions()
     {
