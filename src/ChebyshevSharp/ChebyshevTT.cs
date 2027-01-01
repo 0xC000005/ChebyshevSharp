@@ -1535,7 +1535,11 @@ public class ChebyshevTT
 
         // Short-circuit: reorder to current dim_order is just a clone.
         if (newOrder.SequenceEqual(_dimOrder))
-            return Clone();
+        {
+            var copy = Clone();
+            copy._maxRank = Math.Max(_maxRank, rank);
+            return copy;
+        }
 
         // Bubble-sort current_order directly into newOrder.
         // newOrder is the absolute target: result._dim_order == list(new_order).

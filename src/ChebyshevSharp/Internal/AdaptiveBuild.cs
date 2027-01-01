@@ -7,9 +7,6 @@ namespace ChebyshevSharp.Internal;
 /// </summary>
 internal static class AdaptiveBuild
 {
-    // Chebfun's sampleTest points -0.357998918959666 and 0.036785641195074 on [0, 1].
-    private static readonly double[] Probes = [0.321000540520167, 0.518392820597537];
-
     internal static void ValidateErrorThreshold(double? errorThreshold)
     {
         if (errorThreshold is { } value && (!double.IsFinite(value) || value <= 0.0))
@@ -196,12 +193,14 @@ internal static class AdaptiveBuild
         }
 
         // Nested roots can alias the same mode, and a product of modes can vanish
-        // on every single axis. Check Chebfun's two irregular points as well.
-        for (int shift = 0; shift < 2 && perDim.Max() <= approx.ErrorThreshold; shift++)
+        // on every single axis. Check two points of a golden-ratio
+        // sequence as well. No two coordinates of a point are equal.
+        for (int index = 0; index < 2 && perDim.Max() <= approx.ErrorThreshold; index++)
         {
+            int first = index * current.Length + 1;
             var probe = approx.DomainStorage.Select((b, d) =>
             {
-                double t = Probes[(shift + d) % 2];
+                double t = (first + d) * 0.6180339887498949 % 1;
                 return (1 - t) * b[0] + t * b[1];
             }).ToArray();
             double diff = Residual(probe, approx.EvaluateGrid([probe], progress)[0]);
