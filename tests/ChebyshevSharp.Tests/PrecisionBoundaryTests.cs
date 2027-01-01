@@ -103,7 +103,7 @@ public class PrecisionBoundaryTests
         var s = new ChebyshevSpline(p => p[0] / w, [[0, w]], [8], [[w / 2]]);
         s.Build();
         Assert.Equal(1, w * s.Eval([w / 4], [1]), tolerance: 1e-12);
-        Assert.Equal(0.25, (double)s.Integrate(bounds: [(w / 4, 3 * w / 4)]) / w, tolerance: 1e-12);
+        Assert.Equal(0.25, s.Integrate([(w / 4, 3 * w / 4)]) / w, tolerance: 1e-12);
     }
 
     [Fact]

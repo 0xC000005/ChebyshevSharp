@@ -41,7 +41,7 @@ public class WrongAnswerTests
         spline.Build();
         Assert.Equal(2, spline.Pieces.Select(p => p!.NNodes[0]).Distinct().Count());
 
-        var result = (ChebyshevSpline)spline.Integrate([1], partial ? [(-0.5, 0.25)] : null);
+        var result = partial ? spline.IntegrateOut((1, -0.5, 0.25)) : spline.IntegrateOut(1);
         foreach (double x in new[] { -0.9, 0.1, 0.7 })
             Assert.Equal(Math.Exp(x) * (below + above * Math.Sin(12 * x)), result.Eval([x], [0]), 1e-7);
     }
@@ -53,7 +53,7 @@ public class WrongAnswerTests
             x[2] < 0 ? x[0] + x[1] : Math.Sin(6 * x[0]) * Math.Cos(9 * x[1]);
         var spline = new ChebyshevSpline(F, Cube(3), knots: [[], [], [0.0]], errorThreshold: 1e-7);
         spline.Build();
-        var result = (ChebyshevSpline)spline.Integrate([2]);
+        var result = spline.IntegrateOut(2);
         Assert.Equal(0.3 - 0.4 + Math.Sin(1.8) * Math.Cos(-3.6), result.Eval([0.3, -0.4], [0, 0]), 1e-6);
     }
 
@@ -267,7 +267,7 @@ public class WrongAnswerTests
                     var dense = Dense(F).Slice((1, c));
                     roots = [Dense(F).Roots(0, at), dense.Clone().Roots(), (-dense).Roots(), (dense + 2 * dense).Roots(),
                         Reload(path => dense.Save(path), path => ChebyshevApproximation.Load(path)).Roots(),
-                        ((ChebyshevApproximation)Dense(Odd).Integrate([1])).Roots()];
+                        Dense(Odd).IntegrateOut(1).Roots()];
                     break;
                 case "spline":
                     ChebyshevSpline Spline(Func<double[], double> f)
@@ -279,7 +279,7 @@ public class WrongAnswerTests
                     var spline = Spline(F).Slice((1, c));
                     roots = [Spline(F).Roots(0, at), spline.Roots(), (-spline).Roots(), (spline + 2 * spline).Roots(),
                         Reload(path => spline.Save(path), path => ChebyshevSpline.Load(path)).Roots(),
-                        ((ChebyshevSpline)Spline(Odd).Integrate([1])).Roots()];
+                        Spline(Odd).IntegrateOut(1).Roots()];
                     break;
                 case "tt":
                     ChebyshevTT Train(Func<double[], double> f)
@@ -291,7 +291,7 @@ public class WrongAnswerTests
                     var tt = Train(F).Slice(1, c);
                     roots = [Train(F).Roots(0, at), tt.Clone().Roots(), (-tt).Roots(), (tt + 2 * tt).Roots(),
                         Reload(path => tt.Save(path), ChebyshevTT.Load).Roots(),
-                        ((ChebyshevTT)Train(Odd).Integrate([1])).Roots()];
+                        Train(Odd).IntegrateOut(1).Roots()];
                     break;
                 default:
                     ChebyshevSlider Slider(Func<double[], double> f, params int[][] groups)
@@ -305,8 +305,8 @@ public class WrongAnswerTests
                     roots = [Slider(Separate, [0], [1]).Roots(0, at), Slider(F, [0, 1]).Roots(0, at),
                         slider.Roots(), (-slider).Roots(), (slider + 2 * slider).Roots(),
                         Reload(path => slider.Save(path), ChebyshevSlider.Load).Roots(),
-                        ((ChebyshevSlider)Slider(Odd, [0, 1]).Integrate([1])).Roots(),
-                        ((ChebyshevSlider)Slider(x => size * x[1], [0], [1]).Integrate([1])).Roots()];
+                        Slider(Odd, [0, 1]).IntegrateOut(1).Roots(),
+                        Slider(x => size * x[1], [0], [1]).IntegrateOut(1).Roots()];
                     break;
             }
             Assert.All(roots, Assert.Empty);

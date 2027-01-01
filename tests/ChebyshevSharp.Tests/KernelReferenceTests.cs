@@ -77,7 +77,7 @@ public class KernelReferenceTests
     public void CalculusRejectsAmbiguousOrNonfiniteCoordinates()
     {
         double[][] domain = [[0, 1], [0, 1]];
-        Assert.Throws<ArgumentException>(() => Calculus.NormalizeBounds([0, 1], [(0, 1)], domain));
+        Assert.Throws<ArgumentException>(() => Calculus.AllRanges([(0, 1)], domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(2, 2, null, domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(2, 0, new() { [1] = double.NaN }, domain));
         Assert.Throws<ArgumentException>(() => Calculus.ValidateCalculusArgs(1, 0, new() { [0] = 0 }, [[0, 1]]));

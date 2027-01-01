@@ -290,7 +290,7 @@ public class TtDimOrderClusterTests
 
         // user-frame dim 1 has domain [5, 7]; pass bounds outside it.
         var ex = Assert.Throws<ArgumentException>(() =>
-            reordered.Integrate(dims: new[] { 1 }, bounds: new[] { (0.0, 6.0) }));
+            reordered.IntegrateOut((1, 0.0, 6.0)));
 
         // Error message must reference user-frame dim 1, NOT the storage position
         // (which would be storage_dim = Array.IndexOf([2,0,1], 1) = 2).
@@ -310,7 +310,7 @@ public class TtDimOrderClusterTests
             seed: 42);
 
         // Full integration of x + y over [-1,1]^2 = 0.
-        double result = (double)tt.Integrate();
+        double result = tt.Integrate();
         Assert.Equal(0.0, result, precision: 6);
     }
 
@@ -328,7 +328,7 @@ public class TtDimOrderClusterTests
 
         // ∫ (x + 2y) dx from -1 to 1 = (x²/2 + 2yx) | -1 to 1 = 0 + 4y = 4y.
         // Result is a 1-D TT in dim 1.
-        var partial = tt.Integrate(dims: new[] { 0 });
+        var partial = tt.IntegrateOut(0);
         Assert.NotNull(partial);
         Assert.IsType<ChebyshevTT>(partial);
 

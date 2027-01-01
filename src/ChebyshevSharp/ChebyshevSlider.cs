@@ -494,230 +494,97 @@ public class ChebyshevSlider
     // Integration
     // ------------------------------------------------------------------
 
+    /// <summary>Integrate over every dimension.</summary>
+    /// <returns>The integral over the whole domain.</returns>
+    public double Integrate() => IntegrateAll(Calculus.AllRanges(NumDimensions));
+
+    /// <summary>Integrate over a box inside the domain.</summary>
+    /// <param name="bounds">One pair per dimension, in dimension order.</param>
+    public double Integrate((double lo, double hi)[] bounds) =>
+        IntegrateAll(Calculus.AllRanges(bounds, _domain));
+
+    /// <summary>Integrate out some dimensions over their whole domain.</summary>
+    /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
+    /// <returns>A slider over the remaining dimensions.</returns>
+    public ChebyshevSlider IntegrateOut(params int[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, NumDimensions));
+
+    /// <summary>Integrate out some dimensions, each over a range inside its domain.</summary>
+    /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
+    /// <returns>A slider over the remaining dimensions.</returns>
+    public ChebyshevSlider IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, _domain));
+
+    private double IntegrateAll(SortedDictionary<int, (double Lo, double Hi)?> ranges) => IntegratePivot(ranges).Value;
+
+    private double Volume(IEnumerable<int> dims, SortedDictionary<int, (double Lo, double Hi)?> ranges) =>
+        dims.Aggregate(1.0, (volume, d) =>
+            volume * (ranges[d] is var (lo, hi) ? hi - lo : _domain[d][1] - _domain[d][0]));
+
     /// <summary>
-    /// Integrate the slider approximation over one or more dimensions.
-    /// Uses the closed-form decomposition of the sliding sum:
-    ///   f(x) ≈ pv + Σ_i [s_i(x_{G_i}) - pv]
-    /// Each slide's integral is computed via <see cref="ChebyshevApproximation.Integrate"/>.
+    /// The pivot value of the integral of pv + Σ_i [s_i - pv]: its constant part, and the slides
+    /// that lose every dimension. <c>Error</c> bounds its rounding error.
     /// </summary>
-    /// <param name="dims">Dimensions to integrate out. Null = all (full integration → scalar).</param>
-    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
-    /// <returns>A boxed <c>double</c> when every dim is integrated; otherwise a new <see cref="ChebyshevSlider"/> over surviving dims.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If <paramref name="dims"/> contains out-of-range indices, or <paramref name="bounds"/> are invalid. Duplicate <paramref name="dims"/> entries are silently deduplicated (matches <see cref="ChebyshevApproximation.Integrate"/>).</exception>
-    public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
+    private (double Value, double Error) IntegratePivot(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
         if (!Built)
-            throw new InvalidOperationException("Call Build() before Integrate().");
+            throw new InvalidOperationException("Call Build() before integrating.");
 
-        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
-
-        foreach (int d in sortedDims)
+        double value = PivotValue * Volume(ranges.Keys, ranges);
+        double error = ExtrudeSlice.RoundingLevel * Math.Abs(value);
+        for (int i = 0; i < _partition.Length; i++)
         {
-            if (d < 0 || d >= NumDimensions)
-                throw new ArgumentException(
-                    $"dim {d} out-of-range [0, {NumDimensions - 1}]");
+            int[] group = _partition[i];
+            if (!group.All(ranges.ContainsKey))
+                continue;
+
+            double integral = group.All(d => ranges[d] is null)
+                ? Slides[i].Integrate()
+                : Slides[i].Integrate(group.Select(d => ranges[d] ?? (_domain[d][0], _domain[d][1])).ToArray());
+            double outside = Volume(ranges.Keys.Except(group), ranges);
+            double inside = Volume(group, ranges);
+            value += outside * (integral - PivotValue * inside);
+            double size = inside * Slides[i].TensorValuesStorage!.Max(Math.Abs);
+            error += ExtrudeSlice.RoundingLevel * outside * size;
         }
+        return (value, error);
+    }
 
-        var perDimBounds = Internal.Calculus.NormalizeBounds(sortedDims, bounds, _domain);
-        var dimToIdx = new Dictionary<int, int>();
-        for (int i = 0; i < sortedDims.Length; i++)
-            dimToIdx[sortedDims[i]] = i;
+    private ChebyshevSlider IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
+    {
+        var (pvNew, error) = IntegratePivot(ranges);
+        double shift = pvNew - PivotValue * Volume(ranges.Keys, ranges);
 
-        // Per-dim integration widths.
-        var widths = new Dictionary<int, double>();
-        var boundsForDim = new Dictionary<int, (double lo, double hi)?>();
-        foreach (int d in sortedDims)
-        {
-            var bd = perDimBounds[dimToIdx[d]];
-            double a = _domain[d][0], b = _domain[d][1];
-            if (bd == null)
-            {
-                widths[d] = b - a;
-                boundsForDim[d] = null;
-            }
-            else
-            {
-                widths[d] = bd.Value.hi - bd.Value.lo;
-                boundsForDim[d] = bd;
-            }
-        }
-
-        double volT = 1.0;
-        foreach (int d in sortedDims) volT *= widths[d];
-
-        // Per-slide classification.
-        var slideKinds = new (string kind, int[] kept)[_partition.Length];
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
-        {
-            slideKinds[slideIdx] = Internal.Calculus.SliderPartitionIntersect(
-                _partition[slideIdx], sortedDims);
-        }
-
-        // pv_new accumulator: starts as pv * vol_T (the first term of the sum).
-        double pvNew = PivotValue * volT;
-        double shiftError = ExtrudeSlice.RoundingLevel * Math.Abs(pvNew);
-
-        // For each "full" slide: integrate over its full group with the
-        // appropriate sub-interval bounds, then add contribution to pv_new.
-        // Contribution = vol(T \ G_i) * (I_i - pv * vol(G_i ∩ T))
-        // For "full" slides, vol(G_i ∩ T) is the product of widths over G_i.
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
-        {
-            var (kind, _) = slideKinds[slideIdx];
-            if (kind != "full") continue;
-
-            var slide = Slides[slideIdx];
-            var group = _partition[slideIdx];
-
-            // Local-dim list (always all dims of the slide) with corresponding bounds.
-            int[] localDims = Enumerable.Range(0, group.Length).ToArray();
-            var localBoundsList = new List<(double lo, double hi)>(group.Length);
-            bool allFullDomain = true;
-            for (int gi = 0; gi < group.Length; gi++)
-            {
-                var bd = boundsForDim[group[gi]];
-                if (bd == null)
-                {
-                    // Use full slide-domain for this local dim
-                    localBoundsList.Add((slide.DomainStorage[gi][0], slide.DomainStorage[gi][1]));
-                }
-                else
-                {
-                    localBoundsList.Add(bd.Value);
-                    allFullDomain = false;
-                }
-            }
-
-            double Ii;
-            if (allFullDomain)
-                Ii = (double)slide.Integrate(dims: localDims);
-            else
-                Ii = (double)slide.Integrate(dims: localDims, bounds: localBoundsList.ToArray());
-
-            // vol(T \ G_i) — widths over dims in T but NOT in G_i.
-            double volOutside = 1.0;
-            var groupSet = new HashSet<int>(group);
-            foreach (int d in sortedDims)
-                if (!groupSet.Contains(d)) volOutside *= widths[d];
-
-            // vol(G_i ∩ T) for "full" slides equals product of widths over G_i.
-            double volGroup = 1.0;
-            foreach (int d in group) volGroup *= widths[d];
-
-            pvNew += volOutside * (Ii - PivotValue * volGroup);
-            double size = volGroup * slide.TensorValuesStorage!.Max(Math.Abs);
-            shiftError += ExtrudeSlice.RoundingLevel * volOutside * size;
-        }
-
-        // Full integration: every group classified "full", return scalar.
-        if (sortedDims.Length == NumDimensions)
-            return pvNew;
-
-        // Partial integration: build new slider over surviving dims.
-        // Surviving global dim indices, sorted.
-        int[] survive = Enumerable.Range(0, NumDimensions)
-            .Where(d => !dimToIdx.ContainsKey(d))
-            .ToArray();
-        // global -> new index map
-        var oldToNew = new Dictionary<int, int>();
-        for (int newIdx = 0; newIdx < survive.Length; newIdx++)
-            oldToNew[survive[newIdx]] = newIdx;
-
+        int[] survive = Enumerable.Range(0, NumDimensions).Where(d => !ranges.ContainsKey(d)).ToArray();
         var newPartition = new List<int[]>();
         var newSlides = new List<ChebyshevApproximation>();
-
-        for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
+        for (int i = 0; i < _partition.Length; i++)
         {
-            var (kind, kept) = slideKinds[slideIdx];
-            if (kind == "full") continue; // absorbed into pv_new
+            int[] group = _partition[i];
+            int[] kept = group.Where(d => !ranges.ContainsKey(d)).ToArray();
+            if (kept.Length == 0)
+                continue; // already in the pivot value
 
-            var group = _partition[slideIdx];
-            var slide = Slides[slideIdx];
-
-            ChebyshevApproximation newSlide;
-            int[] newGroup;
-
-            if (kind == "none")
-            {
-                // The slide passes through. Apply the partition-of-unity shift:
-                //   new_tensor = vol_T * tensor + (pv_new - pv * vol_T)
-                double shift = pvNew - PivotValue * volT;
-                var tv = slide.TensorValuesStorage!;
-                var newTensor = new double[tv.Length];
-                for (int j = 0; j < tv.Length; j++)
-                    newTensor[j] = volT * tv[j] + shift;
-                newSlide = ChebyshevApproximation.FromGrid(slide, newTensor);
-                newGroup = group.Select(d => oldToNew[d]).ToArray();
-            }
-            else
-            {
-                // "partial": integrate the group's intersection with T.
-                // Build local indices (within slide) for dims to integrate.
-                var localDimsList = new List<int>();
-                var localBoundsList = new List<(double lo, double hi)>();
-                bool sawAnyExplicitBounds = false;
-                for (int localI = 0; localI < group.Length; localI++)
+            var slide = Slides[i];
+            int[] local = Enumerable.Range(0, group.Length).Where(k => ranges.ContainsKey(group[k])).ToArray();
+            if (local.Any(k => ranges[group[k]] is not null))
+                slide = slide.IntegrateOut(local.Select(k =>
                 {
-                    int gd = group[localI];
-                    if (dimToIdx.ContainsKey(gd))
-                    {
-                        localDimsList.Add(localI);
-                        var bd = boundsForDim[gd];
-                        if (bd == null)
-                        {
-                            // Local-dim full domain.
-                            localBoundsList.Add(
-                                (slide.DomainStorage[localI][0], slide.DomainStorage[localI][1]));
-                        }
-                        else
-                        {
-                            localBoundsList.Add(bd.Value);
-                            sawAnyExplicitBounds = true;
-                        }
-                    }
-                }
+                    var (lo, hi) = ranges[group[k]] ?? (_domain[group[k]][0], _domain[group[k]][1]);
+                    return (k, lo, hi);
+                }).ToArray());
+            else if (local.Length > 0)
+                slide = slide.IntegrateOut(local);
 
-                ChebyshevApproximation reduced;
-                if (!sawAnyExplicitBounds)
-                    reduced = (ChebyshevApproximation)slide.Integrate(
-                        dims: localDimsList.ToArray());
-                else
-                    reduced = (ChebyshevApproximation)slide.Integrate(
-                        dims: localDimsList.ToArray(),
-                        bounds: localBoundsList.ToArray());
-
-                // vol(T \ G_i) — widths over dims in T but NOT in this group.
-                double volOutside = 1.0;
-                var groupSet = new HashSet<int>(group);
-                foreach (int d in sortedDims)
-                    if (!groupSet.Contains(d)) volOutside *= widths[d];
-
-                // Apply unified rule:
-                //   new_tensor = vol_outside * reduced.tensor + (pv_new - pv * vol_T)
-                double shift = pvNew - PivotValue * volT;
-                var rtv = reduced.TensorValuesStorage!;
-                var newTensor = new double[rtv.Length];
-                for (int j = 0; j < rtv.Length; j++)
-                    newTensor[j] = volOutside * rtv[j] + shift;
-                newSlide = ChebyshevApproximation.FromGrid(reduced, newTensor);
-                newGroup = kept.Select(d => oldToNew[d]).ToArray();
-            }
-
-            newPartition.Add(newGroup);
-            newSlides.Add(newSlide);
+            // Every remaining slide must equal the new pivot value at the pivot.
+            double outside = Volume(ranges.Keys.Except(group), ranges);
+            newSlides.Add(ChebyshevApproximation.FromGrid(
+                slide, Array.ConvertAll(slide.TensorValuesStorage!, v => outside * v + shift)));
+            newPartition.Add(kept.Select(d => Array.IndexOf(survive, d)).ToArray());
         }
 
-        pvNew = ClearRounding(newSlides, pvNew, shiftError);
+        pvNew = ClearRounding(newSlides, pvNew, error);
 
-        // Reconstruct slider metadata for surviving dims.
-        // The decomposition is now:
-        //   g(y) = pv_new + Σ_j [tilde_s_j(y_{G'_j}) - pv_new]
-        // We constructed each tilde_s_j so that its tensor satisfies:
-        //   tilde_s_j(y) = scale * source(y) + (pv_new - pv * vol_T)
-        // for "none" (scale = vol_T) and "partial" (scale = vol_outside) slides.
-        // Subtracting pv_new from tilde_s_j gives scale * source(y) - pv * vol_T,
-        // the required contribution of the slide.
         var newDomain = survive.Select(d => (double[])_domain[d].Clone()).ToArray();
         var newNNodes = survive.Select(d => _nNodes[d]).ToArray();
         var newPivotPoint = survive.Select(d => _pivotPoint[d]).ToArray();
@@ -1386,7 +1253,7 @@ public class ChebyshevSlider
 
     /// <summary>
     /// How this slider was made: "load", "clone", or "function" for everything else.
-    /// <see cref="Integrate"/> over some of the axes keeps the label of its source.
+    /// <see cref="IntegrateOut(int[])"/> keeps the label of its source.
     /// </summary>
     public string GetConstructorType() => _constructorType;
 

@@ -638,142 +638,65 @@ public class ChebyshevTT
     // Integration
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Integrate the TT-approximated function over selected dimensions.
-    /// Per-dim Fejér-1 quadrature is applied to the value-space cores
-    /// (Chebyshev coefficient cores are converted to value cores via
-    /// <see cref="TensorTrainKernel.CoeffCoreToValueCore"/> before contraction).
-    /// </summary>
-    /// <param name="dims">Dimensions to integrate out. Null = all (full integration → scalar).</param>
-    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
-    /// <returns>A boxed <c>double</c> when every dim is integrated; otherwise a new <see cref="ChebyshevTT"/> over surviving dims.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If <paramref name="dims"/> contains out-of-range indices, or <paramref name="bounds"/> are invalid. Duplicate <paramref name="dims"/> entries are silently deduplicated (matches <see cref="ChebyshevApproximation.Integrate"/>).</exception>
-    public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
+    /// <summary>Integrate over every dimension.</summary>
+    /// <returns>The integral over the whole domain.</returns>
+    public double Integrate() => IntegrateAll(Calculus.AllRanges(_numDimensions));
+
+    /// <summary>Integrate over a box inside the domain.</summary>
+    /// <param name="bounds">One pair per dimension, in dimension order.</param>
+    public double Integrate((double lo, double hi)[] bounds) =>
+        IntegrateAll(Calculus.AllRanges(bounds, UserFrameDomain()));
+
+    /// <summary>Integrate out some dimensions over their whole domain.</summary>
+    /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
+    /// <returns>A tensor train over the remaining dimensions.</returns>
+    public ChebyshevTT IntegrateOut(params int[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, _numDimensions));
+
+    /// <summary>Integrate out some dimensions, each over a range inside its domain.</summary>
+    /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
+    /// <returns>A tensor train over the remaining dimensions.</returns>
+    public ChebyshevTT IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, UserFrameDomain()));
+
+    /// <summary>Quadrature weights by storage position. The ranges use the caller's dimensions.</summary>
+    private SortedDictionary<int, double[]> StorageWeights(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
         CheckBuilt();
-
-        (var sortedUserDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, _numDimensions);
-
-        foreach (int d in sortedUserDims)
+        var weights = new SortedDictionary<int, double[]>();
+        foreach (var (dim, range) in ranges)
         {
-            if (d < 0 || d >= _numDimensions)
-                throw new ArgumentException(
-                    $"dim {d} out-of-range [0, {_numDimensions - 1}]");
+            int k = Array.IndexOf(_dimOrder, dim);
+            weights[k] = Calculus.IntegrationWeights(_nNodes[k], _domain[k], range);
         }
+        return weights;
+    }
 
-        // Translate user dims to storage positions.
-        // Cores/_domain/_nNodes are all in storage frame after Reorder().
-        // Two distinct arrays are needed:
-        //   - storagePosForBounds: positional with `bounds` (preserves user-sorted order
-        //     so bounds[i] still pairs with the storage position derived from sortedUserDims[i]).
-        //   - sortedStoragePos: storage-position-ascending, used for chain-walk iteration.
-        int[] storagePosForBounds;
-        int[] sortedStoragePos;
-        if (IsIdentityDimOrder())
+    private double IntegrateAll(SortedDictionary<int, (double Lo, double Hi)?> ranges)
+    {
+        double[,]? result = null;
+        foreach (var (k, w) in StorageWeights(ranges))
         {
-            storagePosForBounds = sortedUserDims;
-            sortedStoragePos = sortedUserDims;
+            var M = Calculus.IntegrateTtAlongDim(TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![k]), w);
+            result = result is null ? M : MatMul(result, M);
         }
-        else
-        {
-            storagePosForBounds = sortedUserDims
-                .Select(ud => Array.IndexOf(_dimOrder, ud))
-                .ToArray();
-            sortedStoragePos = (int[])storagePosForBounds.Clone();
-            Array.Sort(sortedStoragePos);
-        }
+        return result![0, 0];
+    }
 
-        // Pre-validate bounds against user-frame domain so error messages
-        // reference user-frame dim indices (issue #20). The downstream NormalizeBounds
-        // would otherwise report storage-frame indices when _dimOrder is non-identity.
-        if (bounds != null && bounds.Length > 0)
-        {
-            for (int i = 0; i < bounds.Length; i++)
-            {
-                int userDim = sortedUserDims[i];
-                int storageDim = Array.IndexOf(_dimOrder, userDim);
-                double lo = _domain[storageDim][0], hi = _domain[storageDim][1];
-                var bd = bounds[i];
-                if (bd.lo > bd.hi)
-                    throw new ArgumentException($"bounds lo={bd.lo} > hi={bd.hi} for dim {userDim}");
-                if (bd.lo < lo - 1e-14 || bd.hi > hi + 1e-14)
-                    throw new ArgumentException(
-                        $"bounds ({bd.lo}, {bd.hi}) outside domain [{lo}, {hi}] for dim {userDim}");
-            }
-        }
-
-        // Validate bounds against storage-frame domain.
-        // NormalizeBounds is positional with `bounds`, so we pass storagePosForBounds
-        // (NOT sortedStoragePos — re-sorting would break the bounds[i] ↔ dim[i] pairing
-        // when _dimOrder is non-identity).
-        var perDimBounds = Internal.Calculus.NormalizeBounds(storagePosForBounds, bounds, _domain);
-        var storagePosToIdx = new Dictionary<int, int>();
-        for (int i = 0; i < storagePosForBounds.Length; i++)
-            storagePosToIdx[storagePosForBounds[i]] = i;
-
-        // Compute scaled quadrature weights per integrated storage position.
-        // Cores live in coefficient space — convert each integrated core to
-        // value space before applying weights.
-        var weightsPerStorage = new Dictionary<int, double[]>();
-        foreach (int sp in sortedStoragePos)
-        {
-            int n = _nNodes[sp];
-            double a = _domain[sp][0], b = _domain[sp][1];
-            double scale = (b - a) / 2.0;
-            var bd = perDimBounds[storagePosToIdx[sp]];
-            double[] w;
-            if (bd == null)
-            {
-                w = Internal.Calculus.ComputeFejer1Weights(n);
-            }
-            else
-            {
-                double tLo = 2.0 * (bd.Value.lo - a) / (b - a) - 1.0;
-                double tHi = 2.0 * (bd.Value.hi - a) / (b - a) - 1.0;
-                w = Internal.Calculus.ComputeSubIntervalWeights(n, tLo, tHi);
-            }
-            for (int i = 0; i < w.Length; i++) w[i] *= scale;
-            weightsPerStorage[sp] = w;
-        }
-
-        if (sortedStoragePos.Length == _numDimensions)
-        {
-            double[,]? result = null;
-            foreach (int sp in sortedStoragePos)
-            {
-                var M = Internal.Calculus.IntegrateTtAlongDim(
-                    Internal.TensorTrainKernel.CoeffCoreToValueCore(_coeffCores![sp]), weightsPerStorage[sp]);
-                result = result is null ? M : MatMul(result, M);
-            }
-            return result![0, 0];
-        }
-
+    private ChebyshevTT IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
+    {
         // Highest position first, so that the lower positions stay valid.
-        var integratedSet = new HashSet<int>(sortedStoragePos);
+        var weights = StorageWeights(ranges);
         var newCores = _coeffCores!;
-        foreach (int sp in sortedStoragePos.Reverse())
-            newCores = TensorTrainExtrude.ContractCore(newCores, sp, weightsPerStorage[sp]);
+        foreach (var (k, w) in weights.Reverse())
+            newCores = TensorTrainExtrude.ContractCore(newCores, k, w);
 
-        // Construct result TT.
-        int[] keptStoragePositions = Enumerable.Range(0, _numDimensions)
-            .Where(k => !integratedSet.Contains(k))
-            .ToArray();
-        var newDomain = keptStoragePositions.Select(k => (double[])_domain[k].Clone()).ToArray();
-        var newNNodes = keptStoragePositions.Select(k => _nNodes[k]).ToArray();
-
-        // Build result _dimOrder: keptStoragePositions[i] was storage position k,
-        // which holds original dim _dimOrder[k]. Renumber surviving original dims to [0..m-1].
-        var survivingOrigDims = keptStoragePositions.Select(k => _dimOrder[k]).ToArray();
-        // Renumber: sort surviving original dims ascending, assign 0..m-1.
-        var sortedSurvivors = survivingOrigDims.Distinct().OrderBy(d => d).ToArray();
-        var dimIndex = new Dictionary<int, int>();
-        for (int i = 0; i < sortedSurvivors.Length; i++) dimIndex[sortedSurvivors[i]] = i;
-        var newDimOrder = survivingOrigDims.Select(d => dimIndex[d]).ToArray();
-
-        var partialResult = BuildResultFromCores(newCores, newDomain, newNNodes);
-        partialResult._dimOrder = newDimOrder;
-        return partialResult;
+        int[] kept = Enumerable.Range(0, _numDimensions).Where(k => !weights.ContainsKey(k)).ToArray();
+        int[] keptDims = kept.Select(k => _dimOrder[k]).ToArray();
+        var result = BuildResultFromCores(
+            newCores, kept.Select(k => (double[])_domain[k].Clone()).ToArray(), kept.Select(k => _nNodes[k]).ToArray());
+        result._dimOrder = keptDims.Select(d => keptDims.Count(other => other < d)).ToArray();
+        return result;
     }
 
     /// <summary>

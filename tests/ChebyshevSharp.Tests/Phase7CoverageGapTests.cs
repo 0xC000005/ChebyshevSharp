@@ -148,7 +148,7 @@ public class Phase7CoverageGapTests
         tt.Build(seed: 42);
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            tt.Integrate(dims: new[] { 0 }, bounds: new[] { (0.5, -0.5) }));
+            tt.IntegrateOut((0, 0.5, -0.5)));
         // The lo > hi check triggers first; message must mention "dim 0" or "lo=" or "hi="
         Assert.Contains("dim 0", ex.Message);
     }
@@ -156,16 +156,16 @@ public class Phase7CoverageGapTests
     [Fact]
     public void Test_integrate_bounds_length_mismatch_throws()
     {
-        // bounds.Length != dims.Length must throw before reaching domain validation.
+        // One pair of bounds per dimension is needed; it must throw before reaching domain validation.
         Func<double[], double> f = (p) => p[0] + p[1] + p[2];
         var tt = new ChebyshevTT(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 6, 6, 6 }, maxRank: 4, tolerance: 1e-10);
         tt.Build(seed: 42);
 
-        // 2 dims, 1 bound — should throw.
+        // 3 dims, 1 bound — should throw.
         var ex = Assert.Throws<ArgumentException>(() =>
-            tt.Integrate(dims: new[] { 0, 1 }, bounds: new[] { (-0.5, 0.5) }));
+            tt.Integrate(new[] { (-0.5, 0.5) }));
         Assert.Contains("bounds length", ex.Message);
     }
 

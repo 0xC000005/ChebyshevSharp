@@ -311,8 +311,8 @@ public class TestFromValuesApprox
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
-        double ia = (double)a.Integrate();
-        double ib = (double)b.Integrate();
+        double ia = a.Integrate();
+        double ib = b.Integrate();
         Assert.Equal(ia, ib);
     }
 
@@ -324,8 +324,8 @@ public class TestFromValuesApprox
             F, 2, new[] { new[] { -1.0, 1.0 }, new[] { 0.0, 2.0 } }, new[] { 15, 12 });
 
         // Partial integration returns a ChebyshevApproximation
-        var ra = (ChebyshevApproximation)a.Integrate(dims: new[] { 1 });
-        var rb = (ChebyshevApproximation)b.Integrate(dims: new[] { 1 });
+        var ra = a.IntegrateOut(1);
+        var rb = b.IntegrateOut(1);
 
         double[] pt = { 0.3 };
         Assert.Equal(
@@ -343,7 +343,7 @@ public class TestFromValuesApprox
             new[] { 7, 6 });
         cheb.Build();
 
-        var reduced = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 1 });
+        var reduced = cheb.IntegrateOut(1);
 
         double actual = reduced.Eval(new[] { 0.25 }, new[] { 1 });
 
@@ -357,8 +357,8 @@ public class TestFromValuesApprox
         var (a, b) = TestFixtures.BuildBothWaysApprox(
             F, 1, new[] { new[] { 0.0, Math.PI } }, new[] { 20 });
 
-        double ia = (double)a.Integrate(bounds: new[] { (0.0, 1.0) });
-        double ib = (double)b.Integrate(bounds: new[] { (0.0, 1.0) });
+        double ia = a.Integrate(new[] { (0.0, 1.0) });
+        double ib = b.Integrate(new[] { (0.0, 1.0) });
         Assert.Equal(ia, ib);
     }
 

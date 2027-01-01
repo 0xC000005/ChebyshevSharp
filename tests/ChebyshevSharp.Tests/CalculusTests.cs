@@ -98,7 +98,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => 5.0;
         var cheb = new ChebyshevApproximation(f, new[] { new[] { 2.0, 5.0 } }, new[] { 4 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         TestFixtures.AssertClose(15.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -109,7 +109,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         TestFixtures.AssertClose(2.0 / 3.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -120,7 +120,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => x[0] * x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         Assert.True(Math.Abs(result) < 1e-10, $"Expected 0.0, got {result}");
     }
 
@@ -129,7 +129,7 @@ public class TestIntegrateApprox
     {
         // Integral of sin(x) on [0, pi] = 2 (spectral accuracy). Uses fixture.
         var cheb = TestFixtures.CalculusChebSin1D;
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         TestFixtures.AssertClose(2.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -140,7 +140,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => Math.Cos(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         double expected = 2.0 * Math.Sin(1.0);
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -152,7 +152,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         double expected = Math.E - 1.0 / Math.E;
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -165,7 +165,7 @@ public class TestIntegrateApprox
         // int cos(y) dy from -1 to 1 = 2*sin(1).
         // Double integral = 0*2 + 2*2*sin(1) = 4*sin(1).
         var cheb = TestFixtures.CalculusCheb2D;
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         double expected = 4.0 * Math.Sin(1.0);
         TestFixtures.AssertClose(expected, result, rtol: 1e-8, atol: 1e-8);
     }
@@ -175,7 +175,7 @@ public class TestIntegrateApprox
     {
         // Integrate out dim 0 from sin(x)+cos(y): result is 2*cos(y).
         var cheb = TestFixtures.CalculusCheb2D;
-        var result = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 0 });
+        var result = cheb.IntegrateOut(0);
         Assert.IsType<ChebyshevApproximation>(result);
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.7, 0.0, 0.3, 0.9 })
@@ -191,7 +191,7 @@ public class TestIntegrateApprox
     {
         // Integrate out dim 1 from sin(x)+cos(y): result is 2*sin(x) + 2*sin(1).
         var cheb = TestFixtures.CalculusCheb2D;
-        var result = (ChebyshevApproximation)cheb.Integrate(dims: new[] { 1 });
+        var result = cheb.IntegrateOut(1);
         Assert.IsType<ChebyshevApproximation>(result);
         Assert.Equal(1, result.NumDimensions);
         foreach (double x in new[] { -0.7, 0.0, 0.3, 0.9 })
@@ -209,7 +209,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => x[0];
         var cheb = new ChebyshevApproximation(f, new[] { new[] { 2.0, 5.0 } }, new[] { 4 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         TestFixtures.AssertClose(10.5, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -229,7 +229,7 @@ public class TestIntegrateApprox
         static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { 0.0, 2.0 } }, new[] { 15 });
         cheb.Build();
-        var result = (double)cheb.Integrate();
+        var result = cheb.Integrate();
         double expected = Math.Exp(2.0) - Math.Exp(0.0); // e^2 - 1
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -509,7 +509,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => 5.0;
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
+        var result = cheb.Integrate(new[] { (0.0, 1.0) });
         TestFixtures.AssertClose(5.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -520,7 +520,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
+        var result = cheb.Integrate(new[] { (0.0, 1.0) });
         TestFixtures.AssertClose(1.0 / 3.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -532,7 +532,7 @@ public class TestSubIntervalIntegrateApprox
         var cheb = new ChebyshevApproximation(f,
             new[] { new[] { 0.0, 2.0 * Math.PI } }, new[] { 25 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.0, Math.PI) });
+        var result = cheb.Integrate(new[] { (0.0, Math.PI) });
         TestFixtures.AssertClose(2.0, result, rtol: 1e-8, atol: 1e-8);
     }
 
@@ -543,7 +543,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.0, 1.0) });
+        var result = cheb.Integrate(new[] { (0.0, 1.0) });
         double expected = Math.E - 1.0;
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -555,8 +555,8 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         cheb.Build();
-        var noBounds = (double)cheb.Integrate();
-        var withBounds = (double)cheb.Integrate(bounds: new[] { (-1.0, 1.0) });
+        var noBounds = cheb.Integrate();
+        var withBounds = cheb.Integrate(new[] { (-1.0, 1.0) });
         TestFixtures.AssertClose(noBounds, withBounds, rtol: 1e-12, atol: 1e-12);
     }
 
@@ -567,7 +567,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => Math.Exp(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.5, 0.5) });
+        var result = cheb.Integrate(new[] { (0.5, 0.5) });
         Assert.True(Math.Abs(result) < 1e-14, $"Expected 0.0, got {result}");
     }
 
@@ -578,7 +578,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => x[0] * x[0] * x[0] * x[0];
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (-0.5, 0.5) });
+        var result = cheb.Integrate(new[] { (-0.5, 0.5) });
         double expected = 1.0 / 80.0;
         TestFixtures.AssertClose(expected, result, rtol: 1e-12, atol: 1e-12);
     }
@@ -590,9 +590,9 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => Math.Sin(x[0]) * Math.Exp(x[0] / 3.0);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -2.0, 2.0 } }, new[] { 20 });
         cheb.Build();
-        var full = (double)cheb.Integrate();
-        var left = (double)cheb.Integrate(bounds: new[] { (-2.0, 0.5) });
-        var right = (double)cheb.Integrate(bounds: new[] { (0.5, 2.0) });
+        var full = cheb.Integrate();
+        var left = cheb.Integrate(new[] { (-2.0, 0.5) });
+        var right = cheb.Integrate(new[] { (0.5, 2.0) });
         TestFixtures.AssertClose(full, left + right, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -604,8 +604,7 @@ public class TestSubIntervalIntegrateApprox
         var cheb = new ChebyshevApproximation(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 11, 11 });
         cheb.Build();
-        var result = (ChebyshevApproximation)cheb.Integrate(
-            dims: new[] { 0 }, bounds: new[] { (0.0, 1.0) });
+        var result = cheb.IntegrateOut((0, 0.0, 1.0));
         Assert.IsType<ChebyshevApproximation>(result);
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.5, 0.0, 0.7 })
@@ -619,15 +618,14 @@ public class TestSubIntervalIntegrateApprox
     [Fact]
     public void Test_2d_mixed_bounds()
     {
-        // 2D: dims=[0,1], bounds on dim 0 = [0,1], dim 1 = full domain [-1,1].
+        // 2D: bounds on dim 0 = [0,1], dim 1 = full domain [-1,1].
         // int_0^1 x^2 dx * int_{-1}^1 1 dy + int_0^1 1 dx * int_{-1}^1 y^2 dy
         // = (1/3)*2 + 1*(2/3) = 2/3 + 2/3 = 4/3
         static double f(double[] x) => x[0] * x[0] + x[1] * x[1];
         var cheb = new ChebyshevApproximation(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 10, 10 });
         cheb.Build();
-        var result = (double)cheb.Integrate(
-            dims: new[] { 0, 1 }, bounds: new[] { (0.0, 1.0), (-1.0, 1.0) });
+        var result = cheb.Integrate(new[] { (0.0, 1.0), (-1.0, 1.0) });
         double expected = 4.0 / 3.0;
         TestFixtures.AssertClose(expected, result, rtol: 1e-8, atol: 1e-8);
     }
@@ -640,7 +638,7 @@ public class TestSubIntervalIntegrateApprox
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         var ex = Assert.Throws<ArgumentException>(() =>
-            cheb.Integrate(bounds: new[] { (-2.0, 0.5) }));
+            cheb.Integrate(new[] { (-2.0, 0.5) }));
         Assert.Contains("outside domain", ex.Message);
     }
 
@@ -652,7 +650,7 @@ public class TestSubIntervalIntegrateApprox
         cheb.Build();
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            cheb.Integrate(bounds: new[] { (double.NaN, 0.5) }));
+            cheb.Integrate(new[] { (double.NaN, 0.5) }));
         Assert.Contains("finite", ex.Message);
     }
 
@@ -664,7 +662,7 @@ public class TestSubIntervalIntegrateApprox
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -1.0, 1.0 } }, new[] { 5 });
         cheb.Build();
         var ex = Assert.Throws<ArgumentException>(() =>
-            cheb.Integrate(bounds: new[] { (0.5, -0.5) }));
+            cheb.Integrate(new[] { (0.5, -0.5) }));
         Assert.Contains("lo=", ex.Message);
     }
 
@@ -677,7 +675,7 @@ public class TestSubIntervalIntegrateApprox
         static double f(double[] x) => Math.Sin(x[0]) * Math.Sin(x[0]);
         var cheb = new ChebyshevApproximation(f, new[] { new[] { -2.0, 3.0 } }, new[] { 25 });
         cheb.Build();
-        var result = (double)cheb.Integrate(bounds: new[] { (0.5, 2.0) });
+        var result = cheb.Integrate(new[] { (0.5, 2.0) });
         double expected = (2.0 / 2.0 - Math.Sin(4.0) / 4.0) - (0.5 / 2.0 - Math.Sin(1.0) / 4.0);
         TestFixtures.AssertClose(expected, result, rtol: 1e-8, atol: 1e-8);
     }
@@ -685,13 +683,13 @@ public class TestSubIntervalIntegrateApprox
     [Fact]
     public void Test_bounds_length_mismatch_raises()
     {
-        // bounds list length != dims length raises ArgumentException with "bounds length".
+        // bounds length != number of dimensions raises ArgumentException with "bounds length".
         static double f(double[] x) => x[0] + x[1];
         var cheb = new ChebyshevApproximation(f,
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 5, 5 });
         cheb.Build();
         var ex = Assert.Throws<ArgumentException>(() =>
-            cheb.Integrate(dims: new[] { 0 }, bounds: new[] { (0.0, 0.5), (0.0, 0.5) }));
+            cheb.Integrate(new[] { (0.0, 0.5) }));
         Assert.Contains("bounds length", ex.Message);
     }
 }
@@ -707,7 +705,7 @@ public class TestIntegrateSpline
     {
         // Integral of |x| on [-1, 1] = 1 (exact with knot at 0).
         var sp = TestFixtures.CalculusSplineAbs;
-        var result = (double)sp.Integrate();
+        var result = sp.Integrate();
         TestFixtures.AssertClose(1.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -722,7 +720,7 @@ public class TestIntegrateSpline
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
         sp.Build();
-        var result = (double)sp.Integrate();
+        var result = sp.Integrate();
         double expected = 10.0 / 3.0;
         TestFixtures.AssertClose(expected, result, rtol: 1e-8, atol: 1e-8);
     }
@@ -736,11 +734,11 @@ public class TestIntegrateSpline
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
-        double total = (double)sp.Integrate();
+        double total = sp.Integrate();
         double pieceSum = 0;
         for (int i = 0; i < sp.NumPieces; i++)
         {
-            pieceSum += (double)sp.Pieces[i]!.Integrate();
+            pieceSum += sp.Pieces[i]!.Integrate();
         }
         TestFixtures.AssertClose(total, pieceSum, rtol: 1e-12, atol: 1e-12);
     }
@@ -757,8 +755,8 @@ public class TestIntegrateSpline
         var ca = new ChebyshevApproximation(f,
             new[] { new[] { -1.0, 1.0 } }, new[] { 15 });
         ca.Build();
-        double spVal = (double)sp.Integrate();
-        double caVal = (double)ca.Integrate();
+        double spVal = sp.Integrate();
+        double caVal = ca.Integrate();
         TestFixtures.AssertClose(spVal, caVal, rtol: 1e-12, atol: 1e-12);
     }
 
@@ -784,7 +782,7 @@ public class TestIntegrateSpline
             new[] { 11, 11 },
             new[] { new[] { 0.0 }, Array.Empty<double>() });
         sp.Build();
-        var result = (ChebyshevSpline)sp.Integrate(dims: new[] { 0 });
+        var result = sp.IntegrateOut(0);
         Assert.IsType<ChebyshevSpline>(result);
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.5, 0.0, 0.3, 0.8 })
@@ -1074,7 +1072,7 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
-        var result = (double)sp.Integrate(bounds: new[] { (0.2, 0.8) });
+        var result = sp.Integrate(new[] { (0.2, 0.8) });
         double expected = 0.3; // (0.8^2 - 0.2^2)/2 = (0.64 - 0.04)/2 = 0.3
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -1088,7 +1086,7 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
-        var result = (double)sp.Integrate(bounds: new[] { (-0.3, 0.5) });
+        var result = sp.Integrate(new[] { (-0.3, 0.5) });
         // int_{-0.3}^{0} |x| dx + int_{0}^{0.5} |x| dx
         // = 0.3^2/2 + 0.5^2/2 = 0.045 + 0.125 = 0.17
         double expected = 0.17;
@@ -1104,8 +1102,8 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
-        double noBounds = (double)sp.Integrate();
-        double withBounds = (double)sp.Integrate(bounds: new[] { (-1.0, 1.0) });
+        double noBounds = sp.Integrate();
+        double withBounds = sp.Integrate(new[] { (-1.0, 1.0) });
         TestFixtures.AssertClose(noBounds, withBounds, rtol: 1e-12, atol: 1e-12);
     }
 
@@ -1119,7 +1117,7 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { 0.0 } });
         sp.Build();
         // Only integrates right piece [0, 1], left piece [-1, 0] excluded
-        var result = (double)sp.Integrate(bounds: new[] { (0.0, 1.0) });
+        var result = sp.Integrate(new[] { (0.0, 1.0) });
         double expected = 0.5; // int_0^1 x dx = 0.5
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -1136,7 +1134,7 @@ public class TestSubIntervalIntegrateSpline
         sp.Build();
         // int_{-0.5}^{0.5} (|x| + y^2) dx
         //   = 0.125 + 0.125 + y^2 = 0.25 + y^2
-        var result = (ChebyshevSpline)sp.Integrate(dims: new[] { 0 }, bounds: new[] { (-0.5, 0.5) });
+        var result = sp.IntegrateOut((0, -0.5, 0.5));
         Assert.IsType<ChebyshevSpline>(result);
         Assert.Equal(1, result.NumDimensions);
         foreach (double y in new[] { -0.5, 0.0, 0.7 })
@@ -1156,9 +1154,9 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { -1.0, 1.0 } }, new[] { 11 },
             new[] { new[] { 0.0 } });
         sp.Build();
-        double full = (double)sp.Integrate();
-        double left = (double)sp.Integrate(bounds: new[] { (-1.0, 0.3) });
-        double right = (double)sp.Integrate(bounds: new[] { (0.3, 1.0) });
+        double full = sp.Integrate();
+        double left = sp.Integrate(new[] { (-1.0, 0.3) });
+        double right = sp.Integrate(new[] { (0.3, 1.0) });
         TestFixtures.AssertClose(full, left + right, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -1172,7 +1170,7 @@ public class TestSubIntervalIntegrateSpline
             new[] { new[] { 0.0 } });
         sp.Build();
         // [0.0, 0.5] -- left boundary is exactly at knot
-        var result = (double)sp.Integrate(bounds: new[] { (0.0, 0.5) });
+        var result = sp.Integrate(new[] { (0.0, 0.5) });
         double expected = 0.125; // int_0^0.5 x dx = 0.5^2/2
         TestFixtures.AssertClose(expected, result, rtol: 1e-10, atol: 1e-10);
     }
@@ -1187,7 +1185,7 @@ public class TestSubIntervalIntegrateSpline
         sp.Build();
 
         var ex = Assert.Throws<ArgumentException>(() =>
-            sp.Integrate(bounds: new[] { (0.0, double.NaN) }));
+            sp.Integrate(new[] { (0.0, double.NaN) }));
         Assert.Contains("finite", ex.Message);
     }
 }
@@ -1213,11 +1211,11 @@ public class TestSplineIntegrateCSharpEdgeCases
             new[] { new[] { -1.0, 1.0 } });
         sp.Build();
 
-        double totalIntegral = (double)sp.Integrate();
+        double totalIntegral = sp.Integrate();
         double pieceSum = 0.0;
         for (int i = 0; i < sp.NumPieces; i++)
         {
-            pieceSum += (double)sp.Pieces[i]!.Integrate();
+            pieceSum += sp.Pieces[i]!.Integrate();
         }
 
         TestFixtures.AssertClose(totalIntegral, pieceSum, rtol: 1e-12, atol: 1e-12);
@@ -1235,57 +1233,11 @@ public class TestSplineIntegrateCSharpEdgeCases
         sp.Build();
 
         // Integrate only within the right piece [0.2, 0.8]
-        double splineResult = (double)sp.Integrate(bounds: new[] { (0.2, 0.8) });
+        double splineResult = sp.Integrate(new[] { (0.2, 0.8) });
         // For |x| on [0.2, 0.8], which is x on that interval:
         // int_0.2^0.8 x dx = (0.64 - 0.04)/2 = 0.3
         double expected = 0.3;
         TestFixtures.AssertClose(expected, splineResult, rtol: 1e-10, atol: 1e-10);
-    }
-}
-
-// ======================================================================
-// TestSliderPartitionIntersect (Phase 5 — Calculus internal helper)
-// ======================================================================
-
-public class TestSliderPartitionIntersect
-{
-    [Fact]
-    public void Test_full_intersection_returns_full()
-    {
-        // group [0, 1], integrating dims [0, 1] -> "full"
-        var (kind, kept) = ChebyshevSharp.Internal.Calculus.SliderPartitionIntersect(
-            groupDims: new[] { 0, 1 }, integrateDims: new[] { 0, 1 });
-        Assert.Equal("full", kind);
-        Assert.Empty(kept);
-    }
-
-    [Fact]
-    public void Test_no_intersection_returns_none()
-    {
-        // group [2], integrating dims [0, 1] -> "none"
-        var (kind, kept) = ChebyshevSharp.Internal.Calculus.SliderPartitionIntersect(
-            groupDims: new[] { 2 }, integrateDims: new[] { 0, 1 });
-        Assert.Equal("none", kind);
-        Assert.Equal(new[] { 2 }, kept);
-    }
-
-    [Fact]
-    public void Test_partial_intersection_returns_partial()
-    {
-        // group [0, 1, 2], integrating dims [1] -> "partial", kept [0, 2]
-        var (kind, kept) = ChebyshevSharp.Internal.Calculus.SliderPartitionIntersect(
-            groupDims: new[] { 0, 1, 2 }, integrateDims: new[] { 1 });
-        Assert.Equal("partial", kind);
-        Assert.Equal(new[] { 0, 2 }, kept);
-    }
-
-    [Fact]
-    public void Test_empty_integrate_dims_returns_none()
-    {
-        var (kind, kept) = ChebyshevSharp.Internal.Calculus.SliderPartitionIntersect(
-            groupDims: new[] { 0, 1 }, integrateDims: Array.Empty<int>());
-        Assert.Equal("none", kind);
-        Assert.Equal(new[] { 0, 1 }, kept);
     }
 }
 

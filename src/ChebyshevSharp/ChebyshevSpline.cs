@@ -1404,91 +1404,54 @@ public class ChebyshevSpline
     // Calculus: integration, roots, optimization
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Integrate the spline over one or more dimensions.
-    /// </summary>
-    /// <param name="dims">Dimensions to integrate out. Null = all.</param>
-    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
-    /// <returns>Scalar if all dims integrated, otherwise a lower-dimensional spline.</returns>
-    public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
+    /// <summary>Integrate over every dimension.</summary>
+    /// <returns>The integral over the whole domain.</returns>
+    public double Integrate() => IntegrateAll(Calculus.AllRanges(NumDimensions));
+
+    /// <summary>Integrate over a box inside the domain.</summary>
+    /// <param name="bounds">One pair per dimension, in dimension order.</param>
+    public double Integrate((double lo, double hi)[] bounds) =>
+        IntegrateAll(Calculus.AllRanges(bounds, _domain));
+
+    /// <summary>Integrate out some dimensions over their whole domain.</summary>
+    /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
+    /// <returns>A spline over the remaining dimensions.</returns>
+    public ChebyshevSpline IntegrateOut(params int[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, NumDimensions));
+
+    /// <summary>Integrate out some dimensions, each over a range inside its domain.</summary>
+    /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
+    /// <returns>A spline over the remaining dimensions.</returns>
+    public ChebyshevSpline IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, _domain));
+
+    private double IntegrateAll(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
         if (!Built)
             throw new InvalidOperationException("Call Build() first");
 
-        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
-
-        foreach (int d in sortedDims)
+        double total = 0.0;
+        foreach (var index in NdIndex(Shape))
         {
-            if (d < 0 || d >= NumDimensions)
-                throw new ArgumentException($"dim {d} out of range [0, {NumDimensions - 1}]");
+            var piece = Pieces[RavelMultiIndex(index, Shape)]!;
+            var overlaps = ranges.Select(r => Overlap(Intervals[r.Key][index[r.Key]], r.Value)).ToArray();
+            if (overlaps.Any(o => o.Lo >= o.Hi))
+                continue;
+            bool whole = overlaps.Zip(piece.DomainStorage).All(p => p.First == (p.Second[0], p.Second[1]));
+            total += whole ? piece.Integrate() : piece.Integrate(overlaps);
         }
+        return total;
+    }
 
-        var perDimBounds = Calculus.NormalizeBounds(sortedDims, bounds, _domain);
-        var dimToIdx = new Dictionary<int, int>();
-        for (int i = 0; i < sortedDims.Length; i++)
-            dimToIdx[sortedDims[i]] = i;
+    private static (double Lo, double Hi) Overlap((double Lo, double Hi) piece, (double Lo, double Hi)? range) =>
+        (Math.Max(range?.Lo ?? piece.Lo, piece.Lo), Math.Min(range?.Hi ?? piece.Hi, piece.Hi));
 
-        // Full integration: sum piece integrals (with bounds)
-        if (sortedDims.Length == NumDimensions)
-        {
-            double total = 0.0;
-            foreach (var multiIdx in NdIndex(Shape))
-            {
-                int flat = RavelMultiIndex(multiIdx, Shape);
-                var piece = Pieces[flat]!;
+    private ChebyshevSpline IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
+    {
+        if (!Built)
+            throw new InvalidOperationException("Call Build() first");
 
-                var pieceBounds = new (double lo, double hi)?[NumDimensions];
-                bool skip = false;
-
-                for (int d = 0; d < NumDimensions; d++)
-                {
-                    var bd = perDimBounds[dimToIdx[d]];
-                    if (bd == null)
-                    {
-                        pieceBounds[d] = null;
-                    }
-                    else
-                    {
-                        double pieceLo = Intervals[d][multiIdx[d]].lo;
-                        double pieceHi = Intervals[d][multiIdx[d]].hi;
-                        double overlapLo = Math.Max(bd.Value.lo, pieceLo);
-                        double overlapHi = Math.Min(bd.Value.hi, pieceHi);
-                        if (overlapLo >= overlapHi)
-                        {
-                            skip = true;
-                            break;
-                        }
-                        if (overlapLo == pieceLo && overlapHi == pieceHi)
-                            pieceBounds[d] = null;
-                        else
-                            pieceBounds[d] = (overlapLo, overlapHi);
-                    }
-                }
-
-                if (skip)
-                    continue;
-
-                bool allNull = true;
-                foreach (var pb in pieceBounds)
-                    if (pb != null) { allNull = false; break; }
-
-                if (allNull)
-                {
-                    total += (double)piece.Integrate();
-                }
-                else
-                {
-                    // A null entry means this piece is fully covered in that dim: use its own interval.
-                    var pieceIntBounds = new (double lo, double hi)[NumDimensions];
-                    for (int d = 0; d < NumDimensions; d++)
-                        pieceIntBounds[d] = pieceBounds[d] ?? Intervals[d][multiIdx[d]];
-                    total += (double)piece.Integrate(bounds: pieceIntBounds);
-                }
-            }
-            return total;
-        }
-
-        // Partial integration: process dims in descending order
+        // Highest dimension first, so that the lower indices stay valid.
         var currentPieces = (ChebyshevApproximation?[])Pieces.Clone();
         var currentShape = Shape.ToList();
         var currentKnots = _knots.Select(k => (double[])k.Clone()).ToList();
@@ -1500,15 +1463,13 @@ public class ChebyshevSpline
             ? OriginalNNodes.ToList()
             : null;
 
-        foreach (int d in sortedDims.OrderByDescending(x => x))
+        foreach (var (d, range) in ranges.Reverse())
         {
-            var bd = perDimBounds[dimToIdx[d]];
-
             // For each position in the remaining shape, sum the integrated pieces along dim d.
             var oldShape = currentShape.ToArray();
             var newShape = currentShape.ToList();
             newShape.RemoveAt(d);
-            var newPieces = new ChebyshevApproximation?[TensorShape.Length(newShape, nameof(Integrate))];
+            var newPieces = new ChebyshevApproximation?[TensorShape.Length(newShape, nameof(IntegrateOut))];
 
             int newFlat = 0;
             foreach (var index in NdIndex(newShape.ToArray()))
@@ -1519,17 +1480,16 @@ public class ChebyshevSpline
                 var integrated = new List<ChebyshevApproximation>();
                 for (int along = 0; along < oldShape[d]; along++)
                 {
-                    var (left, right) = currentIntervals[d][along];
-                    double lo = Math.Max(bd?.lo ?? left, left);
-                    double hi = Math.Min(bd?.hi ?? right, right);
+                    var (lo, hi) = Overlap(currentIntervals[d][along], range);
                     if (lo >= hi)
                         continue;
-                    var pieceBounds = lo == left && hi == right ? null : new[] { (lo, hi) };
-                    integrated.Add((ChebyshevApproximation)PieceAt(along).Integrate(new[] { d }, pieceBounds));
+                    integrated.Add((lo, hi) == currentIntervals[d][along]
+                        ? PieceAt(along).IntegrateOut(d)
+                        : PieceAt(along).IntegrateOut((d, lo, hi)));
                 }
 
                 if (integrated.Count == 0)
-                    integrated.Add((ChebyshevApproximation)PieceAt(0).Integrate(new[] { d }) * 0.0);
+                    integrated.Add(PieceAt(0).IntegrateOut(d) * 0.0);
 
                 newPieces[newFlat++] = SumPieces(integrated);
             }
@@ -1547,7 +1507,7 @@ public class ChebyshevSpline
         return new ChebyshevSpline
         {
             Function = null,
-            NumDimensions = NumDimensions - sortedDims.Length,
+            NumDimensions = NumDimensions - ranges.Count,
             _domain = currentDomain.ToArray(),
             _nNodes = currentNNodes.ToArray(),
             MaxDerivativeOrder = MaxDerivativeOrder,
@@ -1571,7 +1531,7 @@ public class ChebyshevSpline
         int[] counts = Enumerable.Range(0, pieces[0].NumDimensions)
             .Select(d => pieces.Max(p => p.NNodes[d])).ToArray();
         ChebyshevApproximation? sum = null;
-        double[] errors = new double[TensorShape.Length(counts, nameof(Integrate))];
+        double[] errors = new double[TensorShape.Length(counts, nameof(IntegrateOut))];
         foreach (var piece in pieces)
         {
             var moved = piece;
@@ -1596,9 +1556,9 @@ public class ChebyshevSpline
     private static double[] ResampleAxis(double[] values, ChebyshevApproximation piece, int axis, int count)
     {
         int n = piece.NNodes[axis];
-        int inner = TensorShape.Length(piece.NNodes[(axis + 1)..], nameof(Integrate));
+        int inner = TensorShape.Length(piece.NNodes[(axis + 1)..], nameof(IntegrateOut));
         int outer = values.Length / (n * inner);
-        var result = new double[TensorShape.Length([outer, count, inner], nameof(Integrate))];
+        var result = new double[TensorShape.Length([outer, count, inner], nameof(IntegrateOut))];
         double[] nodes = BarycentricKernel.MakeNodesForDim(
             piece.DomainStorage[axis][0], piece.DomainStorage[axis][1], count);
         for (int row = 0; row < count; row++)

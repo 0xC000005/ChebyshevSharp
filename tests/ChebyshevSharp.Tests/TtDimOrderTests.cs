@@ -96,7 +96,7 @@ public class TestTtDimOrderThreading
     {
         var (_, reord) = Pair();
         // Partial integrate over user-dim 1 → result is 2D.
-        var integrated = (ChebyshevTT)reord.Integrate(dims: new[] { 1 });
+        var integrated = reord.IntegrateOut(1);
         Assert.Equal(2, integrated.NumDimensions);
         Assert.Equal(new HashSet<int> { 0, 1 }, new HashSet<int>(integrated.DimOrder));
     }
@@ -141,12 +141,8 @@ public class TestTtDimOrderThreading
         var reord = canonical.Reorder(new[] { 2, 0, 1 }, maxRank: 16, tolerance: 1e-12);
 
         // Integrate over user dim 0 with explicit bounds.
-        var canIntegrated = (ChebyshevTT)canonical.Integrate(
-            dims: new[] { 0 },
-            bounds: new[] { (-0.5, 0.5) });
-        var reordIntegrated = (ChebyshevTT)reord.Integrate(
-            dims: new[] { 0 },
-            bounds: new[] { (-0.5, 0.5) });
+        var canIntegrated = canonical.IntegrateOut((0, -0.5, 0.5));
+        var reordIntegrated = reord.IntegrateOut((0, -0.5, 0.5));
 
         // Both must Eval to the same value at any (y, z) point.
         var pt = new[] { 0.3, 0.4 };  // 2D after dim 0 integrated.

@@ -66,7 +66,7 @@ public class ApproxErgonomicsTests
     public void Built_true_after_partial_Integrate_result()
     {
         var approx = BuildSimple();
-        var result = (ChebyshevApproximation)approx.Integrate(dims: new[] { 1 });
+        var result = approx.IntegrateOut(1);
         Assert.True(result.Built);
     }
 

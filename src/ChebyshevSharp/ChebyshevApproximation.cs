@@ -1033,29 +1033,33 @@ public class ChebyshevApproximation
     // Calculus: integration, roots, optimization
     // ------------------------------------------------------------------
 
-    /// <summary>
-    /// Integrate the represented interpolant over one or more dimensions.
-    /// </summary>
-    /// <param name="dims">Dimensions to integrate out. Null = all.</param>
-    /// <param name="bounds">Sub-intervals in the supplied dimension order. Null = full domain.</param>
-    /// <returns>Scalar if all dims integrated, otherwise a lower-dimensional interpolant.</returns>
-    public object Integrate(int[]? dims = null, (double lo, double hi)[]? bounds = null)
+    /// <summary>Integrate over every dimension.</summary>
+    /// <returns>The integral over the whole domain.</returns>
+    public double Integrate() => IntegrateAll(Calculus.AllRanges(NumDimensions));
+
+    /// <summary>Integrate over a box inside the domain.</summary>
+    /// <param name="bounds">One pair per dimension, in dimension order.</param>
+    public double Integrate((double lo, double hi)[] bounds) =>
+        IntegrateAll(Calculus.AllRanges(bounds, _domain));
+
+    /// <summary>Integrate out some dimensions over their whole domain.</summary>
+    /// <param name="dims">Dimensions to integrate out. At least one dimension must stay.</param>
+    /// <returns>An interpolant over the remaining dimensions.</returns>
+    public ChebyshevApproximation IntegrateOut(params int[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, NumDimensions));
+
+    /// <summary>Integrate out some dimensions, each over a range inside its domain.</summary>
+    /// <param name="dims">Dimension and bounds of every integral. At least one dimension must stay.</param>
+    /// <returns>An interpolant over the remaining dimensions.</returns>
+    public ChebyshevApproximation IntegrateOut(params (int dim, double lo, double hi)[] dims) =>
+        IntegrateOut(Calculus.SomeRanges(dims, _domain));
+
+    private double IntegrateAll(SortedDictionary<int, (double Lo, double Hi)?> ranges) => IntegrateOut(ranges)._tensorValues![0];
+
+    private ChebyshevApproximation IntegrateOut(SortedDictionary<int, (double Lo, double Hi)?> ranges)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");
-
-        (var sortedDims, bounds) = Internal.Calculus.IntegrationAxes(dims, bounds, NumDimensions);
-
-        foreach (int d in sortedDims)
-        {
-            if (d < 0 || d >= NumDimensions)
-                throw new ArgumentException($"dim {d} out of range [0, {NumDimensions - 1}]");
-        }
-
-        var perDimBounds = Calculus.NormalizeBounds(sortedDims, bounds, _domain);
-        var dimToIdx = new Dictionary<int, int>();
-        for (int i = 0; i < sortedDims.Length; i++)
-            dimToIdx[sortedDims[i]] = i;
 
         double[] tensor = (double[])_tensorValues.Clone();
         double[] errors = ExtrudeSlice.RoundingErrors(tensor);
@@ -1067,32 +1071,11 @@ public class ChebyshevApproximation
         var nNodes = _nNodes.ToList();
 
         // Process dimensions in descending order
-        foreach (int d in sortedDims.OrderByDescending(x => x))
+        foreach (var (d, range) in ranges.Reverse())
         {
-            double a = domain[d][0];
-            double b = domain[d][1];
-            double scale = (b - a) / 2.0;
-            var bd = perDimBounds[dimToIdx[d]];
-
-            double[] quadW;
-            if (bd == null)
-            {
-                quadW = Calculus.ComputeFejer1Weights(nNodes[d]);
-            }
-            else
-            {
-                double tLo = 2.0 * (bd.Value.lo - a) / (b - a) - 1.0;
-                double tHi = 2.0 * (bd.Value.hi - a) / (b - a) - 1.0;
-                quadW = Calculus.ComputeSubIntervalWeights(nNodes[d], tLo, tHi);
-            }
-
-            // Scale weights
-            double[] scaledW = new double[quadW.Length];
-            for (int i = 0; i < quadW.Length; i++)
-                scaledW[i] = quadW[i] * scale;
-
-            tensor = BarycentricKernel.TensordotVector(tensor, shape, d, scaledW);
-            errors = BarycentricKernel.TensordotVector(errors, shape, d, ExtrudeSlice.ErrorWeights(scaledW));
+            double[] w = Calculus.IntegrationWeights(nNodes[d], domain[d], range);
+            tensor = BarycentricKernel.TensordotVector(tensor, shape, d, w);
+            errors = BarycentricKernel.TensordotVector(errors, shape, d, ExtrudeSlice.ErrorWeights(w));
 
             // Update shape
             var shapeList = shape.ToList();
@@ -1107,10 +1090,7 @@ public class ChebyshevApproximation
         }
 
         ExtrudeSlice.ClearRounding(tensor, errors);
-        int newNdim = NumDimensions - sortedDims.Length;
-        if (newNdim == 0)
-            return tensor[0];
-
+        int newNdim = NumDimensions - ranges.Count;
         var result = new ChebyshevApproximation
         {
             Function = null,

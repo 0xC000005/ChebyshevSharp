@@ -84,58 +84,99 @@ internal static class Calculus
         return weights;
     }
 
-    // Keep the caller's dimension-bound pairs together when ordering contraction axes.
-    internal static (int[], (double lo, double hi)[]?) IntegrationAxes(
-        int[]? dims, (double lo, double hi)[]? bounds, int count)
+    /// <summary>
+    /// Weights that integrate values on <paramref name="n"/> nodes of <paramref name="domain"/>
+    /// over <paramref name="range"/>, or over the whole domain when it is null.
+    /// </summary>
+    internal static double[] IntegrationWeights(int n, double[] domain, (double Lo, double Hi)? range)
     {
-        int[] axes = dims == null
-            ? Enumerable.Range(0, count).ToArray()
-            : dims.Where(new HashSet<int>().Add).ToArray();
-        if (bounds != null && bounds.Length != axes.Length)
-            throw new ArgumentException($"bounds length {bounds.Length} != dims length {axes.Length}");
-
-        var intervals = bounds?.ToArray();
-        Array.Sort(axes, intervals);
-        return (axes, intervals);
+        double a = domain[0], b = domain[1];
+        double[] weights = range is var (lo, hi)
+            ? ComputeSubIntervalWeights(n, 2.0 * (lo - a) / (b - a) - 1.0, 2.0 * (hi - a) / (b - a) - 1.0)
+            : ComputeFejer1Weights(n);
+        double scale = (b - a) / 2.0;
+        for (int i = 0; i < n; i++)
+            weights[i] *= scale;
+        return weights;
     }
 
     /// <summary>
-    /// Normalize bounds parameter for integrate().
+    /// What to integrate over: every dimension with its range.
     /// </summary>
-    internal static (double lo, double hi)?[] NormalizeBounds(
-        int[] dims, (double lo, double hi)[]? bounds, double[][] domain)
+    internal static SortedDictionary<int, (double Lo, double Hi)?> AllRanges(
+        (double lo, double hi)[] bounds, double[][] domain)
     {
-        if (bounds == null)
-        {
-            var result = new (double lo, double hi)?[dims.Length];
-            return result; // All null = full domain
-        }
-
-        if (bounds.Length != dims.Length)
+        ArgumentNullException.ThrowIfNull(bounds);
+        if (bounds.Length != domain.Length)
             throw new ArgumentException(
-                $"bounds length {bounds.Length} != dims length {dims.Length}");
+                $"bounds length {bounds.Length} != dims length {domain.Length}");
+        var ranges = new SortedDictionary<int, (double Lo, double Hi)?>();
+        for (int d = 0; d < bounds.Length; d++)
+            ranges[d] = ClipRange(d, bounds[d], domain[d]);
+        return ranges;
+    }
 
-        var normalized = new (double lo, double hi)?[dims.Length];
-        for (int i = 0; i < bounds.Length; i++)
+    /// <summary>Every dimension with null, which means its whole domain.</summary>
+    internal static SortedDictionary<int, (double Lo, double Hi)?> AllRanges(int count)
+    {
+        var ranges = new SortedDictionary<int, (double Lo, double Hi)?>();
+        for (int d = 0; d < count; d++)
+            ranges[d] = null;
+        return ranges;
+    }
+
+    /// <summary>The dimensions to integrate out, each with its range.</summary>
+    internal static SortedDictionary<int, (double Lo, double Hi)?> SomeRanges(
+        (int dim, double lo, double hi)[] dims, double[][] domain)
+    {
+        ArgumentNullException.ThrowIfNull(dims);
+        var ranges = new SortedDictionary<int, (double Lo, double Hi)?>();
+        foreach (var (d, lo, hi) in dims)
         {
-            var bd = bounds[i];
-            if (!double.IsFinite(bd.lo) || !double.IsFinite(bd.hi))
-                throw new ArgumentException($"bounds ({bd.lo}, {bd.hi}) for dim {dims[i]} must be finite");
-            if (bd.lo > bd.hi)
-                throw new ArgumentException($"bounds lo={bd.lo} > hi={bd.hi} for dim {dims[i]}");
-
-            int d = dims[i];
-            double domLo = domain[d][0];
-            double domHi = domain[d][1];
-            if (bd.lo < domLo - 1e-14 || bd.hi > domHi + 1e-14)
-                throw new ArgumentException(
-                    $"bounds ({bd.lo}, {bd.hi}) outside domain [{domLo}, {domHi}] for dim {d}");
-
-            double lo = Math.Max(bd.lo, domLo);
-            double hi = Math.Min(bd.hi, domHi);
-            normalized[i] = (lo, hi);
+            CheckDim(d, domain.Length);
+            if (!ranges.TryAdd(d, ClipRange(d, (lo, hi), domain[d])))
+                throw new ArgumentException($"dim {d} is given more than once");
         }
-        return normalized;
+        return KeepsADimension(ranges, domain.Length);
+    }
+
+    /// <summary>The dimensions to integrate out, each with null for its whole domain.</summary>
+    internal static SortedDictionary<int, (double Lo, double Hi)?> SomeRanges(int[] dims, int count)
+    {
+        ArgumentNullException.ThrowIfNull(dims);
+        var ranges = new SortedDictionary<int, (double Lo, double Hi)?>();
+        foreach (int d in dims)
+        {
+            CheckDim(d, count);
+            ranges[d] = null;
+        }
+        return KeepsADimension(ranges, count);
+    }
+
+    private static void CheckDim(int d, int count)
+    {
+        if (d < 0 || d >= count)
+            throw new ArgumentException($"dim {d} out-of-range [0, {count - 1}]");
+    }
+
+    private static SortedDictionary<int, (double Lo, double Hi)?> KeepsADimension(
+        SortedDictionary<int, (double Lo, double Hi)?> ranges, int count) =>
+        ranges.Count < count
+            ? ranges
+            : throw new ArgumentException(
+                "IntegrateOut must keep at least one dimension. Use Integrate to integrate over all of them.");
+
+    private static (double Lo, double Hi) ClipRange(int d, (double Lo, double Hi) range, double[] domain)
+    {
+        var (lo, hi) = range;
+        if (!double.IsFinite(lo) || !double.IsFinite(hi))
+            throw new ArgumentException($"bounds ({lo}, {hi}) for dim {d} must be finite");
+        if (lo > hi)
+            throw new ArgumentException($"bounds lo={lo} > hi={hi} for dim {d}");
+        if (lo < domain[0] - 1e-14 || hi > domain[1] + 1e-14)
+            throw new ArgumentException(
+                $"bounds ({lo}, {hi}) outside domain [{domain[0]}, {domain[1]}] for dim {d}");
+        return (Math.Max(lo, domain[0]), Math.Min(hi, domain[1]));
     }
 
     /// <summary>
@@ -386,30 +427,6 @@ internal static class Calculus
             (uPrevious, u) = (u, 2 * x * u - uPrevious);
         }
         return (value, slope);
-    }
-
-    /// <summary>
-    /// Classify a slide group against an integration set.
-    /// Mirror of Python <c>_calculus.py:342</c> <c>_slider_partition_intersect</c>.
-    /// </summary>
-    /// <param name="groupDims">Dimensions covered by the slide group (any order).</param>
-    /// <param name="integrateDims">Dimensions being integrated over.</param>
-    /// <returns>
-    /// (kind, kept) where kind is one of "full" (every group dim is integrated),
-    /// "partial" (some group dims are integrated), or "none" (no group dims are
-    /// integrated). <c>kept</c> is the dimensions of the group NOT being
-    /// integrated; empty for "full"; equals <c>groupDims</c> for "none".
-    /// </returns>
-    internal static (string kind, int[] kept) SliderPartitionIntersect(
-        int[] groupDims, int[] integrateDims)
-    {
-        var groupSet = new HashSet<int>(groupDims);
-        var integrateSet = new HashSet<int>(integrateDims);
-        var overlap = new HashSet<int>(groupSet);
-        overlap.IntersectWith(integrateSet);
-        if (overlap.Count == 0) return ("none", (int[])groupDims.Clone());
-        if (overlap.SetEquals(groupSet)) return ("full", Array.Empty<int>());
-        return ("partial", groupDims.Where(d => !integrateSet.Contains(d)).ToArray());
     }
 
     /// <summary>

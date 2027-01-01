@@ -236,8 +236,8 @@ public class TestFromValuesSpline
             F, 1, new[] { new[] { -1.0, 1.0 } }, new[] { 15 },
             new[] { new[] { 0.0 } });
 
-        double ia = (double)a.Integrate();
-        double ib = (double)b.Integrate();
+        double ia = a.Integrate();
+        double ib = b.Integrate();
         Assert.Equal(ia, ib);
     }
 
@@ -565,9 +565,7 @@ public class TestSplineIntegrationEdgeCases
         spline.Build();
 
         // Integrate dim 0 with custom bounds, keep dim 1
-        var result = (ChebyshevSpline)spline.Integrate(
-            dims: new[] { 0 },
-            bounds: new[] { (-0.5, 0.5) });
+        var result = spline.IntegrateOut((0, -0.5, 0.5));
 
         double val = result.Eval(new[] { 1.5 }, new[] { 0 });
         Assert.True(double.IsFinite(val));
@@ -584,8 +582,7 @@ public class TestSplineIntegrationEdgeCases
         spline.Build();
 
         // Integrate with sub-interval bounds
-        double val = (double)spline.Integrate(
-            bounds: new[] { (-0.5, 0.5) });
+        double val = spline.Integrate(new[] { (-0.5, 0.5) });
 
         // Integral of |x| from -0.5 to 0.5 = 2 * (0.5^2 / 2) = 0.25
         TestFixtures.AssertClose(0.25, val, rtol: 1e-8);
@@ -604,7 +601,7 @@ public class TestSplineIntegrationEdgeCases
         spline.Build();
 
         // Integrate dim 1 only
-        var result = spline.Integrate(dims: new[] { 1 });
+        var result = spline.IntegrateOut(1);
         Assert.IsType<ChebyshevSpline>(result);
 
         var spline1d = (ChebyshevSpline)result;
@@ -893,7 +890,7 @@ public class TestSplineIntegratePartialBounds
             new[] { new[] { 0.0 } });
         sp.Build();
 
-        var result = sp.Integrate(bounds: new[] { (0.2, 0.8) });
+        var result = sp.Integrate(new[] { (0.2, 0.8) });
         double expected = (0.8 * 0.8 * 0.8 - 0.2 * 0.2 * 0.2) / 3.0;
         Assert.IsType<double>(result);
         TestFixtures.AssertClose(expected, (double)result, rtol: 1e-10);
@@ -910,7 +907,7 @@ public class TestSplineIntegratePartialBounds
             new[] { new[] { 0.0 } });
         sp.Build();
 
-        var result = sp.Integrate(bounds: new[] { (-0.5, 0.5) });
+        var result = sp.Integrate(new[] { (-0.5, 0.5) });
         double expected = (0.5 * 0.5 * 0.5 + 0.5 * 0.5 * 0.5) / 3.0;
         Assert.IsType<double>(result);
         TestFixtures.AssertClose(expected, (double)result, rtol: 1e-10);
@@ -927,7 +924,7 @@ public class TestSplineIntegratePartialBounds
             new[] { new[] { 0.0 } });
         sp.Build();
 
-        var result = sp.Integrate(bounds: new[] { (0.5, 1.0) });
+        var result = sp.Integrate(new[] { (0.5, 1.0) });
         double expected = (1.0 * 1.0 - 0.5 * 0.5) / 2.0; // = 0.375
         Assert.IsType<double>(result);
         TestFixtures.AssertClose(expected, (double)result, rtol: 1e-10);
@@ -943,7 +940,7 @@ public class TestSplineIntegratePartialBounds
             new[] { new[] { 0.0 } });
         sp.Build();
 
-        var result = sp.Integrate(bounds: new[] { (0.0, 1.0) });
+        var result = sp.Integrate(new[] { (0.0, 1.0) });
         double expected = 1.0 / 3.0;
         Assert.IsType<double>(result);
         TestFixtures.AssertClose(expected, (double)result, rtol: 1e-10);
@@ -959,7 +956,7 @@ public class TestSplineIntegratePartialBounds
             new[] { new[] { Math.PI / 2 } });
         sp.Build();
 
-        var result = sp.Integrate(dims: new[] { 0 }, bounds: new[] { (0.0, Math.PI) });
+        var result = sp.Integrate(new[] { (0.0, Math.PI) });
         // ∫₀^π sin(x) dx = 2
         Assert.IsType<double>(result);
         TestFixtures.AssertClose(2.0, (double)result, rtol: 1e-6);
@@ -977,7 +974,7 @@ public class TestSplineIntegratePartialBounds
         sp.Build();
 
         // Integrate dim 0 over [0.0, 1.0] (partial, only the right piece)
-        var result = sp.Integrate(dims: new[] { 0 }, bounds: new[] { (0.0, 1.0) });
+        var result = sp.IntegrateOut((0, 0.0, 1.0));
         // Result should be a ChebyshevSpline in 1D (dim 1)
         Assert.IsType<ChebyshevSpline>(result);
         var sp1d = (ChebyshevSpline)result;

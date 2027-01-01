@@ -216,7 +216,7 @@ public class NestedNNodesTests
     {
         var spl = BuildNested2D();
 
-        var integrated = (ChebyshevSpline)spl.Integrate(dims: new[] { 1 });
+        var integrated = spl.IntegrateOut(1);
 
         Assert.Equal(new[] { new[] { 7, 9 } }, integrated.NestedNNodes);
         Assert.Equal(new[] { 7 }, integrated.Pieces[0]!.NNodes);
@@ -307,7 +307,7 @@ public class CrossFeatureTests
             nNodesNested: new[] { new[] { 11, 11 } });
         spl.Build();
         // Integral of |x| over [-1, 1] is 1.0 exactly.
-        var result = (double)spl.Integrate();
+        var result = spl.Integrate();
         TestFixtures.AssertClose(1.0, result, atol: 1e-12);
     }
 }

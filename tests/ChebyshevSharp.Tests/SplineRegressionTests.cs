@@ -59,7 +59,7 @@ public class SplineRegressionTests
         spline.Build();
 
         // x spans every piece exactly; y is a strict sub-interval.
-        double result = (double)spline.Integrate(bounds: new[] { (0.0, 2.0), (0.5, 1.5) });
+        double result = spline.Integrate(new[] { (0.0, 2.0), (0.5, 1.5) });
 
         // (int_0^2 x dx) * (int_0.5^1.5 y dy) = 2 * 1
         Assert.Equal(2.0, result, 12);
@@ -75,7 +75,7 @@ public class SplineRegressionTests
             new[] { new[] { 1.0 }, Array.Empty<double>() });
         spline.Build();
 
-        double result = (double)spline.Integrate(bounds: new[] { (0.5, 1.5), (0.0, 2.0) });
+        double result = spline.Integrate(new[] { (0.5, 1.5), (0.0, 2.0) });
 
         Assert.Equal(2.0, result, 12);
     }
@@ -86,7 +86,7 @@ public class SplineRegressionTests
         var spline = new ChebyshevSpline(
             x => Math.Abs(x[0]) + x[1] + 2, [[-1, 1], [-1, 1]], [5, 5], knots: [[0], []]);
         spline.Build();
-        var result = (ChebyshevSpline)spline.Integrate(dims: [0], bounds: [(0.5, 0.5)]);
+        var result = spline.IntegrateOut((0, 0.5, 0.5));
         Assert.Equal(0.0, result.Eval([0.2]));
     }
 }

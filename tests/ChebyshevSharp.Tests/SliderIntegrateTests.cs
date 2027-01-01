@@ -20,7 +20,7 @@ public class TestSliderFullIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 1.0, 1.5 });
         slider.Build();
-        var result = (double)slider.Integrate();
+        var result = slider.Integrate();
         TestFixtures.AssertClose(30.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -36,7 +36,7 @@ public class TestSliderFullIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var result = (double)slider.Integrate();
+        var result = slider.Integrate();
         TestFixtures.AssertClose(0.0, result, rtol: 1e-10, atol: 1e-10);
     }
 
@@ -53,7 +53,7 @@ public class TestSliderFullIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var result = (double)slider.Integrate();
+        var result = slider.Integrate();
         double expected = 4.0 * Math.Sin(1.0);
         TestFixtures.AssertClose(expected, result, rtol: 1e-6, atol: 1e-6);
     }
@@ -79,7 +79,7 @@ public class TestSliderFullIntegrate
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 }, new[] { 3 }, new[] { 4 } },
             new[] { 0.0, 0.0, 0.0, 0.0, 0.0 });
         slider.Build();
-        var result = (double)slider.Integrate();
+        var result = slider.Integrate();
         TestFixtures.AssertClose(0.0, result, rtol: 1e-6, atol: 1e-6);
     }
 
@@ -97,9 +97,7 @@ public class TestSliderFullIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var result = (double)slider.Integrate(
-            dims: new[] { 0, 1 },
-            bounds: new[] { (0.0, 1.0), (-0.5, 0.5) });
+        var result = slider.Integrate(new[] { (0.0, 1.0), (-0.5, 0.5) });
         TestFixtures.AssertClose(0.5, result, rtol: 1e-10, atol: 1e-10);
     }
 }
@@ -122,7 +120,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
         slider.Build();
-        var result = slider.Integrate(dims: new[] { 1 });
+        var result = slider.IntegrateOut(1);
         Assert.IsType<ChebyshevSlider>(result);
         var resultSlider = (ChebyshevSlider)result;
         Assert.Equal(2, resultSlider.NumDimensions);
@@ -142,7 +140,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var resultSlider = (ChebyshevSlider)slider.Integrate(dims: new[] { 1 });
+        var resultSlider = slider.IntegrateOut(1);
         // ∫_{-1}^{1} (sin(x) + y^2) dy = 2 sin(x) + 2/3.
         double evalAtZero = resultSlider.Eval(new[] { 0.0 }, new[] { 0 });
         TestFixtures.AssertClose(2.0 / 3.0, evalAtZero, rtol: 1e-8, atol: 1e-8);
@@ -162,7 +160,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
         sliderA.Build();
-        double joint = (double)sliderA.Integrate(dims: new[] { 0, 1, 2 });
+        double joint = sliderA.Integrate();
 
         // Independent slider for the chained path.
         var sliderB = new ChebyshevSlider(
@@ -172,10 +170,10 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
         sliderB.Build();
-        var step1 = (ChebyshevSlider)sliderB.Integrate(dims: new[] { 0, 1 });
+        var step1 = sliderB.IntegrateOut(0, 1);
         // After integrating original dims 0 and 1, only original dim 2 remains
         // → 1D slider; integrating its dim 0 yields the joint integral.
-        double step2 = (double)step1.Integrate(dims: new[] { 0 });
+        double step2 = step1.Integrate();
 
         TestFixtures.AssertClose(joint, step2, rtol: 1e-6, atol: 1e-6);
     }
@@ -194,7 +192,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0, 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var resultSlider = (ChebyshevSlider)slider.Integrate(dims: new[] { 0 });
+        var resultSlider = slider.IntegrateOut(0);
         Assert.Equal(1, resultSlider.NumDimensions);
         double evalAtHalf = resultSlider.Eval(new[] { 0.5 }, new[] { 0 });
         TestFixtures.AssertClose(0.0, evalAtHalf, rtol: 1e-6, atol: 1e-6);
@@ -216,7 +214,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0, 1, 2 } },
             new[] { 0.0, 0.0, 0.0 });
         slider.Build();
-        var resultSlider = (ChebyshevSlider)slider.Integrate(dims: new[] { 1 });
+        var resultSlider = slider.IntegrateOut(1);
         Assert.Equal(2, resultSlider.NumDimensions);
         double evalAtOrigin = resultSlider.Eval(new[] { 0.0, 0.0 }, new[] { 0, 0 });
         TestFixtures.AssertClose(2.0 * Math.Sin(1.0), evalAtOrigin, rtol: 1e-6, atol: 1e-6);
@@ -239,7 +237,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0, 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
         slider.Build();
-        var resultSlider = (ChebyshevSlider)slider.Integrate(dims: new[] { 0 });
+        var resultSlider = slider.IntegrateOut(0);
         Assert.Equal(2, resultSlider.NumDimensions);
         // At (y=0, z=0.5): expected 2 * 0.5 = 1.0
         double evalA = resultSlider.Eval(new[] { 0.0, 0.5 }, new[] { 0, 0 });
@@ -261,7 +259,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 }, new[] { 2 } },
             new[] { 0.0, 0.0, 0.0 });
         slider.Build();
-        var resultSlider = (ChebyshevSlider)slider.Integrate(dims: new[] { 1 });
+        var resultSlider = slider.IntegrateOut(1);
         // Eval should not throw; partition validity preserved.
         Assert.True(resultSlider.Built);
         Assert.Equal(2, resultSlider.NumDimensions);
@@ -286,9 +284,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var result = (ChebyshevSlider)slider.Integrate(
-            dims: new[] { 1 },
-            bounds: new[] { (0.0, 1.0) });
+        var result = slider.IntegrateOut((1, 0.0, 1.0));
         Assert.Equal(1, result.NumDimensions);
         double evalAtHalf = result.Eval(new[] { 0.5 }, new[] { 0 });
         TestFixtures.AssertClose(0.5 + 1.0 / 3.0, evalAtHalf, rtol: 1e-6, atol: 1e-6);
@@ -308,9 +304,7 @@ public class TestSliderPartialIntegrate
             new[] { new[] { 0, 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        var result = (ChebyshevSlider)slider.Integrate(
-            dims: new[] { 0 },
-            bounds: new[] { (-0.5, 0.5) });
+        var result = slider.IntegrateOut((0, -0.5, 0.5));
         Assert.Equal(1, result.NumDimensions);
         double evalAtHalf = result.Eval(new[] { 0.5 }, new[] { 0 });
         TestFixtures.AssertClose(0.0, evalAtHalf, rtol: 1e-6, atol: 1e-6);
@@ -348,7 +342,7 @@ public class TestSliderIntegrateValidation
     public void Test_dims_out_of_range_raises()
     {
         var slider = Make1D();
-        var ex = Assert.Throws<ArgumentException>(() => slider.Integrate(dims: new[] { 5 }));
+        var ex = Assert.Throws<ArgumentException>(() => slider.IntegrateOut(5));
         Assert.Contains("out-of-range", ex.Message);
     }
 
@@ -356,7 +350,7 @@ public class TestSliderIntegrateValidation
     public void Test_negative_dim_raises()
     {
         var slider = Make1D();
-        Assert.Throws<ArgumentException>(() => slider.Integrate(dims: new[] { -1 }));
+        Assert.Throws<ArgumentException>(() => slider.IntegrateOut(-1));
     }
 
     [Fact]
@@ -364,9 +358,7 @@ public class TestSliderIntegrateValidation
     {
         var slider = Make1D();
         Assert.Throws<ArgumentException>(() =>
-            slider.Integrate(
-                dims: new[] { 0 },
-                bounds: new[] { (-2.0, 2.0) }));
+            slider.Integrate(new[] { (-2.0, 2.0) }));
     }
 }
 
@@ -388,7 +380,7 @@ public class TestSliderIntegrateErgonomics
             new[] { 0.0, 0.0 });
         slider.Build();
         slider.Descriptor = "source";
-        var result = (ChebyshevSlider)slider.Integrate(dims: new[] { 0 });
+        var result = slider.IntegrateOut(0);
         Assert.Equal("source", result.Descriptor);
     }
 }
