@@ -308,9 +308,9 @@ internal static class BarycentricKernel
         var (lead, trail) = SplitAxis(shape, axis, nameof(TensordotVector));
         var result = new double[lead * trail];
         for (int i = 0; i < lead; i++)
-            for (int k = 0; k < weights.Length; k++)
+            for (int k = 0; k < shape[axis]; k++)
                 for (int j = 0; j < trail; j++)
-                    result[i * trail + j] += data[(i * weights.Length + k) * trail + j] * weights[k];
+                    result[i * trail + j] += data[(i * shape[axis] + k) * trail + j] * weights[k];
         return result;
     }
 

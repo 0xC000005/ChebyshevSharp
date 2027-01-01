@@ -266,4 +266,18 @@ public class TtSobolIndicesTests
         }
         Assert.Equal(1.5e-6, result.Variance, 1e-9);
     }
+
+    [Theory]
+    [InlineData("cross")]
+    [InlineData("svd")]
+    public void Sobol_ZeroFunctionHasZeroIndices(string method)
+    {
+        var tt = new ChebyshevTT(_ => 0.0, 3, [[-1, 1], [-1, 1], [-1, 1]], [5, 5, 5]);
+        tt.Build(verbose: false, seed: 1, method: method);
+
+        var result = tt.SobolIndices();
+
+        Assert.Equal(0.0, result.Variance);
+        Assert.All(result.FirstOrder.Concat(result.TotalOrder), index => Assert.Equal(0.0, index));
+    }
 }

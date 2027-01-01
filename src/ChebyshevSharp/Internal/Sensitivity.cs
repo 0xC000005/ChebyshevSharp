@@ -396,7 +396,8 @@ internal static class Sensitivity
     /// <summary>
     /// Compute first-order and total-order Sobol sensitivity indices directly from
     /// TT coefficient cores. O(d · n · r³), with no dense materialization.
-    /// Mirrors PyChebyshev <c>_sensitivity.py:_compute_sobol_from_tt_cores</c>.
+    /// Same quantities as PyChebyshev <c>_sensitivity.py:_compute_sobol_from_tt_cores</c>, computed
+    /// from orthogonal cores so a large constant does not cancel the variance.
     /// </summary>
     /// <param name="cores">
     /// TT coefficient cores in storage order. Each core has shape
