@@ -18,11 +18,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Pull requests skip the files that did not change. Start this workflow by hand before a release to test everything.
   mutation:
+    name: mutation (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # Together, the files that stryker-config.json lists.
+          - name: tensor-train
+            files: -m "**/ChebyshevTT.cs"
+          - name: tensor-train-kernel
+            files: -m "**/Internal/TensorTrainKernel.cs"
+          - name: tensor-train-algebra
+            files: -m "**/Internal/TensorTrainAlgebra.cs" -m "**/Internal/Sensitivity.cs"
+          - name: calculus
+            files: >-
+              -m "**/Internal/Calculus.cs" -m "**/Internal/ExtrudeSlice.cs" -m "**/Internal/AdaptiveBuild.cs"
+              -m "**/Internal/TensorShape.cs" -m "**/Internal/ModelFile.cs"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Stryker compares with main.
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -36,11 +54,11 @@ jobs:
 
       - name: Run mutation tests
         working-directory: tests/ChebyshevSharp.Tests
-        run: dotnet stryker
+        run: dotnet stryker ${{ matrix.files }} ${{ github.event_name == 'pull_request' && '--since:origin/main' || '' }}
 
       - name: Upload mutation report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-report
+          name: mutation-report-${{ matrix.name }}
           path: tests/ChebyshevSharp.Tests/StrykerOutput/**/reports
