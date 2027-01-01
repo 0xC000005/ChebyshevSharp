@@ -626,6 +626,14 @@ public class ChebyshevSpline
     // Evaluation
     // ------------------------------------------------------------------
 
+    /// <summary>Evaluate the spline at a point, without derivatives.</summary>
+    /// <param name="point">Evaluation point inside the full declared domain.</param>
+    /// <returns>Approximated function value.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="point"/> has the wrong length or contains a non-finite value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain.</exception>
+    public double Eval(double[] point) => Eval(point, new int[NumDimensions]);
+
     /// <summary>
     /// Evaluate the spline approximation at a point.
     /// </summary>
@@ -2260,7 +2268,10 @@ public class ChebyshevSpline
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>
@@ -2334,8 +2345,8 @@ public class ChebyshevSpline
     /// <param name="function">f(point, additionalData) → double; must return finite at every scan point.</param>
     /// <param name="numDimensions">Number of input dimensions.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
-    /// <param name="numNodes">Per-piece node counts; same shape as the regular ctor.</param>
-    /// <param name="maxOrderDerivative">Max derivative order. Default 2.</param>
+    /// <param name="nNodes">Per-piece node counts; same shape as the regular ctor.</param>
+    /// <param name="maxDerivativeOrder">Max derivative order. Default 2.</param>
     /// <param name="additionalData">Optional user data threaded through f calls.</param>
     /// <param name="descriptor">Optional free-form descriptor.</param>
     /// <param name="thresholdFactor">Finite positive spike threshold factor; threshold = thresholdFactor × mean(|d²f|). Default 5.0.</param>
@@ -2359,8 +2370,8 @@ public class ChebyshevSpline
         Func<double[], object?, double> function,
         int numDimensions,
         double[][] domain,
-        int[] numNodes,
-        int maxOrderDerivative = 2,
+        int[] nNodes,
+        int maxDerivativeOrder = 2,
         object? additionalData = null,
         string? descriptor = null,
         double thresholdFactor = 5.0,
@@ -2372,7 +2383,7 @@ public class ChebyshevSpline
     {
         ArgumentNullException.ThrowIfNull(function);
         ValidateDomain(numDimensions, domain);
-        ValidateFlatNNodes(numDimensions, numNodes);
+        ValidateFlatNNodes(numDimensions, nNodes);
 
         if (!double.IsFinite(thresholdFactor) || thresholdFactor <= 0)
             throw new ArgumentException("thresholdFactor must be finite and > 0", nameof(thresholdFactor));
@@ -2400,8 +2411,8 @@ public class ChebyshevSpline
         }
 
         // Construct the resulting spline.
-        var sp = new ChebyshevSpline(function, numDimensions, domain, numNodes, allKnots,
-            maxDerivativeOrder: maxOrderDerivative,
+        var sp = new ChebyshevSpline(function, numDimensions, domain, nNodes, allKnots,
+            maxDerivativeOrder: maxDerivativeOrder,
             additionalData: additionalData,
             nWorkers: nWorkers,
             progress: total);

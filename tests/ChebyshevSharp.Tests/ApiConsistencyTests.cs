@@ -187,4 +187,30 @@ public sealed class ApiConsistencyTests : IDisposable
         Assert.True(reports.Count > 1);
         Assert.Equal(Enumerable.Range(1, reports.Count), reports);
     }
+
+    [Fact]
+    public void EvalWithoutOrdersReturnsTheValue()
+    {
+        double[] x = [0.1, 0.7];
+        var spline = new ChebyshevSpline(F, 2, Square, [9, 5], [[0.3], []]);
+        Assert.Throws<InvalidOperationException>(() => spline.Eval(x));
+        spline.Build(false);
+        Assert.Equal(spline.Eval(x, [0, 0]), spline.Eval(x));
+        Assert.Throws<ArgumentOutOfRangeException>(() => spline.Eval([0.1, 3]));
+
+        var slider = new ChebyshevSlider(F, 2, Square, [9, 5], [[0], [1]], [0, 1]);
+        Assert.Throws<InvalidOperationException>(() => slider.Eval(x));
+        slider.Build(false);
+        Assert.Equal(slider.Eval(x, [0, 0]), slider.Eval(x));
+        Assert.Throws<ArgumentOutOfRangeException>(() => slider.Eval([0.1, 3]));
+    }
+
+    [Fact]
+    public void FactoriesUseTheConstructorParameterNames()
+    {
+        var spline = ChebyshevSpline.AutoKnots(F, 2, Square, nNodes: [4, 5], maxDerivativeOrder: 3);
+        Assert.Equal([4, 5], spline.NNodes);
+        Assert.Equal(3, spline.MaxDerivativeOrder);
+        Assert.Equal([4, 5], ChebyshevTT.WithAutoOrder(x => F(x, null), 2, Square, nNodes: [4, 5]).NNodes);
+    }
 }

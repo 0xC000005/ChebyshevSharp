@@ -21,6 +21,8 @@ how-to guides, and API reference.
 - `CrossDiagnostics` records TT-Cross residuals and the reason the build stopped.
   `BuildWarning` reports an unmet tolerance. Adaptive `ErrorEstimate()` includes
   the validation residual.
+- `ChebyshevSpline.Eval(point)` and `ChebyshevSlider.Eval(point)` return the function value
+  without an array of zero orders.
 
 ### Changed
 
@@ -74,6 +76,10 @@ how-to guides, and API reference.
 - **Breaking change.** `ChebyshevTT.FromValues` limits ranks to the largest node count by
   default, not to 10, which could be far less accurate than the requested tolerance. `maxRank`
   is now `int?`, so recompile code that calls it.
+
+- **Breaking change.** `AutoKnots` and `WithAutoOrder` now call their node-count parameter
+  `nNodes`, and `AutoKnots` calls its derivative limit `maxDerivativeOrder`, as the constructors
+  do. Rename them where you pass `numNodes:` or `maxOrderDerivative:`.
 
 ### Removed
 

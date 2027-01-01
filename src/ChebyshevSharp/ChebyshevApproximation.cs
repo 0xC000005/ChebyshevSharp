@@ -1575,7 +1575,10 @@ public class ChebyshevApproximation
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>

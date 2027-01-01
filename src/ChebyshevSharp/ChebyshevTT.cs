@@ -1934,7 +1934,10 @@ public class ChebyshevTT
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>
@@ -2108,7 +2111,7 @@ public class ChebyshevTT
     /// <param name="function">Source function in original-dim order.</param>
     /// <param name="numDimensions">Number of dimensions.</param>
     /// <param name="domain">Domain in original-dim order.</param>
-    /// <param name="numNodes">Node counts in original-dim order.</param>
+    /// <param name="nNodes">Node counts in original-dim order.</param>
     /// <param name="maxRank">TT rank cap. Default 10.</param>
     /// <param name="tolerance">Finite positive TT-Cross tolerance. Default 1e-6.</param>
     /// <param name="maxSweeps">TT-Cross max sweeps. Default 10.</param>
@@ -2130,7 +2133,7 @@ public class ChebyshevTT
         Func<double[], double> function,
         int numDimensions,
         double[][] domain,
-        int[] numNodes,
+        int[] nNodes,
         int maxRank = 10,
         double tolerance = 1e-6,
         int maxSweeps = 10,
@@ -2141,7 +2144,7 @@ public class ChebyshevTT
         bool verbose = false)
     {
         ArgumentNullException.ThrowIfNull(function);
-        ValidateFixedGridArguments(numDimensions, domain, numNodes);
+        ValidateFixedGridArguments(numDimensions, domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
@@ -2168,17 +2171,17 @@ public class ChebyshevTT
         }
 
         int[] given = Enumerable.Range(0, numDimensions).ToArray();
-        var first = BuildWith(given, numNodes, maxRank);
+        var first = BuildWith(given, nNodes, maxRank);
         if (nTrials == 0 || numDimensions <= 2) return first;
 
         // The ranks of a fit that missed tolerance are not reliable, so search a coarser
         // model with more room instead.
         var model = first.BuildWarning == null ? first
-            : BuildWith(given, numNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
+            : BuildWith(given, nNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
         int[] found = Sift(model, nTrials);
         if (found.SequenceEqual(given)) return first;
 
-        var second = BuildWith(found, numNodes, maxRank);
+        var second = BuildWith(found, nNodes, maxRank);
         bool better = (first.BuildWarning, second.BuildWarning) switch
         {
             (null, null) => second.TtRanks.Sum() < first.TtRanks.Sum(),

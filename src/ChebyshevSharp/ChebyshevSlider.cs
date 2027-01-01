@@ -377,6 +377,14 @@ public class ChebyshevSlider
     // Evaluation
     // ------------------------------------------------------------------
 
+    /// <summary>Evaluate the slider at a point, without derivatives.</summary>
+    /// <param name="point">Evaluation point inside the full declared domain.</param>
+    /// <returns>Approximated function value.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="point"/> has the wrong length or contains a non-finite value.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain.</exception>
+    public double Eval(double[] point) => Eval(point, new int[NumDimensions]);
+
     /// <summary>
     /// Evaluate the slider approximation at a point.
     /// Uses Equation 7.5: f(x) ≈ f(z) + Σᵢ [sᵢ(x_groupᵢ) - f(z)].
@@ -1521,7 +1529,10 @@ public class ChebyshevSlider
         return id;
     }
 
-    /// <summary>Evaluate at <paramref name="point"/> using a previously-registered derivative id.</summary>
+    /// <summary>
+    /// Evaluate the derivative registered under <paramref name="derivativeId"/>. The id comes from
+    /// <see cref="GetDerivativeId"/> and is not a derivative order.
+    /// </summary>
     /// <param name="point">Evaluation point.</param>
     /// <param name="derivativeId">Id returned by <see cref="GetDerivativeId"/>.</param>
     /// <returns>Interpolated value at the given derivative order.</returns>
