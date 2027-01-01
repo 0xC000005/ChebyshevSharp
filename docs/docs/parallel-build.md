@@ -34,6 +34,9 @@ double F2(double[] p, object? _)
 }
 ```
 
+An exception from your function or progress callback stops the build and reaches you unchanged,
+with or without `nWorkers`. If several workers fail, you get one of their exceptions.
+
 ## Progress reporting
 
 Progress reports are cumulative integer counts. The total is derivable upfront via the `GetNumEvaluationPoints()` getter on Approx/Spline/Slider. For `ChebyshevTT`, progress is only reported by the TT-Cross path and counts completed sweeps up to `maxSweeps`; TT-SVD does not currently report progress.

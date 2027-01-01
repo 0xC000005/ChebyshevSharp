@@ -77,12 +77,20 @@ internal static class ParallelBuild
         {
             MaxDegreeOfParallelism = effectiveWorkers.Value,
         };
-        System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
+        try
         {
-            results[i] = function(points[i], additionalData);
-            int n = System.Threading.Interlocked.Increment(ref done);
-            progress?.Report(n);
-        });
+            System.Threading.Tasks.Parallel.For(0, points.Length, opts, i =>
+            {
+                results[i] = function(points[i], additionalData);
+                int n = System.Threading.Interlocked.Increment(ref done);
+                progress?.Report(n);
+            });
+        }
+        catch (AggregateException ex)
+        {
+            // Callers see the same exception type as in a sequential build.
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]);
+        }
         return results;
     }
 }
