@@ -480,7 +480,8 @@ ttA.RoundInPlace(1e-10);       // explicit TT-SVD recompression
 
 `+` and `-` round to the larger of the two operands' `MaxRank` with a default
 TT-SVD tolerance of `1e-12`. Use `RoundInPlace(tolerance)` when you need
-tighter or looser control.
+tighter or looser control. A term about 10<sup>12</sup> times smaller than the other can be
+lost, along with its derivatives. Evaluate the two models separately when that matters.
 
 ## Choosing Parameters
 

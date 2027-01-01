@@ -1856,7 +1856,7 @@ public class ChebyshevTT
     /// Method) from this TT.
     /// </summary>
     /// <param name="newOrder">Target permutation; must be a permutation of [0, NumDimensions-1].</param>
-    /// <param name="maxRank">Optional override for swap-time SVD truncation. Default: this TT's maxRank.</param>
+    /// <param name="maxRank">Optional override for swap-time SVD truncation. Default: this TT's maxRank. The result keeps the larger of the two.</param>
     /// <param name="tolerance">Optional relative-tolerance cutoff. Default: this TT's tolerance.</param>
     /// <returns>A new TT with <c>DimOrder == newOrder</c>.</returns>
     /// <exception cref="ArgumentException">If <paramref name="newOrder"/> is not a valid permutation.</exception>
@@ -1907,7 +1907,7 @@ public class ChebyshevTT
             throw new InvalidOperationException(
                 "Reorder bubble-sort failed to converge to target permutation");
 
-        var result = BuildResultFromCores(cores, domain, nNodes);
+        var result = BuildResultFromCores(cores, domain, nNodes, Math.Max(rank, _maxRank));
         result._dimOrder = (int[])newOrder.Clone();
         return result;
     }

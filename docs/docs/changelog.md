@@ -166,6 +166,8 @@ how-to guides, and API reference.
   10<sup>8</sup> times larger than the variation.
 - `ChebyshevTT.Reorder()` keeps the accuracy of the fit when the rank cap is active.
   The error could grow several hundred times.
+- A model from `Reorder(..., maxRank)` keeps that cap. Adding zero to it could change its
+  values.
 - `ChebyshevTT.ErrorEstimate()` scales with the function. It could be far too large when
   function values were small.
 - `ChebyshevSpline.Integrate()` over some of the axes works when automatic pieces
