@@ -391,4 +391,15 @@ public class WrongAnswerTests
         var b = Fit(x => 1 / (3 + x[1] * x[3]));
         Assert.Equal(a.Eval(x) + b.Eval(x), (a + b).Eval(x), 1e-12);
     }
+
+    [Fact]
+    public void A_slice_of_three_axes_keeps_a_small_value_and_its_root()
+    {
+        var model = new ChebyshevApproximation((x, _) => Math.Exp(-10 * (x[0] + x[1] + x[2])) * (x[3] - 0.3), 4,
+            [[0, 1], [0, 1], [0, 1], [0, 1]], [20, 20, 20, 3]);
+        model.Build(verbose: false);
+        var slice = model.Slice((0, 1), (1, 1), (2, 1));
+        Assert.Equal(1, slice.Eval([1]) / (0.7 * Math.Exp(-30)), 1e-6);
+        Assert.Equal(0.3, Assert.Single(slice.Roots()), 1e-6);
+    }
 }

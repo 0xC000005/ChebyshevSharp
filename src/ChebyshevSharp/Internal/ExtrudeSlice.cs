@@ -88,6 +88,25 @@ internal static class ExtrudeSlice
     internal static double[] ErrorWeights(double[] weights) =>
         Enumerable.Repeat(weights.Max(Math.Abs), weights.Length).ToArray();
 
+    /// <summary>
+    /// Rounding errors of values interpolated along an axis. Every term gets the largest error on its
+    /// line, because small ones can carry hidden cancellation. This bound is tighter than
+    /// <see cref="ErrorWeights"/>, which also covers errors in the weights themselves.
+    /// </summary>
+    internal static double[] SliceErrors(double[] errors, int[] shape, int axis, double[] weights)
+    {
+        int n = shape[axis];
+        int trail = TensorShape.Length(shape[(axis + 1)..], nameof(SliceErrors));
+        var result = new double[errors.Length / n];
+        for (int i = 0; i < errors.Length / trail; i++)
+        {
+            var line = result.AsSpan(i / n * trail, trail);
+            TensorPrimitives.Max(line, errors.AsSpan(i * trail, trail), line);
+        }
+        TensorPrimitives.Multiply(result, weights.Sum(Math.Abs), result);
+        return result;
+    }
+
     internal static double[] RoundingErrors(double[] values)
     {
         var errors = new double[values.Length];
@@ -108,7 +127,7 @@ internal static class ExtrudeSlice
             return (BarycentricKernel.TakeAlongAxis(data, shape, axis, exactIndex),
                 BarycentricKernel.TakeAlongAxis(errors, shape, axis, exactIndex));
         return (BarycentricKernel.TensordotVector(data, shape, axis, basis),
-            BarycentricKernel.TensordotVector(errors, shape, axis, ErrorWeights(basis)));
+            SliceErrors(errors, shape, axis, basis));
     }
 
     /// <summary>
