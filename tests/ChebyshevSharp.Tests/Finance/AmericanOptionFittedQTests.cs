@@ -31,7 +31,6 @@ public sealed class AmericanOptionLspiTests
         AmericanOptionResult reference = ReferencePricer.Price(request);
         var settings = new LspiSettings(
             PathCount: 12_000,
-            ExerciseSteps: 50,
             Seed: 13579);
         var pricer = new LspiAmericanOptionPricer();
 

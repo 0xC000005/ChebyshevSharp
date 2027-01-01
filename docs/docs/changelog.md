@@ -75,6 +75,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- The American-option example compares every method on the same exercise dates and splits
+  its integrals at the exercise boundary, so Gamma converges there. Its page is rewritten.
 - `ChebyshevTT.WithAutoOrder` could return a smaller model that had missed the tolerance
   instead of an accurate one.
 - `ChebyshevSpline.AutoKnots` puts knots on the kinks. They were on the nearest scan point,

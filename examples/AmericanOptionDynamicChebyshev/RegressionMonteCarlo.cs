@@ -2,7 +2,7 @@ namespace AmericanOptionDynamicChebyshev;
 
 public sealed record RegressionMonteCarloSettings(
     int PathCount = 10_000,
-    int ExerciseSteps = 50,
+    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
     int Seed = 12345);
 
 public sealed record RegressionMonteCarloResult(
@@ -73,7 +73,8 @@ public sealed class LongstaffSchwartzAmericanOptionPricer
             / Math.Max(1, settings.PathCount - 1);
 
         return new RegressionMonteCarloResult(
-            Price: mean,
+            // Today is an exercise date too, and the regression only covers later dates.
+            Price: Math.Max(Payoff(request, request.Spot), mean),
             StandardError: Math.Sqrt(variance / settings.PathCount),
             ExercisedPathFraction: earlyExerciseCount / (double)settings.PathCount,
             PathCount: settings.PathCount,

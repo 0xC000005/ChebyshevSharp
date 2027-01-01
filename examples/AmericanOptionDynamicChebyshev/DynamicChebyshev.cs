@@ -1,18 +1,17 @@
 using System.Diagnostics;
 using ChebyshevSharp;
+using MathNet.Numerics.Distributions;
+using MathNet.Numerics.Integration;
+using MathNet.Numerics.RootFinding;
 
 namespace AmericanOptionDynamicChebyshev;
 
 public sealed record DynamicChebyshevSettings(
-    int ExerciseSteps = 80,
-    int SpotNodeCount = 81,
-    double SpotLower = 5.0,
+    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
+    int SpotNodeCount = 161,
+    double SpotLower = 40.0,
     double SpotUpper = 250.0,
-    int QuadratureOrder = 8,
-    bool ClosedFormTerminalStep = false,
-    // The GBM transition is additive in log spot. This changes node placement
-    // and the chain rule for Greeks. The default uses linear spot.
-    bool LogSpot = false);
+    int QuadratureOrder = 32);
 
 public sealed record DynamicChebyshevResult(
     double Price,
@@ -39,15 +38,20 @@ public sealed class DynamicChebyshevAmericanOptionModel
         AmericanOptionRequest request,
         DynamicChebyshevSettings settings,
         Func<double, int, double> continuation,
+        double? exerciseBoundary,
         int buildEvaluations,
         double buildTimeSeconds)
     {
         _request = request;
         _settings = settings;
         _continuation = continuation;
+        ExerciseBoundary = exerciseBoundary;
         BuildEvaluations = buildEvaluations;
         BuildTimeSeconds = buildTimeSeconds;
     }
+
+    /// <summary>Spot where exercising today is worth as much as waiting; null when exercise never pays.</summary>
+    public double? ExerciseBoundary { get; }
 
     public int BuildEvaluations { get; }
 
@@ -95,29 +99,8 @@ public sealed class DynamicChebyshevAmericanOptionModel
 
 public sealed class DynamicChebyshevAmericanOptionPricer
 {
-    private static readonly double[] HermiteNodes8 =
-    [
-        -2.930637420257244,
-        -1.981656756695843,
-        -1.157193712446780,
-        -0.3811869902073221,
-        0.3811869902073221,
-        1.157193712446780,
-        1.981656756695843,
-        2.930637420257244,
-    ];
-
-    private static readonly double[] HermiteWeights8 =
-    [
-        0.0001996040722113676,
-        0.01707798300741348,
-        0.2078023258148919,
-        0.6611470125582413,
-        0.6611470125582413,
-        0.2078023258148919,
-        0.01707798300741348,
-        0.0001996040722113676,
-    ];
+    // The transition density beyond eight standard deviations is below 1e-14.
+    private const double TailWidth = 8.0;
 
     public DynamicChebyshevResult Price(
         AmericanOptionRequest request,
@@ -148,144 +131,93 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         double discount = Math.Exp(-request.RiskFreeRate * dt);
         double drift = (request.RiskFreeRate - request.DividendYield - 0.5 * request.Volatility * request.Volatility) * dt;
         double diffusion = request.Volatility * Math.Sqrt(dt);
+        var rule = new GaussLegendreRule(-1.0, 1.0, settings.QuadratureOrder);
 
         var stopwatch = Stopwatch.StartNew();
         int buildEvaluations = 0;
-        // The terminal next-step value is the payoff. In the log-spot frame the value functions are
-        // indexed by x = log(S), so the seed and every step are expressed in x; otherwise in S.
-        Func<double, double> nextValue = settings.LogSpot
-            ? x => Payoff(request, Math.Exp(x))
-            : spot => Payoff(request, spot);
-        ChebyshevApproximation? firstContinuation = null;
+        // At maturity the value is the payoff, whose kink is at the strike.
+        Func<double, double> nextValue = spot => Payoff(request, spot);
+        double? nextKink = request.Strike;
+        ChebyshevApproximation? continuation = null;
 
         for (int step = settings.ExerciseSteps - 1; step >= 0; step--)
         {
             Func<double, double> valueAtNextStep = nextValue;
-            bool closedFormTerminal = settings.ClosedFormTerminalStep
-                && step == settings.ExerciseSteps - 1
-                && request.Right == VanillaOptionRight.Put;
+            double? kink = nextKink;
+            ChebyshevApproximation current = BuildContinuationApproximation(
+                settings,
+                spot => ContinuationValue(spot, drift, diffusion, discount, valueAtNextStep, kink, rule));
 
-            ChebyshevApproximation continuation;
-            Func<double, double> continuationFunction;
-            if (settings.LogSpot)
-            {
-                // x = log(S): additive (bounded) transition, e^x payoff; the recursion runs in x.
-                continuationFunction = closedFormTerminal
-                    ? x => EuropeanPutPrice(
-                        Math.Exp(x), request.Strike, dt, request.RiskFreeRate, request.Volatility, request.DividendYield)
-                    : x => LogSpotContinuationValue(x, drift, diffusion, discount, valueAtNextStep);
-                continuation = BuildLogSpotContinuationApproximation(
-                    settings, continuationFunction, maxDerivativeOrder: 2);
-
-                buildEvaluations += continuation.NEvaluations;
-                nextValue = x => Math.Max(
-                    Payoff(request, Math.Exp(x)),
-                    EvaluateLogSpotApproximation(continuation, x, settings, derivativeOrder: 0));
-            }
-            else
-            {
-                continuationFunction = closedFormTerminal
-                    ? spot => EuropeanPutPrice(
-                        spot, request.Strike, dt, request.RiskFreeRate, request.Volatility, request.DividendYield)
-                    : spot => ContinuationValue(spot, drift, diffusion, discount, valueAtNextStep);
-                continuation = BuildContinuationApproximation(
-                    request,
-                    settings,
-                    continuationFunction,
-                    maxDerivativeOrder: 2);
-
-                buildEvaluations += continuation.NEvaluations;
-                nextValue = spot => Math.Max(
-                    Payoff(request, spot),
-                    EvaluateApproximation(continuation, spot, settings, derivativeOrder: 0));
-            }
-
-            if (step == 0)
-            {
-                firstContinuation = continuation;
-            }
+            buildEvaluations += current.NEvaluations;
+            nextValue = spot => Math.Max(Payoff(request, spot), EvaluateApproximation(current, spot, settings, 0));
+            nextKink = FindExerciseBoundary(request, settings, spot => EvaluateApproximation(current, spot, settings, 0));
+            continuation = current;
         }
 
         stopwatch.Stop();
 
-        Debug.Assert(firstContinuation is not null);
-        ChebyshevApproximation firstApprox = firstContinuation!;
-
-        Func<double, int, double> continuationCurve;
-        if (settings.LogSpot)
-        {
-            // The first continuation is interpolated in x = log(S). Convert S->x once, read the
-            // spectral x-derivatives, and apply the chain rule: Delta = u'(x)/S, Gamma = (u''-u')/S^2.
-            ChebyshevApproximation firstLog = firstApprox;
-            continuationCurve = (spot, order) =>
-            {
-                double x = Math.Log(spot);
-                double u0 = EvaluateLogSpotApproximation(firstLog, x, settings, derivativeOrder: 0);
-                if (order == 0)
-                {
-                    return u0;
-                }
-
-                double u1 = EvaluateLogSpotApproximation(firstLog, x, settings, derivativeOrder: 1);
-                if (order == 1)
-                {
-                    return u1 / spot;
-                }
-
-                double u2 = EvaluateLogSpotApproximation(firstLog, x, settings, derivativeOrder: 2);
-                return (u2 - u1) / (spot * spot);
-            };
-        }
-        else
-        {
-            continuationCurve = (spot, order) => EvaluateApproximation(firstApprox, spot, settings, order);
-        }
-
+        ChebyshevApproximation first = continuation!;
         return new DynamicChebyshevAmericanOptionModel(
             request,
             settings,
-            continuationCurve,
+            (spot, order) => EvaluateApproximation(first, spot, settings, order),
+            nextKink,
             buildEvaluations,
             stopwatch.Elapsed.TotalSeconds);
     }
 
     private static ChebyshevApproximation BuildContinuationApproximation(
-        AmericanOptionRequest request,
         DynamicChebyshevSettings settings,
-        Func<double, double> continuation,
-        int maxDerivativeOrder)
+        Func<double, double> continuation)
     {
-        double Function(double[] point, object? _)
-            => continuation(point[0]);
-
         var approximation = new ChebyshevApproximation(
-            Function,
+            (point, _) => continuation(point[0]),
             numDimensions: 1,
             domain: [[settings.SpotLower, settings.SpotUpper]],
             nNodes: [settings.SpotNodeCount],
-            maxDerivativeOrder: maxDerivativeOrder);
+            maxDerivativeOrder: 2);
         approximation.Build(verbose: false);
         return approximation;
     }
 
-    private static double ContinuationValue(
+    /// <summary>
+    /// Discounted expected value one step ahead. The next value function has a kink, so the
+    /// integral is split there and each smooth side gets its own Gauss-Legendre rule.
+    /// </summary>
+    internal static double ContinuationValue(
         double spot,
         double drift,
         double diffusion,
         double discount,
-        Func<double, double> nextValue)
+        Func<double, double> nextValue,
+        double? kink,
+        GaussLegendreRule rule)
     {
-        double sum = 0.0;
-        for (int i = 0; i < HermiteNodes8.Length; i++)
-        {
-            double nextSpot = spot * Math.Exp(drift + Math.Sqrt(2.0) * diffusion * HermiteNodes8[i]);
-            sum += HermiteWeights8[i] * nextValue(nextSpot);
-        }
+        double split = kink is double k
+            ? Math.Clamp((Math.Log(k / spot) - drift) / diffusion, -TailWidth, TailWidth)
+            : -TailWidth;
+        return discount * (Panel(-TailWidth, split) + Panel(split, TailWidth));
 
-        return discount * sum / Math.Sqrt(Math.PI);
+        double Panel(double lower, double upper)
+        {
+            double half = 0.5 * (upper - lower);
+            if (half == 0.0)
+            {
+                return 0.0;
+            }
+
+            double sum = 0.0;
+            for (int i = 0; i < rule.Order; i++)
+            {
+                double z = lower + half * (1.0 + rule.GetAbscissa(i));
+                sum += rule.GetWeight(i) * Normal.PDF(0.0, 1.0, z) * nextValue(spot * Math.Exp(drift + diffusion * z));
+            }
+
+            return half * sum;
+        }
     }
 
-    internal static double EvaluateApproximation(
+    private static double EvaluateApproximation(
         ChebyshevApproximation approximation,
         double spot,
         DynamicChebyshevSettings settings,
@@ -295,50 +227,21 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         return approximation.VectorizedEval([clamped], [derivativeOrder]);
     }
 
-    private static ChebyshevApproximation BuildLogSpotContinuationApproximation(
+    /// <summary>
+    /// The spot where continuation equals payoff, or null when exercise never pays inside the domain.
+    /// Continuation wins at the strike, so the boundary lies between the strike and the
+    /// deep in-the-money end of the domain.
+    /// </summary>
+    private static double? FindExerciseBoundary(
+        AmericanOptionRequest request,
         DynamicChebyshevSettings settings,
-        Func<double, double> continuation,
-        int maxDerivativeOrder)
+        Func<double, double> continuation)
     {
-        // point[0] is x = log(S); the continuation function is already expressed in x.
-        double Function(double[] point, object? _) => continuation(point[0]);
-
-        var approximation = new ChebyshevApproximation(
-            Function,
-            numDimensions: 1,
-            domain: [[Math.Log(settings.SpotLower), Math.Log(settings.SpotUpper)]],
-            nNodes: [settings.SpotNodeCount],
-            maxDerivativeOrder: maxDerivativeOrder);
-        approximation.Build(verbose: false);
-        return approximation;
-    }
-
-    private static double LogSpotContinuationValue(
-        double x,
-        double drift,
-        double diffusion,
-        double discount,
-        Func<double, double> nextValue)
-    {
-        double sum = 0.0;
-        for (int i = 0; i < HermiteNodes8.Length; i++)
-        {
-            // Additive in x (bounded), unlike the multiplicative linear image spot * exp(...).
-            double nextX = x + drift + Math.Sqrt(2.0) * diffusion * HermiteNodes8[i];
-            sum += HermiteWeights8[i] * nextValue(nextX);
-        }
-
-        return discount * sum / Math.Sqrt(Math.PI);
-    }
-
-    internal static double EvaluateLogSpotApproximation(
-        ChebyshevApproximation approximation,
-        double x,
-        DynamicChebyshevSettings settings,
-        int derivativeOrder)
-    {
-        double clamped = Math.Clamp(x, Math.Log(settings.SpotLower), Math.Log(settings.SpotUpper));
-        return approximation.VectorizedEval([clamped], [derivativeOrder]);
+        double deep = request.Right == VanillaOptionRight.Put ? settings.SpotLower : settings.SpotUpper;
+        double Gap(double spot) => continuation(spot) - Payoff(request, spot);
+        return Gap(deep) < 0.0 && Gap(request.Strike) > 0.0
+            ? Brent.FindRoot(Gap, Math.Min(deep, request.Strike), Math.Max(deep, request.Strike), accuracy: 1e-8, maxIterations: 100)
+            : null;
     }
 
     internal static double Payoff(AmericanOptionRequest request, double spot)
@@ -359,59 +262,6 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             VanillaOptionRight.Put => spot < request.Strike ? -1.0 : 0.0,
             _ => throw new ArgumentOutOfRangeException(nameof(request), "Unsupported option right."),
         };
-    }
-
-    /// <summary>
-    /// Closed-form Black-Scholes European put value. Used to seed the Dynamic Chebyshev
-    /// recursion's terminal step with an exact, smooth continuation instead of quadrature
-    /// against the kinked payoff (avoids the strike-corner error at the worst-fitted step).
-    /// </summary>
-    internal static double EuropeanPutPrice(double s, double k, double t, double r, double sigma, double q)
-    {
-        if (t <= 0.0 || sigma <= 0.0)
-        {
-            return Math.Max(k - s, 0.0);
-        }
-
-        double sqrtT = Math.Sqrt(t);
-        double d1 = (Math.Log(s / k) + (r - q + 0.5 * sigma * sigma) * t) / (sigma * sqrtT);
-        double d2 = d1 - sigma * sqrtT;
-        return k * Math.Exp(-r * t) * NormalCdf(-d2) - s * Math.Exp(-q * t) * NormalCdf(-d1);
-    }
-
-    private static double NormalCdf(double x)
-    {
-        return 0.5 * (1.0 + Erf(x / Math.Sqrt(2.0)));
-    }
-
-    private static double Erf(double x)
-    {
-        // Abramowitz & Stegun 7.1.26 (|error| <= 1.5e-7) -- ample for a European value.
-        double sign = x < 0.0 ? -1.0 : 1.0;
-        double z = Math.Abs(x);
-        double t = 1.0 / (1.0 + 0.3275911 * z);
-        double poly = t * (0.254829592
-            + t * (-0.284496736
-            + t * (1.421413741
-            + t * (-1.453152027
-            + t * 1.061405429))));
-        return sign * (1.0 - poly * Math.Exp(-z * z));
-    }
-
-    /// <summary>
-    /// Locates the early-exercise boundary B (where continuation = payoff) by Brent root-finding,
-    /// using the already-present Math.NET solver. For a put, the gap continuation - payoff changes
-    /// sign from negative (exercise region, S &lt; B) to positive (continuation region, S &gt; B).
-    /// </summary>
-    internal static double FindExerciseBoundary(
-        DynamicChebyshevAmericanOptionModel model, double lo, double hi)
-        => FindExerciseBoundary(model.Continuation, model.Payoff, lo, hi);
-
-    internal static double FindExerciseBoundary(
-        Func<double, double> continuation, Func<double, double> payoff, double lo, double hi)
-    {
-        double Gap(double spot) => continuation(spot) - payoff(spot);
-        return MathNet.Numerics.RootFinding.Brent.FindRoot(Gap, lo, hi, accuracy: 1e-8, maxIterations: 100);
     }
 
     private static void Validate(
@@ -443,9 +293,14 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             throw new ArgumentOutOfRangeException(nameof(request), "Spot must be inside the Dynamic Chebyshev spot domain.");
         }
 
-        if (settings.QuadratureOrder != 8)
+        if (request.Strike <= settings.SpotLower || request.Strike >= settings.SpotUpper)
         {
-            throw new NotSupportedException("The example currently supports 8-point Gauss-Hermite quadrature.");
+            throw new ArgumentOutOfRangeException(nameof(request), "Strike must be inside the Dynamic Chebyshev spot domain.");
+        }
+
+        if (settings.QuadratureOrder < 2)
+        {
+            throw new ArgumentOutOfRangeException(nameof(settings), "Quadrature order must be at least 2.");
         }
     }
 }

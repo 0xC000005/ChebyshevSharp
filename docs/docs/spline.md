@@ -113,7 +113,7 @@ Place knots at the locations where the function is **non-smooth**:
 |-----------------|---------|---------------|
 | Payoff kink | European call $\max(S - K, 0)$ | $S = K$ |
 | Barrier level | Knock-out option | $S = B$ |
-| Exercise boundary | American option (if known) | $S = S^*(T)$ |
+| Exercise boundary | American option price (if known) | $S = S^*(T)$ |
 | Absolute value | $\|x\|$ | $x = 0$ |
 
 **Guidelines:**
@@ -127,10 +127,9 @@ Place knots at the locations where the function is **non-smooth**:
 - **Moving knots.** When the kink itself *moves* -- e.g. an American option's
   early-exercise boundary $S^*(T)$ relocates at each time step -- a single fixed
   knot cannot track it. The
-  [American-option case study](american-option-dynamic-chebyshev.md) navigates
-  exactly this: it keeps the exercise `max` exact rather than splitting at the
-  moving boundary, and a boundary-aware variant would place the knot at the
-  per-step boundary located by root-finding.
+  [American-option case study](american-option-dynamic-chebyshev.md) needs no knot:
+  it interpolates the value of waiting, which is smooth, and applies the exercise
+  `max` exactly. It splits the integral at the boundary instead.
 
 ### Multiple knots in one dimension
 

@@ -2,7 +2,7 @@ namespace AmericanOptionDynamicChebyshev;
 
 public sealed record LspiSettings(
     int PathCount = 10_000,
-    int ExerciseSteps = 50,
+    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
     int Seed = 12345,
     int MaxPolicyIterations = 12);
 
