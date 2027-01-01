@@ -162,7 +162,6 @@ public class TensorShapeIntegrationTests
     [Theory]
     [InlineData("take")]
     [InlineData("tensordot")]
-    [InlineData("matmul")]
     public void Barycentric_Axis_Kernels_Throw_Overflow_For_Huge_Result_Shape(string operation)
     {
         int[] shape = [46341, 46341, 2];
@@ -177,15 +176,10 @@ public class TensorShapeIntegrationTests
                 case "tensordot":
                     BarycentricKernel.TensordotVector([0.0], shape, axis: 2, weights: [1.0, 1.0]);
                     break;
-                case "matmul":
-                    BarycentricKernel.MatmulAlongAxis([0.0], shape, axis: 2, new double[2, 2]);
-                    break;
             }
         });
 
-        Assert.Contains(operation == "take" ? "TakeAlongAxis" :
-            operation == "tensordot" ? "TensordotVector" : "MatmulAlongAxis",
-            ex.Message);
+        Assert.Contains(operation == "take" ? "TakeAlongAxis" : "TensordotVector", ex.Message);
         Assert.Contains("46341", ex.Message);
     }
 

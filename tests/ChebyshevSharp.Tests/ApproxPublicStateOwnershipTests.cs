@@ -78,7 +78,6 @@ public class ApproxPublicStateOwnershipTests
         var tensor = new[] { 1.0, 2.0, 3.0 };
         var weights = new[] { new[] { -1.0, 2.0, -1.0 } };
         var diffMatrices = new[] { new double[,] { { 0.0, 1.0 }, { -1.0, 0.0 } } };
-        var diffMatricesFlat = new[] { new[] { 0.0, -1.0, 1.0, 0.0 } };
 
         approx.Domain = domain;
         approx.NNodes = nNodes;
@@ -86,7 +85,6 @@ public class ApproxPublicStateOwnershipTests
         approx.TensorValues = tensor;
         approx.Weights = weights;
         approx.DiffMatrices = diffMatrices;
-        approx.DiffMatricesTFlat = diffMatricesFlat;
 
         Assert.Same(domain, approx.DomainStorage);
         Assert.Same(nNodes, approx.NNodesStorage);
@@ -94,7 +92,6 @@ public class ApproxPublicStateOwnershipTests
         Assert.Same(tensor, approx.TensorValuesStorage);
         Assert.Same(weights, approx.WeightsStorage);
         Assert.Same(diffMatrices, approx.DiffMatricesStorage);
-        Assert.Same(diffMatricesFlat, approx.DiffMatricesTFlat);
         Assert.NotSame(domain, approx.Domain);
         Assert.NotSame(nNodes, approx.NNodes);
         Assert.NotSame(nodes, approx.NodeArrays);
@@ -135,7 +132,6 @@ public class ApproxPublicStateOwnershipTests
         approx.TensorValues = null;
         approx.Weights = null;
         approx.DiffMatrices = null;
-        approx.DiffMatricesTFlat = null;
 
         Assert.Empty(approx.Domain);
         Assert.Empty(approx.NNodes);
@@ -143,11 +139,6 @@ public class ApproxPublicStateOwnershipTests
         Assert.Null(approx.TensorValues);
         Assert.Null(approx.Weights);
         Assert.Null(approx.DiffMatrices);
-        Assert.Null(approx.DiffMatricesTFlat);
-
-        approx.PrecomputeTransposedDiffMatrices();
-
-        Assert.Null(approx.DiffMatricesTFlat);
     }
 
     [Fact]

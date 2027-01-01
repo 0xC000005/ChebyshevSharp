@@ -887,7 +887,6 @@ public class ChebyshevSlider
                 BuildTime = ss.BuildTime,
                 NEvaluations = ss.NEvaluations,
             };
-            slide.PrecomputeTransposedDiffMatrices();
             slides[i] = slide;
         }
 

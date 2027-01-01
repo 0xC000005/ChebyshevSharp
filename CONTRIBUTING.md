@@ -62,7 +62,7 @@ dotnet test --filter "FullyQualifiedName~TtSobolIndicesTests"
 
 Linux CI runs the full suite on .NET 10 and 11 against the net10.0 library.
 With the .NET 11 SDK, run `dotnet test tests/ChebyshevSharp.Tests -p:ChebyshevTestFramework=net11.0`.
-Windows and macOS run the native OpenBLAS and numerical reference tests on .NET 10.
+Windows, macOS and Arm Linux run the evaluation and numerical reference tests on .NET 10.
 Linux also runs QuickStart and TensorTrainHighDim on .NET 8.
 
 Changes to the fixture generator need

@@ -28,7 +28,7 @@ ChebyshevSharp builds reusable polynomial surrogates for smooth multi-dimensiona
 |---------|-------------|
 | **Chebyshev interpolation** | Multi-dimensional tensor interpolation with spectral convergence |
 | **Analytical derivatives** | Spectral differentiation matrices — no finite differences |
-| **BLAS acceleration** | N-D tensor contractions routed through OpenBLAS via [BlasSharp.OpenBlas](https://www.nuget.org/packages/BlasSharp.OpenBlas) |
+| **Vectorized evaluation** | Evaluation uses the managed SIMD routines in [System.Numerics.Tensors](https://www.nuget.org/packages/System.Numerics.Tensors) |
 | **Piecewise splines** | `ChebyshevSpline` — place knots at singularities for spectral convergence on each piece |
 | **Sliding technique** | `ChebyshevSlider` — partition dimensions into groups for high-dimensional approximation |
 | **Tensor Train interpolation** | `ChebyshevTT` — approximate high-dimensional coupled functions without materializing the dense grid |
@@ -44,7 +44,7 @@ ChebyshevSharp builds reusable polynomial surrogates for smooth multi-dimensiona
 dotnet add package ChebyshevSharp
 ```
 
-No system BLAS installation required — cross-platform OpenBLAS binaries are included.
+No native libraries are required.
 
 ## Quick Start
 

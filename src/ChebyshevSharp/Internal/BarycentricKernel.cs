@@ -1,4 +1,6 @@
-using BlasSharp;
+using System.Buffers;
+using System.Numerics.Tensors;
+using System.Runtime.InteropServices;
 
 namespace ChebyshevSharp.Internal;
 
@@ -8,8 +10,6 @@ namespace ChebyshevSharp.Internal;
 /// </summary>
 internal static class BarycentricKernel
 {
-    private static readonly IBlasOperations Blas = new BlasSharp.OpenBlas.OpenBlasOperations();
-
     // The stored roots include rounding from the affine map. At large offsets
     // the ideal sine weights no longer interpolate those nodes accurately.
     internal static double[] RootWeights(double[] nodes)
@@ -129,57 +129,102 @@ internal static class BarycentricKernel
         return (-1, basis);
     }
 
-    internal static double[] InterpolateLastAxis(double[] data, int rows, int columns,
-        (int ExactIndex, double[]? Basis) interpolation, bool useBlas = true)
+    /// <summary>
+    /// Weights that give the interpolant, or its derivative of the given order, at x.
+    /// </summary>
+    internal static double[] EvaluationWeights(double x, double[] nodes, double[] weights, double[,] diffMatrix, int order)
     {
-        var (exactIndex, basis) = interpolation;
-        if (exactIndex < 0 && useBlas)
-            return MatmulLastAxis(data, rows, columns, basis!);
-
-        double[] result = new double[rows];
-        for (int i = 0; i < rows; i++)
+        var (exactIndex, basis) = InterpolationBasis(x, nodes, weights);
+        if (basis is null)
         {
-            if (exactIndex >= 0)
-                result[i] = data[i * columns + exactIndex];
-            else
-            {
-                double sum = 0;
-                for (int j = 0; j < columns; j++)
-                    sum += data[i * columns + j] * basis![j];
-                result[i] = sum;
-            }
+            basis = new double[nodes.Length];
+            basis[exactIndex] = 1;
         }
-        return result;
+        return DerivativeWeights(basis, diffMatrix, order);
     }
 
     /// <summary>
-    /// Compute analytical derivative using the spectral differentiation matrix.
-    /// Supports order 1 and 2 (higher orders via repeated application).
+    /// Differentiate a row-major [lead, n, trail] tensor along its middle axis.
     /// </summary>
-    internal static double BarycentricDerivativeAnalytical(
-        double x, double[] nodes, double[] values, double[] weights,
-        double[,] diffMatrix, int order = 1)
+    internal static double[] Differentiate(double[] values, int trail, double[,] diffMatrix, int order)
     {
-        if (order < 1)
-            throw new ArgumentException($"Derivative order {order} not supported (use >= 1)");
-
-        int n = values.Length;
-        double[] current = values;
-
+        int n = diffMatrix.GetLength(0);
         for (int o = 0; o < order; o++)
         {
-            double[] derivValues = new double[n];
-            for (int i = 0; i < n; i++)
-            {
-                double sum = 0.0;
-                for (int j = 0; j < n; j++)
-                    sum += diffMatrix[i, j] * current[j];
-                derivValues[i] = sum;
-            }
-            current = derivValues;
+            var next = new double[values.Length];
+            for (int start = 0; start < values.Length; start += n * trail)
+                for (int i = 0; i < n; i++)
+                {
+                    var row = MemoryMarshal.CreateReadOnlySpan(ref diffMatrix[i, 0], n);
+                    if (trail == 1)
+                    {
+                        next[start + i] = TensorPrimitives.Dot(row, values.AsSpan(start, n));
+                        continue;
+                    }
+                    var target = next.AsSpan(start + i * trail, trail);
+                    for (int k = 0; k < n; k++)
+                        TensorPrimitives.MultiplyAdd(values.AsSpan(start + k * trail, trail), row[k], target, target);
+                }
+            values = next;
         }
+        return values;
+    }
 
-        return BarycentricInterpolate(x, nodes, current, weights);
+    /// <summary>
+    /// Multiply interpolation weights by the differentiation matrix once per derivative order.
+    /// This costs O(n²), while differentiating the whole grid costs O(n) per grid value.
+    /// </summary>
+    internal static double[] DerivativeWeights(double[] basis, double[,] diffMatrix, int order)
+    {
+        for (int o = 0; o < order; o++)
+        {
+            var next = new double[basis.Length];
+            for (int i = 0; i < basis.Length; i++)
+                if (basis[i] != 0)
+                    TensorPrimitives.MultiplyAdd(
+                        MemoryMarshal.CreateReadOnlySpan(ref diffMatrix[i, 0], basis.Length), basis[i], next, next);
+            basis = next;
+        }
+        return basis;
+    }
+
+    /// <summary>
+    /// Contract every axis of a row-major tensor with its weight vector, first axis first.
+    /// </summary>
+    internal static double Contract(double[] tensor, double[][] weights)
+    {
+        // Short enough for the block of partial sums to stay in the L1 cache.
+        const int block = 2048;
+        int last = weights.Length - 1;
+        // Pooled because large temporaries trigger full collections that stall every caller.
+        double[]? even = last > 0 ? ArrayPool<double>.Shared.Rent(tensor.Length / weights[0].Length) : null;
+        double[]? odd = last > 1 ? ArrayPool<double>.Shared.Rent(tensor.Length / weights[0].Length / weights[1].Length) : null;
+        try
+        {
+            ReadOnlySpan<double> current = tensor;
+            for (int d = 0; d < last; d++)
+            {
+                double[] w = weights[d];
+                int columns = current.Length / w.Length;
+                var result = (d % 2 == 0 ? even : odd).AsSpan(0, columns);
+                result.Clear();
+                for (int start = 0; start < columns; start += block)
+                {
+                    int length = Math.Min(block, columns - start);
+                    var target = result.Slice(start, length);
+                    for (int k = 0; k < w.Length; k++)
+                        if (w[k] != 0)
+                            TensorPrimitives.MultiplyAdd(current.Slice(k * columns + start, length), w[k], target, target);
+                }
+                current = result;
+            }
+            return TensorPrimitives.Dot(current, weights[last]);
+        }
+        finally
+        {
+            if (even != null) ArrayPool<double>.Shared.Return(even);
+            if (odd != null) ArrayPool<double>.Shared.Return(odd);
+        }
     }
 
     /// <summary>
@@ -205,78 +250,6 @@ internal static class BarycentricKernel
             nodes[i] = mid + half * nodesStd[i];
 
         return nodes;
-    }
-
-    /// <summary>
-    /// Multiply flat data[leadSize x lastDim] by vector rhs[lastDim], producing result[leadSize].
-    /// Uses OpenBLAS GEMV via BlasSharp.
-    /// </summary>
-    internal static unsafe double[] MatmulLastAxis(double[] data, int leadSize, int lastDim, double[] rhs)
-    {
-        double[] result = new double[leadSize];
-        fixed (double* pA = data, pX = rhs, pY = result)
-        {
-            Blas.Dgemv((uint)CBLAS_ORDER.CblasRowMajor, (uint)CBLAS_TRANSPOSE.CblasNoTrans,
-                leadSize, lastDim, 1.0, pA, lastDim, pX, 1, 0.0, pY, 1);
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// Multiply flat data[leadSize x lastDim] by pre-flattened matrix rhsFlat[lastDim * rhsCols] (row-major).
-    /// Uses OpenBLAS GEMM via BlasSharp.
-    /// </summary>
-    internal static unsafe double[] MatmulLastAxisMatrixFlat(double[] data, int leadSize, int lastDim, double[] rhsFlat, int rhsCols)
-    {
-        int resultLength = TensorShape.Length([leadSize, rhsCols], nameof(MatmulLastAxisMatrixFlat));
-        double[] result = new double[resultLength];
-        fixed (double* pA = data, pB = rhsFlat, pC = result)
-        {
-            Blas.Dgemm((uint)CBLAS_ORDER.CblasRowMajor, (uint)CBLAS_TRANSPOSE.CblasNoTrans, (uint)CBLAS_TRANSPOSE.CblasNoTrans,
-                leadSize, rhsCols, lastDim, 1.0, pA, lastDim, pB, rhsCols, 0.0, pC, rhsCols);
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// Apply a differentiation matrix along axis <paramref name="axis"/> of a flat N-D tensor.
-    /// Equivalent to Python's <c>np.moveaxis(data, axis, -1) @ D_T; np.moveaxis(..., -1, axis)</c>.
-    /// The result has the same total size as <paramref name="data"/>.
-    /// </summary>
-    /// <param name="data">Flat N-D tensor in row-major order, total length = product of shape.</param>
-    /// <param name="shape">Shape of the tensor.</param>
-    /// <param name="axis">Axis along which to apply the differentiation matrix.</param>
-    /// <param name="diffMatrix">Differentiation matrix D, shape [n_axis, n_axis].</param>
-    /// <returns>New flat tensor with diff matrix applied along the specified axis.</returns>
-    internal static double[] MatmulAlongAxis(double[] data, int[] shape, int axis, double[,] diffMatrix)
-    {
-        int n_axis = shape[axis];
-        int trailSize = TensorShape.Length(shape[(axis + 1)..], nameof(MatmulAlongAxis));
-        int leadSize = TensorShape.Length(shape[..axis], nameof(MatmulAlongAxis));
-
-        double[] result = new double[data.Length];
-
-        // For each (lead, trail) pair, apply the diff matrix to the vector along axis.
-        // data[lead * n_axis * trailSize + k * trailSize + trail]
-        // result[lead * n_axis * trailSize + k' * trailSize + trail]
-        //   = sum_k D[k', k] * data[...]
-        for (int lead = 0; lead < leadSize; lead++)
-        {
-            int leadOff = lead * n_axis * trailSize;
-            for (int trail = 0; trail < trailSize; trail++)
-            {
-                for (int kPrime = 0; kPrime < n_axis; kPrime++)
-                {
-                    double sum = 0.0;
-                    int srcBase = leadOff + trail;
-                    for (int k = 0; k < n_axis; k++)
-                        sum += diffMatrix[kPrime, k] * data[srcBase + k * trailSize];
-                    result[leadOff + kPrime * trailSize + trail] = sum;
-                }
-            }
-        }
-
-        return result;
     }
 
     /// <summary>Element counts before and after an axis, with their product checked.</summary>

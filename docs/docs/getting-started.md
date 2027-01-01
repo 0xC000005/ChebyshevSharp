@@ -14,7 +14,7 @@ Or add to your `.csproj`:
 <PackageReference Include="ChebyshevSharp" Version="0.15.0" />
 ```
 
-The [BlasSharp.OpenBlas](https://www.nuget.org/packages/BlasSharp.OpenBlas) package is included as a transitive dependency and provides pre-built OpenBLAS binaries for all platforms (Windows, Linux, macOS). No system BLAS installation is required.
+ChebyshevSharp is fully managed. It needs no native libraries on Windows, Linux or macOS.
 
 ## Quick Start
 
@@ -129,7 +129,7 @@ guide and trade-offs.
 - [Advanced Usage](advanced-usage.md) — batch/multi eval, extrusion, slicing, arithmetic operators
 - [Error Estimation](error-estimation.md) — measuring interpolation accuracy via DCT-II
 - [Serialization & Construction](serialization.md) — `Save`, `Load`, `FromValues`, `Nodes`
-- [Performance](performance.md) — BLAS integration and benchmark results
+- [Performance](performance.md) — how evaluation works, and benchmark results
 - [Testing & Validation](testing-and-validation.md) — local quality gates, property tests, and mutation testing
 - [Citations](citations.md) — references used by the algorithms and documentation
 - [API Reference](../api/ChebyshevSharp.yml) — full class and method documentation

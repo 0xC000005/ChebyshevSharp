@@ -104,7 +104,7 @@ For a $d$-dimensional function, ChebyshevSharp uses **dimensional decomposition*
 2. Contract one dimension at a time using barycentric interpolation.
 3. Each contraction reduces dimensionality by 1 ($d$D $\to$ $(d{-}1)$D $\to$ $\cdots$ $\to$ scalar).
 
-The key performance insight: each contraction step reshapes the tensor so that the contracting dimension becomes either the leading or trailing axis, turning the operation into a **matrix-vector multiply**. ChebyshevSharp routes these multiplies through BLAS GEMV when the problem is large enough (>256 elements), falling back to hand-rolled loops for small problems where call overhead would dominate.
+Each contraction is a **matrix-vector multiply**. ChebyshevSharp starts with the first axis, so each step adds scaled rows of contiguous values, which vectorizes well.
 
 This avoids the curse of dimensionality in the evaluation step -- query cost scales linearly with the number of dimensions: $O(n_1 + n_2 + \cdots + n_d)$ rather than $O(n_1 \times n_2 \times \cdots \times n_d)$. The build cost (populating the tensor) remains $O(\prod_d n_d)$, but this is a one-time upfront cost.
 

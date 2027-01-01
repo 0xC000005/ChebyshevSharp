@@ -16,7 +16,7 @@ internal static class TensorTrainKernel
 
     /// <summary>
     /// A single TT core of shape (rLeft, nNodes, rRight).
-    /// Stored as flat row-major double[] for BLAS-friendly access.
+    /// Stored as flat row-major double[].
     /// </summary>
     internal readonly struct TtCore
     {
