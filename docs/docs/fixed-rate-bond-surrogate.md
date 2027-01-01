@@ -67,29 +67,29 @@ DV01 error is the sum of absolute errors divided by the sum of absolute referenc
 | QLNet, 120 prices | 0 | 0% | none | 5 ms |
 | Cashflow formula, 120 prices | `1E-13` | 0.00% | none | 0.07 ms |
 | Cashflow formula, exact derivatives | `1E-13` | 0.00% | none | 0.0007 ms |
-| Tensor train on all 62 inputs | `7.3` | 479% | 16,234 | 0.8 ms |
+| Tensor train, 5 maturity nodes | `2.2` | 286% | 126,292 | 1.3 ms |
+| Tensor train, 21 maturity nodes | `14` | 713% | 131,671 | 1.5 ms |
 
-Fitting is easier if the coupon and maturity never change. For the 30-year bond, over the same nine
-curves:
+The two fits take all 62 inputs, with five nodes for each rate and the coupon. Here is the same fit
+without maturity as an input, for 30-year bonds with the same curves and coupons:
 
 | Method | Price error | DV01 error | Prices to build | One ladder |
 | --- | ---: | ---: | ---: | ---: |
 | Cashflow formula, exact derivatives | `1E-13` | 0.00% | none | 0.0007 ms |
-| Tensor train on 60 rates | `0.0002` | 0.01% | 3,390 | 0.5 ms |
-| Slider on 60 rates | `0.006` | 0.07% | 300 | 0.2 ms |
+| Tensor train | `0.0002` | 0.01% | 3,444 | 0.25 ms |
 
-These fits are accurate, so the 60 rates are not the problem. But each is less accurate than the
-formula and slower to evaluate, even when the formula also uses 120 prices.
+This fit is accurate, so the 60 rates and the coupon are not the problem. But it is less accurate
+than the formula and hundreds of times slower for a ladder. Repricing with the formula 120 times is
+faster too.
 
-Times were measured on an Intel Core i7-12700K, on one thread. They vary between machines and
-runs. The fits' ladders use 120 prices.
+The fits use their own derivatives. Times are for one thread of an Intel Core i7-12700K, with
+.NET's profile-guided recompilation turned off so that they are repeatable. With it on, QLNet and
+the formula's 120 prices take a little over half as long.
 
 ## Why Maturity Breaks the Fit
 
-Adding the coupon to the 60 rates does no harm: with a fixed maturity the error stays at
-`0.0002`, because the price is a straight line in the coupon. Adding maturity is what raises it
-to `7.3`. Giving maturity 9, 21 or 41 nodes instead of 3, with a higher rank cap, still left
-errors between `5` and `14`. There are two reasons.
+Maturity is the only input that separates the two tables, and giving it more nodes made the fit
+worse. There are two reasons.
 
 **Each rate matters only near one maturity.** The principal is paid at maturity, so the
 sensitivity to the 10-year rate looks like this for a 4.5% bond:
@@ -113,8 +113,7 @@ then change the payments in steps:
 | 2055-02-28 | 2055-02-26 | `89.2708` |
 | 2055-03-01 | 2055-03-01 | `89.4782` |
 
-The largest one-day jump for maturities between 2 and 30 years is `0.21`, at the end of
-February.
+The last step, at the end of February, moves the price by `0.21` in one day.
 
 The formula avoids both problems because it takes the schedule from the calendar instead of
 learning it.
@@ -127,8 +126,7 @@ learning it.
 - **The inputs act smoothly.** Keep dates and schedules outside the fit, and build one model per
   schedule.
 - **It beats the best direct method, not just the slowest one.** Compared only with QLNet, the
-  tensor train on 60 rates looks about ten times faster. Compared with the formula, it is
-  hundreds of times slower.
+  accurate fit looks more than ten times faster. The formula is faster still, and exact.
 
 ## Check It
 
@@ -137,6 +135,6 @@ dotnet test tests/ChebyshevSharp.Tests/ChebyshevSharp.Tests.csproj --filter "Ful
 ```
 
 The tests compare the formula's prices and rate sensitivities with QLNet for all nine bonds, and
-check the one-day jump. They don't rerun the fits.
+check the one-day jump. They do not rerun the fits.
 
 Sources are in [Citations](citations.md).

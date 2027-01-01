@@ -59,41 +59,27 @@ public static class FixedRateBondComparison
     public static double LadderError(double[] actual, double[] expected)
         => actual.Zip(expected, (left, right) => Math.Abs(left - right)).Sum() / expected.Sum(Math.Abs);
 
-    /// <summary>Methods that accept any bond in the family.</summary>
+    /// <summary>Any bond in the family. The fits take all 62 inputs.</summary>
     public static IReadOnlyList<FixedRateBondMethodResult> RunAnyBond()
     {
         CashflowBondPricer exact = CreatePricer();
-        ChebyshevTT global = FitAllInputs(exact.Price);
+        ChebyshevTT coarse = Fit(exact.Price, maturityNodes: 5);
+        ChebyshevTT fine = Fit(exact.Price, maturityNodes: 21);
         return Measure(exact, Points,
         [
-            ("Tensor train on all 62 inputs", global.Eval, point => Dv01Ladder(global.Eval, point), global.TotalBuildEvals),
+            ("Tensor train, 5 maturity nodes", coarse.Eval, point => FitLadder(coarse, point), coarse.TotalBuildEvals),
+            ("Tensor train, 21 maturity nodes", fine.Eval, point => FitLadder(fine, point), fine.TotalBuildEvals),
         ]);
     }
 
-    /// <summary>Methods built for one 30-year bond, tested on the curves of <see cref="Points"/>.</summary>
-    public static IReadOnlyList<FixedRateBondMethodResult> RunOneBond()
+    /// <summary>The same curves and coupons with every maturity set to 30 years. The fit takes the other 61 inputs.</summary>
+    public static IReadOnlyList<FixedRateBondMethodResult> RunThirtyYearBonds()
     {
         CashflowBondPricer exact = CreatePricer();
-        double coupon = Points[0][CurveCount];
-        double maturity = Points[0][CurveCount + 1];
-        double PriceCurve(double[] curve) => exact.Price([.. curve, coupon, maturity]);
-
-        var tt = new ChebyshevTT(
-            PriceCurve, CurveCount, CurveDomain, Enumerable.Repeat(5, CurveCount).ToArray(), maxRank: 6, tolerance: 1e-8, maxSweeps: 4);
-        tt.Build(verbose: false, seed: 20260522);
-        var slider = new ChebyshevSlider(
-            (curve, _) => PriceCurve(curve), CurveCount, CurveDomain, Enumerable.Repeat(5, CurveCount).ToArray(),
-            partition: [.. Enumerable.Range(0, CurveCount).Select(i => new[] { i })],
-            pivotPoint: new double[CurveCount]);
-        slider.Build(verbose: false);
-
-        double TtPrice(double[] point) => tt.Eval(point[..CurveCount]);
-        double SliderPrice(double[] point) => slider.Eval(point[..CurveCount], new int[CurveCount]);
-        double[][] points = [.. Points.Select(point => (double[])[.. point[..CurveCount], coupon, maturity])];
-        return Measure(exact, points,
+        ChebyshevTT fit = Fit(point => exact.Price([.. point, 30.0]), maturityNodes: null);
+        return Measure(exact, [.. Points.Select(point => (double[])[.. point[..^1], 30.0])],
         [
-            ("Tensor train on 60 rates", TtPrice, point => Dv01Ladder(TtPrice, point), tt.TotalBuildEvals),
-            ("Slider on 60 rates", SliderPrice, point => Dv01Ladder(SliderPrice, point), slider.TotalBuildEvals),
+            ("Tensor train", point => fit.Eval(point[..^1]), point => FitLadder(fit, point[..^1]), fit.TotalBuildEvals),
         ]);
     }
 
@@ -111,14 +97,29 @@ public static class FixedRateBondComparison
         })];
     }
 
-    public static ChebyshevTT FitAllInputs(Func<double[], double> price)
+    private static ChebyshevTT Fit(Func<double[], double> price, int? maturityNodes)
     {
-        double[][] domain = [.. CurveDomain, [0.0, 0.12], [2.0, 30.0]];
-        var surrogate = new ChebyshevTT(
-            price, domain.Length, domain, Enumerable.Repeat(3, domain.Length).ToArray(), maxRank: 6, tolerance: 1e-4, maxSweeps: 4);
+        double[][] domain = [.. CurveDomain, [0.0, 0.12]];
+        int[] nodes = [.. Enumerable.Repeat(5, domain.Length)];
+        if (maturityNodes is { } count)
+        {
+            domain = [.. domain, [2.0, 30.0]];
+            nodes = [.. nodes, count];
+        }
+
+        var surrogate = new ChebyshevTT(price, domain.Length, domain, nodes, maxRank: 10, tolerance: 1e-8, maxSweeps: 6);
         surrogate.Build(verbose: false, seed: 20260522);
         return surrogate;
     }
+
+    /// <summary>The fit's own first derivatives with respect to the 60 rates.</summary>
+    private static double[] FitLadder(ChebyshevTT fit, double[] point)
+        => fit.EvalMulti(point, [.. Enumerable.Range(0, CurveCount).Select(pillar =>
+        {
+            var order = new int[point.Length];
+            order[pillar] = 1;
+            return order;
+        })]);
 
     private static FixedRateBondMethodResult[] Measure(
         CashflowBondPricer exact,

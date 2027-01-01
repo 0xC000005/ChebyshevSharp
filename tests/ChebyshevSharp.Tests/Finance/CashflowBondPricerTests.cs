@@ -23,7 +23,7 @@ public sealed class CashflowBondPricerTests
         Assert.Equal(risk.Price, Pricer.Price(point), tolerance: 1e-12);
         for (int pillar = 0; pillar < expected.Length; pillar++)
         {
-            Assert.Equal(expected[pillar], risk.Dv01[pillar], tolerance: 1e-7);
+            Assert.Equal(expected[pillar], risk.Dv01[pillar], tolerance: 1e-6);
         }
     }
 

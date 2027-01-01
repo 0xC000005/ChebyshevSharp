@@ -56,7 +56,7 @@ public static class FixedRateBondExample
     private static void RunComparison(TextWriter output)
     {
         Write("Any bond in the family: 60 rates, coupon and maturity", FixedRateBondComparison.RunAnyBond());
-        Write("One 30-year bond: 60 rates", FixedRateBondComparison.RunOneBond());
+        Write("30-year bonds only: 60 rates and coupon", FixedRateBondComparison.RunThirtyYearBonds());
 
         output.WriteLine("Price of the 4.5% bond as its maturity moves by one day");
         output.WriteLine($"{"maturity",-12} {"first payment",14} {"last payment",14} {"price",10}");
