@@ -99,9 +99,8 @@ dotnet add package ChebyshevSharp
 These tutorials are public, reproducible examples of how Chebyshev methods behave
 in applied numerical workflows.
 
-- [Fixed-Rate Bond Case Study](docs/fixed-rate-bond-surrogate.md) shows why a
-  request-level fixed-rate bond surface should be decomposed around the smooth
-  discounting pieces instead of cloned as one global high-dimensional object.
+- [Fixed-Rate Bond Case Study](docs/fixed-rate-bond-surrogate.md) shows when not
+  to use a surrogate: the exact cashflow formula beats every fit.
 - [Callable Bond Case Study](docs/callable-bond-surrogate.md) interpolates the
   value of not calling the bond, and shows how far a coarse pricing tree can be off.
 - [American Option Case Study](docs/american-option-dynamic-chebyshev.md)

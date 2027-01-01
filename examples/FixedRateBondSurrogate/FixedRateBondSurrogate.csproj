@@ -17,6 +17,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Recompiling hot code during the comparison makes its first timings several times too slow. -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 
 </Project>
