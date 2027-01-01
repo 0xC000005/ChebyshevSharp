@@ -103,7 +103,7 @@ jobs:
       - name: Check evaluation, numerical references and model saves
         run: >-
           dotnet test tests/ChebyshevSharp.Tests --configuration Release
-          --filter "FullyQualifiedName~EvaluationKernelTests|FullyQualifiedName~NumericalReferenceTests|FullyQualifiedName~StateIntegrityTests"
+          --filter "FullyQualifiedName~EvaluationKernelTests|FullyQualifiedName~SavingTests|FullyQualifiedName~TtCrossTests|FullyQualifiedName~SobolIndicesTests|FullyQualifiedName~CalculusTests"
 
   all-tests:
     name: All Tests Passed

@@ -174,7 +174,7 @@ internal static class Calculus
             throw new ArgumentException($"bounds ({lo}, {hi}) for dim {d} must be finite");
         if (lo > hi)
             throw new ArgumentException($"bounds lo={lo} > hi={hi} for dim {d}");
-        if (lo < domain[0] - 1e-14 || hi > domain[1] + 1e-14)
+        if (lo < domain[0] - 1e-14 || hi > domain[1] + 1e-14 || lo > domain[1] || hi < domain[0])
             throw new ArgumentException(
                 $"bounds ({lo}, {hi}) outside domain [{domain[0]}, {domain[1]}] for dim {d}");
         return (Math.Max(lo, domain[0]), Math.Min(hi, domain[1]));
@@ -216,16 +216,17 @@ internal static class Calculus
     {
         double[] rawRoots = ChebyshevRoots(coeffs);
 
+        // A root just outside counts only if the polynomial is zero at the endpoint, up to rounding.
         double tol = 1e-10;
+        double noise = 1e-13 * coeffs.Sum(Math.Abs);
         var realRoots = new List<double>();
         foreach (double root in rawRoots)
         {
-            double t = root;
-            if (-1.0 - tol <= t && t <= 1.0 + tol)
-            {
-                t = Math.Clamp(t, -1.0, 1.0);
+            double t = Math.Clamp(root, -1.0, 1.0);
+            // T_k(1) = 1 and T_k(-1) = (-1)^k.
+            if (t == root || Math.Abs(root) <= 1.0 + tol
+                && Math.Abs(coeffs.Select((c, k) => t < 0 && k % 2 == 1 ? -c : c).Sum()) <= noise)
                 realRoots.Add(t);
-            }
         }
 
         if (realRoots.Count == 0)
@@ -235,7 +236,7 @@ internal static class Calculus
         double a = domain[0], b = domain[1];
         double[] physical = new double[realRoots.Count];
         for (int i = 0; i < realRoots.Count; i++)
-            physical[i] = 0.5 * (a + b) + 0.5 * (b - a) * realRoots[i];
+            physical[i] = Math.Clamp(0.5 * (a + b) + 0.5 * (b - a) * realRoots[i], a, b);
 
         Array.Sort(physical);
 

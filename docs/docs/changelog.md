@@ -29,7 +29,9 @@ These changes give other results or behave differently **without a compile error
 - **Integrals with unsorted `dims` and explicit `bounds` were wrong.** The bounds went to the wrong
   dimensions. Recompute them.
 - **Sobol variance** is now a probability variance. Divide old values by π^d for d dimensions, and
-  for splines also by the domain volume. The indices do not change.
+  for splines also by the domain volume. The indices of a spline with several pieces change too if
+  the function has a large constant part, because small variation was lost. Compute those again.
+- **`Roots()`** no longer reports an endpoint when the root lies just outside the domain.
 - **`NNodes` and `Domain` of a reordered tensor train** follow your dimension order, like the points
   you pass in. They used to follow the storage order. `DimOrder` still gives that order.
 - **`ChebyshevTT.GetEvaluationPoints()` after `Reorder()`** lists points in the same order as

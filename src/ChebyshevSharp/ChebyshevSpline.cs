@@ -1642,7 +1642,8 @@ public class ChebyshevSpline
     /// </summary>
     /// <param name="dim">Dimension along which to minimize.</param>
     /// <param name="fixedDims">For multi-D, dict of dim_index -&gt; value for all other dims.</param>
-    /// <returns>Tuple of (value, location).</returns>
+    /// <returns>Tuple of (value, location). At a jump, the value can be the limit from the left, which
+    /// <c>Eval</c> at the knot does not return.</returns>
     public (double value, double location) Minimize(int? dim = null, Dictionary<int, double>? fixedDims = null)
     {
         if (!Built)
@@ -1673,7 +1674,8 @@ public class ChebyshevSpline
     /// </summary>
     /// <param name="dim">Dimension along which to maximize.</param>
     /// <param name="fixedDims">For multi-D, dict of dim_index -&gt; value for all other dims.</param>
-    /// <returns>Tuple of (value, location).</returns>
+    /// <returns>Tuple of (value, location). At a jump, the value can be the limit from the left, which
+    /// <c>Eval</c> at the knot does not return.</returns>
     public (double value, double location) Maximize(int? dim = null, Dictionary<int, double>? fixedDims = null)
     {
         if (!Built)
