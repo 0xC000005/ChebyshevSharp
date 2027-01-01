@@ -16,19 +16,17 @@ dotnet run --project examples/ContinuousStateDynamicProgramming/ContinuousStateD
 The [Examples](examples.md) page explains what each project is meant to validate
 and how the output should be interpreted.
 
-CI runs the examples in the validation job, two of them on .NET 8 as well. The
-xUnit suite runs on .NET 10 and .NET 11. VSTest parallelization is disabled for
-the xUnit suite because some tests capture `Console.Out`, and output from
-tests running at the same time would end up in the captured text.
+CI runs the examples in the validation job. The xUnit suite runs on .NET 10 and
+.NET 11. VSTest parallelization is disabled for the xUnit suite because some
+tests capture `Console.Out`, and output from tests running at the same time
+would end up in the captured text.
 
 ## CI Gates
 
 Every pull request to `main` runs:
 
 - `Format, Pack, and Docs`: restore, format verification, Release build,
-  runnable examples, package validation, DocFX (warnings fail the build), and a
-  .NET 8 smoke test. The smoke test checks that the `net8.0` assembly loads and
-  runs; it does not check accuracy.
+  runnable examples, package validation, and DocFX (warnings fail the build).
 - `.NET 10.0 tests` and `.NET 11.0 tests`: the full xUnit suite, with coverage upload.
 - `Platform smoke`: evaluation and numerical reference tests on Windows, macOS and Arm Linux.
 - `All Tests Passed`: fails if any of the jobs above fails.

@@ -23,9 +23,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: |
-            8.0.x
-            10.0.x
+          dotnet-version: "10.0.x"
 
       - name: Restore dependencies
         run: dotnet restore
@@ -52,17 +50,6 @@ jobs:
 
       - name: Build docs
         run: docfx docs/docfx.json --warningsAsErrors
-
-      # The full suites use the net10.0 library, so this is where the net8.0
-      # assembly gets loaded. Keep last: it
-      # restores the examples for net8.0.
-      - name: Smoke test on .NET 8
-        run: |
-          for example in QuickStart TensorTrainHighDim; do
-            project=examples/$example/$example.csproj
-            dotnet restore $project -p:TargetFramework=net8.0
-            dotnet run --configuration Release --no-restore --project $project -p:TargetFramework=net8.0
-          done
 
   test:
     name: .NET ${{ matrix.version }} tests

@@ -21,6 +21,9 @@ how-to guides, and API reference.
 The four model classes now have the same calls. Recompile everything that uses the library.
 Most old calls no longer compile, and the table below says what to write instead.
 
+**.NET 8 is no longer supported**, because Microsoft ended its support in November 2026. Use .NET 10
+or later, or stay on ChebyshevSharp 0.15.2.
+
 These changes give other results or behave differently **without a compile error**:
 
 - **Integrals with unsorted `dims` and explicit `bounds` were wrong.** The bounds went to the wrong
