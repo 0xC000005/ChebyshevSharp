@@ -25,6 +25,16 @@ public sealed class FiniteHorizonBellmanStepSolution
         if (state < stateLower || state > stateUpper)
             throw new ArgumentOutOfRangeException(nameof(state), "State must be inside the Bellman model domain.");
 
+        (FiniteHorizonActionValueApproximation best, double value) = Best(state);
+        return new BellmanEvaluation(
+            value,
+            best.Action,
+            best.Evaluate(state, derivativeOrder: 1),
+            best.Evaluate(state, derivativeOrder: 2));
+    }
+
+    internal (FiniteHorizonActionValueApproximation ActionValue, double Value) Best(double state)
+    {
         FiniteHorizonActionValueApproximation? best = null;
         double bestValue = double.NegativeInfinity;
 
@@ -41,10 +51,6 @@ public sealed class FiniteHorizonBellmanStepSolution
         if (best is null)
             throw new InvalidOperationException("The Bellman step has no action-value branches.");
 
-        return new BellmanEvaluation(
-            bestValue,
-            best.Action,
-            best.Evaluate(state, derivativeOrder: 1),
-            best.Evaluate(state, derivativeOrder: 2));
+        return (best, bestValue);
     }
 }
