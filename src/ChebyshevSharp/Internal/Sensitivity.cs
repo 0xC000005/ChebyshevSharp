@@ -212,20 +212,13 @@ internal static class Sensitivity
                 pieceIndices,
                 probabilities);
 
-            double complementEnergy = ComplementProjectionEnergy(
-                d,
-                globalMean,
-                pieceCoeffs,
-                pieceCoeffShapes,
-                pieceShape,
-                pieceIndices,
-                probabilities);
-
-            double totalEnergy = variance - complementEnergy;
-            if (totalEnergy < 0.0 && totalEnergy > -Math.Abs(variance) * 1e-12)
-                totalEnergy = 0.0;
-            if (totalEnergy > variance && totalEnergy - variance < Math.Abs(variance) * 1e-12)
-                totalEnergy = variance;
+            double totalEnergy = nDim == 1
+                ? variance
+                : RemovedByAveraging(
+                    d, pieceCoeffs, pieceCoeffShapes, pieceShape, pieceIndices, pieceWeights, probabilities);
+            // Rounding can break first <= total <= variance by one unit in the last place.
+            totalEnergy = Math.Min(variance, totalEnergy);
+            firstOrder[d] = Math.Min(totalEnergy, firstOrder[d]);
             totalOrder[d] = totalEnergy;
         }
 
@@ -293,20 +286,20 @@ internal static class Sensitivity
         return univariateEnergy;
     }
 
-    private static double ComplementProjectionEnergy(
+    // Energy that averaging over one axis removes: its nonconstant modes and the differences
+    // between its intervals. Subtracting two large energies instead would lose weak inputs.
+    private static double RemovedByAveraging(
         int dim,
-        double globalMean,
         double[][] pieceCoeffs,
         int[][] pieceCoeffShapes,
         int[] pieceShape,
         int[][] pieceIndices,
+        double[] pieceWeights,
         double[][] probabilities)
     {
         int nDim = pieceShape.Length;
-        if (nDim == 1) return 0.0;
-
         int[] complementPieceShape = RemoveDimension(pieceShape, dim);
-        int complementPieceCount = TensorShape.Length(complementPieceShape, nameof(ComplementProjectionEnergy));
+        int complementPieceCount = TensorShape.Length(complementPieceShape, nameof(RemovedByAveraging));
         var complementCoeffShapes = new int[complementPieceCount][];
         for (int i = 0; i < complementPieceCount; i++)
             complementCoeffShapes[i] = new int[nDim - 1];
@@ -329,6 +322,7 @@ internal static class Sensitivity
         for (int i = 0; i < projected.Length; i++)
             projected[i] = new Dictionary<long, double>();
 
+        double removed = 0.0;
         for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
         {
             int[] pieceIndex = pieceIndices[flatPiece];
@@ -337,6 +331,7 @@ internal static class Sensitivity
             double[] coeffs = pieceCoeffs[flatPiece];
             int[] compCoeffShape = complementCoeffShapes[compFlat];
             double weight = probabilities[dim][pieceIndex[dim]];
+            double removedModes = 0.0;
 
             for (long flatCoeff = 0; flatCoeff < coeffs.Length; flatCoeff++)
             {
@@ -344,42 +339,47 @@ internal static class Sensitivity
                 if (coeff == 0.0) continue;
 
                 int[] alpha = UnravelIndex(flatCoeff, coeffShape);
-                if (alpha[dim] != 0) continue;
+                if (alpha[dim] != 0)
+                {
+                    removedModes += coeff * coeff * MultiIndexNormSquared(alpha);
+                    continue;
+                }
 
                 int[] compAlpha = RemoveDimension(alpha, dim);
                 long compKey = RavelIndex(compAlpha, compCoeffShape);
                 projected[compFlat].TryGetValue(compKey, out double current);
                 projected[compFlat][compKey] = current + weight * coeff;
             }
+
+            removed += pieceWeights[flatPiece] * removedModes;
         }
 
-        // Same non-cancelling form as the total variance: energy of the non-constant
-        // projected coefficients plus the spread of the projected piece means.
-        double complementVariance = 0.0;
-        for (int compFlat = 0; compFlat < complementPieceCount; compFlat++)
+        for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
         {
-            int[] compPieceIndex = UnravelIndex(compFlat, complementPieceShape);
-            double compWeight = 1.0;
-            for (int src = 0, dst = 0; src < nDim; src++)
+            int compFlat = RavelComplementPiece(pieceIndices[flatPiece], dim, complementPieceShape);
+            int[] coeffShape = pieceCoeffShapes[flatPiece];
+            double betweenIntervals = 0.0;
+            foreach (var (compKey, mean) in projected[compFlat])
             {
-                if (src == dim) continue;
-                compWeight *= probabilities[src][compPieceIndex[dst]];
-                dst++;
+                int[] compAlpha = UnravelIndex(compKey, complementCoeffShapes[compFlat]);
+                var alpha = new int[nDim];
+                bool inPiece = true;
+                for (int src = 0, dst = 0; src < nDim; src++)
+                {
+                    if (src == dim) continue;
+                    alpha[src] = compAlpha[dst++];
+                    inPiece &= alpha[src] < coeffShape[src];
+                }
+
+                double coeff = inPiece ? pieceCoeffs[flatPiece][RavelIndex(alpha, coeffShape)] : 0.0;
+                double change = coeff - mean;
+                betweenIntervals += change * change * MultiIndexNormSquared(alpha);
             }
 
-            int[] compCoeffShape = complementCoeffShapes[compFlat];
-            projected[compFlat].TryGetValue(0L, out double pieceMean);
-            double meanDelta = pieceMean - globalMean;
-            complementVariance += compWeight * meanDelta * meanDelta;
-            foreach (var kvp in projected[compFlat])
-            {
-                if (kvp.Key == 0L) continue;
-                int[] alpha = UnravelIndex(kvp.Key, compCoeffShape);
-                complementVariance += compWeight * kvp.Value * kvp.Value * MultiIndexNormSquared(alpha);
-            }
+            removed += pieceWeights[flatPiece] * betweenIntervals;
         }
 
-        return complementVariance;
+        return removed;
     }
 
     private static int RavelComplementPiece(int[] pieceIndex, int removedDim, int[] complementPieceShape)

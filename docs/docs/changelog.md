@@ -192,6 +192,7 @@ how-to guides, and API reference.
 - Derived tensor trains keep the descriptor and the derivative limit. A sum or difference keeps
   the larger `maxRank`.
 - `Extrude()` on a reordered tensor train rejects an axis that is out of range.
+- The total-order Sobol index of a very weak input is accurate. It used to lose digits below about 1e-10.
 - `ChebyshevSpline.SobolIndices()` no longer throws on constant splines or reports rounding noise
   as variance when the function has a large constant offset.
 - `ChebyshevSpline.Integrate(bounds: ...)` over all dimensions no longer throws
