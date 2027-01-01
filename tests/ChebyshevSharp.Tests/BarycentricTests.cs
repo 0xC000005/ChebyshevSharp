@@ -14,7 +14,7 @@ public class TestBuildFiniteValues
 
         var ex = Assert.Throws<ArgumentException>(() => cheb.Build());
         Assert.Contains("non-finite", ex.Message);
-        Assert.False(cheb.IsConstructionFinished());
+        Assert.False(cheb.Built);
         Assert.Null(cheb.TensorValues);
     }
 
@@ -28,7 +28,7 @@ public class TestBuildFiniteValues
 
         var ex = Assert.Throws<ArgumentException>(() => cheb.Build());
         Assert.Contains("non-finite", ex.Message);
-        Assert.False(cheb.IsConstructionFinished());
+        Assert.False(cheb.Built);
         Assert.Null(cheb.TensorValues);
     }
 

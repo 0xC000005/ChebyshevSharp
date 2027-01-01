@@ -25,20 +25,17 @@ public class ChebyshevTT
 
     // Build-time state
     private TensorTrainKernel.TtCore[]? _coeffCores;
-    private bool _built;
     private int[]? _ttRanks;
     private double _buildTime;
     private int _totalBuildEvals;
     private double? _cachedErrorEstimate;
-    private string? _descriptor;
-    private readonly int _maxDerivativeOrder = 2;
     private int[] _dimOrder = Array.Empty<int>();
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
     private readonly IProgress<int>? _progress;
 
-    private int EffectiveMaxDerivativeOrder => Math.Min(_maxDerivativeOrder, 2);
+    private int EffectiveMaxDerivativeOrder => Math.Min(MaxDerivativeOrder, 2);
 
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
@@ -63,6 +60,15 @@ public class ChebyshevTT
 
     /// <summary>Number of Chebyshev nodes per dimension.</summary>
     public int[] NNodes => (int[])_nNodes.Clone();
+
+    /// <summary>Largest derivative order accepted by the constructor. Evaluation goes up to order 2.</summary>
+    public int MaxDerivativeOrder { get; }
+
+    /// <summary>Whether <see cref="Build"/>, <see cref="Load"/> or another factory gave the model its cores.</summary>
+    public bool Built { get; private set; }
+
+    /// <summary>Free text about the model. It is saved, cloned and shown by <see cref="ToString"/>.</summary>
+    public string? Descriptor { get; set; }
 
     /// <summary>Maximum TT rank.</summary>
     public int MaxRank => _maxRank;
@@ -135,7 +141,7 @@ public class ChebyshevTT
         _maxRank = maxRank;
         _tolerance = tolerance;
         _maxSweeps = maxSweeps;
-        _maxDerivativeOrder = maxDerivativeOrder;
+        MaxDerivativeOrder = maxDerivativeOrder;
         _progress = progress;
         _dimOrder = Enumerable.Range(0, domain.Length).ToArray();
     }
@@ -165,8 +171,8 @@ public class ChebyshevTT
         _ttRanks = built ? ttRanks : null;
         _buildTime = buildTime;
         _totalBuildEvals = totalBuildEvals;
-        _maxDerivativeOrder = maxDerivativeOrder;
-        _built = built;
+        MaxDerivativeOrder = maxDerivativeOrder;
+        Built = built;
         _dimOrder = Enumerable.Range(0, domain.Length).ToArray();
     }
 
@@ -269,7 +275,7 @@ public class ChebyshevTT
 
         sw.Stop();
         _buildTime = sw.Elapsed.TotalSeconds;
-        _built = true;
+        Built = true;
     }
 
     private double FullGridSizeAsDouble()
@@ -316,7 +322,7 @@ public class ChebyshevTT
 
     private void CheckBuilt()
     {
-        if (!_built)
+        if (!Built)
             throw new InvalidOperationException("Call Build() before using this method.");
     }
 
@@ -1320,9 +1326,9 @@ public class ChebyshevTT
             ttRanks: ttRanks,
             buildTime: 0.0,
             totalBuildEvals: 0,
-            maxDerivativeOrder: _maxDerivativeOrder);
+            maxDerivativeOrder: MaxDerivativeOrder);
         tt.Method = Method;
-        tt._descriptor = _descriptor;
+        tt.Descriptor = Descriptor;
         return tt;
     }
 
@@ -1561,8 +1567,8 @@ public class ChebyshevTT
             BuildWarning = BuildWarning,
             CrossDiagnostics = CrossDiagnostics,
             Cores = new CoreData[_numDimensions],
-            Descriptor = _descriptor,
-            MaxDerivativeOrder = _maxDerivativeOrder,
+            Descriptor = Descriptor,
+            MaxDerivativeOrder = MaxDerivativeOrder,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.ToArray()
                 : null,
@@ -1625,7 +1631,7 @@ public class ChebyshevTT
                 Method = state.Method,
                 BuildWarning = state.BuildWarning,
                 CrossDiagnostics = state.CrossDiagnostics,
-                _descriptor = state.Descriptor,
+                Descriptor = state.Descriptor,
                 _dimOrder = state.DimOrder,
             };
             Internal.ModelFile.RestoreDerivatives(
@@ -1642,7 +1648,7 @@ public class ChebyshevTT
     /// <inheritdoc/>
     public override string ToString()
     {
-        string status = _built ? "built" : "not built";
+        string status = Built ? "built" : "not built";
         double fullTensorSize = FullGridSizeAsDouble();
 
         int maxDisplay = 6;
@@ -1664,7 +1670,7 @@ public class ChebyshevTT
         sb.AppendLine($"ChebyshevTT ({_numDimensions}D, {status})");
         sb.AppendLine($"  Nodes:       {nodesStr}");
 
-        if (_built)
+        if (Built)
         {
             int ttStorage = 0;
             for (int i = 0; i < _coeffCores!.Length; i++) ttStorage += _coeffCores[i].Size;
@@ -1680,6 +1686,8 @@ public class ChebyshevTT
             sb.Append($"  Domain:      {domainStr}");
         }
 
+        if (!string.IsNullOrEmpty(Descriptor))
+            sb.AppendLine().Append($"  Descriptor:  {Descriptor}");
         return sb.ToString();
     }
 
@@ -1687,23 +1695,8 @@ public class ChebyshevTT
     // Metadata and workflow accessors
     // ------------------------------------------------------------------
 
-    /// <summary>Set a free-form descriptor string for this tensor train.</summary>
-    public void SetDescriptor(string descriptor) => _descriptor = descriptor;
-
-    /// <summary>Get the descriptor previously set via <see cref="SetDescriptor"/>; null if unset.</summary>
-    public string? GetDescriptor() => _descriptor;
-
-    /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
-    public bool IsConstructionFinished() => _built;
-
     /// <summary>Returns one of: "clone" (if cloned), "cross"/"svd" (build method used), or "function" if not yet built.</summary>
     public string GetConstructorType() => _constructorType ?? Method ?? "function";
-
-    /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
-    public int[] GetUsedNs() => (int[])_nNodes.Clone();
-
-    /// <summary>Maximum derivative order this tensor train supports.</summary>
-    public int GetMaxDerivativeOrder() => _maxDerivativeOrder;
 
     /// <summary>
     /// Total number of evaluation points in the full Chebyshev grid (product of nNodes).
@@ -2120,13 +2113,13 @@ public class ChebyshevTT
             ttRanks: _ttRanks != null ? (int[])_ttRanks.Clone() : System.Array.Empty<int>(),
             buildTime: _buildTime,
             totalBuildEvals: _totalBuildEvals,
-            maxDerivativeOrder: _maxDerivativeOrder,
-            built: _built);
+            maxDerivativeOrder: MaxDerivativeOrder,
+            built: Built);
         copy.Method = Method;
         copy._constructorType = "clone";
         copy.BuildWarning = BuildWarning;
         copy.CrossDiagnostics = CrossDiagnostics;
-        copy._descriptor = _descriptor;
+        copy.Descriptor = Descriptor;
         copy._dimOrder = (int[])_dimOrder.Clone();
         copy._evaluationPointsCache = null;
         foreach (var kv in _derivativeIdRegistry)

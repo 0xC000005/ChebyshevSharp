@@ -20,9 +20,9 @@ public class DeferBuildTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 },
             deferBuild: true);
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
         deferred.SetOriginalFunctionValues(values);
-        Assert.True(deferred.IsConstructionFinished());
+        Assert.True(deferred.Built);
 
         double[] pt = { 0.3, 0.5 };
         Assert.Equal(fromValues.Eval(pt), deferred.Eval(pt), precision: 12);
@@ -50,7 +50,7 @@ public class DeferBuildTests
             deferBuild: true);
 
         Assert.Throws<ArgumentNullException>(() => deferred.SetOriginalFunctionValues(null!));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Theory]
@@ -67,7 +67,7 @@ public class DeferBuildTests
         double[] values = [0.0, 1.0, badValue, 3.0, 4.0];
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues(values));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class DeferBuildTests
             deferBuild: true);
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues([0.0, 1.0]));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
@@ -107,9 +107,9 @@ public class DeferBuildTests
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 5 },
             knots: new[] { System.Array.Empty<double>() });
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
         deferred.SetOriginalFunctionValues(values);
-        Assert.True(deferred.IsConstructionFinished());
+        Assert.True(deferred.Built);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class DeferBuildTests
             knots: new[] { System.Array.Empty<double>() });
 
         Assert.Throws<ArgumentNullException>(() => deferred.SetOriginalFunctionValues(null!));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class DeferBuildTests
         double[] values = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, double.NaN, 7.0, 8.0, 9.0];
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues(values));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public class DeferBuildTests
             knots: new[] { new[] { 0.0 } });
 
         Assert.Throws<ArgumentException>(() => deferred.SetOriginalFunctionValues([0.0, 1.0]));
-        Assert.False(deferred.IsConstructionFinished());
+        Assert.False(deferred.Built);
     }
 
     [Fact]

@@ -16,20 +16,20 @@ public class CloneTests
             domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: new[] { 5, 5 });
         src.Build();
-        src.SetDescriptor("source");
+        src.Descriptor = "source";
 
         ChebyshevApproximation copy = src.Clone();
 
         Assert.Null(copy.Function);
-        Assert.Equal("source", copy.GetDescriptor());
+        Assert.Equal("source", copy.Descriptor);
         Assert.Equal("clone", copy.GetConstructorType());
 
         double[] pt = { 0.3, 0.5 };
         int[] noDerivative = { 0, 0 };
         Assert.Equal(src.Eval(pt, noDerivative), copy.Eval(pt, noDerivative), precision: 12);
 
-        copy.SetDescriptor("clone-only");
-        Assert.Equal("source", src.GetDescriptor());
+        copy.Descriptor = "clone-only";
+        Assert.Equal("source", src.Descriptor);
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class CloneTests
         ChebyshevTT copy = src.Clone();
 
         Assert.Equal("clone", copy.GetConstructorType());
-        Assert.False(copy.IsConstructionFinished());
-        Assert.Equal(new[] { 5, 5 }, copy.GetUsedNs());
+        Assert.False(copy.Built);
+        Assert.Equal(new[] { 5, 5 }, copy.NNodes);
         Assert.Throws<InvalidOperationException>(() => copy.Eval(new[] { 0.0, 0.0 }));
         Assert.Throws<InvalidOperationException>(() => _ = copy.TtRanks);
         Assert.Throws<InvalidOperationException>(() =>

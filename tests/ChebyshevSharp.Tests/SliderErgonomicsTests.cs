@@ -21,42 +21,42 @@ public class SliderErgonomicsTests
     public void Descriptor_set_then_get_roundtrip()
     {
         var slider = BuildSimple();
-        slider.SetDescriptor("my slider");
-        Assert.Equal("my slider", slider.GetDescriptor());
+        slider.Descriptor = "my slider";
+        Assert.Equal("my slider", slider.Descriptor);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Build()
+    public void Built_true_after_Build()
     {
         var slider = BuildSimple();
-        Assert.True(slider.IsConstructionFinished());
+        Assert.True(slider.Built);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_arithmetic_result()
+    public void Built_true_after_arithmetic_result()
     {
         var slider = BuildSimple();
         var result = slider + slider;
-        Assert.True(result.IsConstructionFinished());
-        Assert.All(result.Slides, slide => Assert.True(slide.IsConstructionFinished()));
+        Assert.True(result.Built);
+        Assert.All(result.Slides, slide => Assert.True(slide.Built));
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Extrude_result()
+    public void Built_true_after_Extrude_result()
     {
         var slider = BuildSimple();
         var result = slider.Extrude((3, new[] { -1.0, 1.0 }, 5));
-        Assert.True(result.IsConstructionFinished());
-        Assert.All(result.Slides, slide => Assert.True(slide.IsConstructionFinished()));
+        Assert.True(result.Built);
+        Assert.All(result.Slides, slide => Assert.True(slide.Built));
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Slice_result()
+    public void Built_true_after_Slice_result()
     {
         var slider = BuildSimple();
         var result = slider.Slice((0, 0.25));
-        Assert.True(result.IsConstructionFinished());
-        Assert.All(result.Slides, slide => Assert.True(slide.IsConstructionFinished()));
+        Assert.True(result.Built);
+        Assert.All(result.Slides, slide => Assert.True(slide.Built));
     }
 
     [Fact]
@@ -67,14 +67,14 @@ public class SliderErgonomicsTests
     }
 
     [Fact]
-    public void GetUsedNs_returns_per_dim_node_counts()
+    public void NNodes_returns_per_dim_node_counts()
     {
         var slider = BuildSimple();
-        Assert.Equal(new[] { 5, 5, 5 }, slider.GetUsedNs());
+        Assert.Equal(new[] { 5, 5, 5 }, slider.NNodes);
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_returns_ctor_value()
+    public void MaxDerivativeOrder_returns_ctor_value()
     {
         var slider = new ChebyshevSlider(
             p => p[0],
@@ -84,7 +84,7 @@ public class SliderErgonomicsTests
             pivotPoint: new[] { 0.0 },
             maxDerivativeOrder: 3);
         slider.Build();
-        Assert.Equal(3, slider.GetMaxDerivativeOrder());
+        Assert.Equal(3, slider.MaxDerivativeOrder);
     }
 
     [Fact]

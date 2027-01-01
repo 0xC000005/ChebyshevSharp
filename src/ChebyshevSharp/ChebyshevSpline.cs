@@ -92,6 +92,9 @@ public class ChebyshevSpline
     /// <summary>Whether Build() has been called.</summary>
     public bool Built { get; internal set; }
 
+    /// <summary>Free text about the model. It is saved, cloned and shown by <see cref="ToString"/>.</summary>
+    public string? Descriptor { get; set; }
+
     /// <summary>Wall-clock time (seconds) for the most recent Build() call.</summary>
     public double BuildTime { get; internal set; }
 
@@ -108,7 +111,6 @@ public class ChebyshevSpline
     internal int[][]? NestedNNodes { get; set; }
 
     private double? _cachedErrorEstimate;
-    private string? _descriptor;
     private string _constructorType = "function";
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
@@ -298,9 +300,6 @@ public class ChebyshevSpline
         BuildTime = 0.0;
         _cachedErrorEstimate = null;
     }
-
-    /// <summary>Return the error threshold passed to the constructor, or null in fixed-N mode.</summary>
-    public double? GetErrorThreshold() => ErrorThreshold;
 
     // Internal parameterless constructor for factories
     internal ChebyshevSpline() { }
@@ -894,7 +893,7 @@ public class ChebyshevSpline
             ErrorThreshold = ErrorThreshold,
             MaxN = MaxN,
             NestedNNodes = NestedNNodes,
-            Descriptor = _descriptor,
+            Descriptor = Descriptor,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.Select(o => (int[])o.Clone()).ToArray()
                 : null,
@@ -1029,7 +1028,7 @@ public class ChebyshevSpline
                 ErrorThreshold = state.ErrorThreshold,
                 MaxN = state.MaxN,
                 NestedNNodes = state.NestedNNodes,
-                _descriptor = state.Descriptor,
+                Descriptor = state.Descriptor,
                 _constructorType = "load",
             };
             Internal.ModelFile.RestoreDerivatives(
@@ -1927,6 +1926,8 @@ public class ChebyshevSpline
             sb.Append($"  Error est:   {ErrorEstimate():E2}");
         else
             sb.Length -= Environment.NewLine.Length; // Remove trailing newline from last AppendLine
+        if (!string.IsNullOrEmpty(Descriptor))
+            sb.AppendLine().Append($"  Descriptor:  {Descriptor}");
 
         return sb.ToString();
     }
@@ -1994,15 +1995,6 @@ public class ChebyshevSpline
     // Metadata and workflow accessors
     // ------------------------------------------------------------------
 
-    /// <summary>Set a free-form descriptor string for this spline.</summary>
-    public void SetDescriptor(string descriptor) => _descriptor = descriptor;
-
-    /// <summary>Get the descriptor previously set via <see cref="SetDescriptor"/>; null if unset.</summary>
-    public string? GetDescriptor() => _descriptor;
-
-    /// <summary>True if <see cref="Build"/>/<see cref="FromValues"/>/<see cref="Load"/> completed.</summary>
-    public bool IsConstructionFinished() => Built;
-
     /// <summary>
     /// How this spline was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
     /// "load", "clone", or "function" for everything else. Sums, slices and other derived splines
@@ -2023,9 +2015,6 @@ public class ChebyshevSpline
         if (!Built && _nNodes.Any(n => n <= 0))
             throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
     }
-
-    /// <summary>Maximum derivative order this spline supports.</summary>
-    public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
     /// Total number of evaluation points across all spline pieces.
@@ -2283,7 +2272,7 @@ public class ChebyshevSpline
         copy.NestedNNodes = Internal.CloneHelpers.DeepCopy(NestedNNodes);
         copy.Built = Built;
         copy.BuildTime = BuildTime;
-        copy._descriptor = _descriptor;
+        copy.Descriptor = Descriptor;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;
         if (Pieces != null)
@@ -2377,7 +2366,7 @@ public class ChebyshevSpline
             maxDerivativeOrder: maxDerivativeOrder,
             nWorkers: nWorkers,
             progress: total);
-        sp.SetDescriptor(descriptor ?? string.Empty);
+        sp.Descriptor = descriptor;
         sp.Build();
         return sp;
     }

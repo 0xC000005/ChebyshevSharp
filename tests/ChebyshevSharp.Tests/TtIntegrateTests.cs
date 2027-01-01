@@ -212,9 +212,9 @@ public class TestTtPartialIntegrate
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 4, 4 });
         tt.Build(seed: 42);
-        tt.SetDescriptor("source");
+        tt.Descriptor = "source";
         var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
-        Assert.Equal("source", result.GetDescriptor());
+        Assert.Equal("source", result.Descriptor);
     }
 
     [Fact]

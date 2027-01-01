@@ -196,7 +196,7 @@ public class ApproxPublicStateOwnershipTests
         failDuringRebuild = true;
         Assert.Throws<InvalidOperationException>(() => approx.Build());
 
-        Assert.True(approx.IsConstructionFinished());
+        Assert.True(approx.Built);
         Assert.Equal(nNodesBefore, approx.NNodes);
         Assert.Equal(valueBefore, approx.Eval(new[] { 0.25 }, new[] { 0 }), precision: 12);
     }
@@ -218,7 +218,7 @@ public class ApproxPublicStateOwnershipTests
         var ex = Assert.Throws<ArgumentException>(() => approx.Build());
 
         Assert.Contains("non-finite", ex.Message);
-        Assert.False(approx.IsConstructionFinished());
+        Assert.False(approx.Built);
         Assert.Null(approx.TensorValues);
     }
 

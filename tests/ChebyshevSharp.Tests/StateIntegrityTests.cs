@@ -55,22 +55,22 @@ public sealed class StateIntegrityTests : IDisposable
             case "dense":
                 var dense = new ChebyshevApproximation(Sum, domain, [4, 4]);
                 dense.Build();
-                Check(() => dense.Save(path), dense.SetDescriptor, () => ChebyshevApproximation.Load(path).GetDescriptor());
+                Check(() => dense.Save(path), text => dense.Descriptor = text, () => ChebyshevApproximation.Load(path).Descriptor);
                 break;
             case "spline":
                 var spline = new ChebyshevSpline(Sum, domain, [4, 4], [[0], []]);
                 spline.Build();
-                Check(() => spline.Save(path), spline.SetDescriptor, () => ChebyshevSpline.Load(path).GetDescriptor());
+                Check(() => spline.Save(path), text => spline.Descriptor = text, () => ChebyshevSpline.Load(path).Descriptor);
                 break;
             case "slider":
                 var slider = new ChebyshevSlider(Sum, domain, [4, 4], [[0], [1]], [0, 0]);
                 slider.Build();
-                Check(() => slider.Save(path), slider.SetDescriptor, () => ChebyshevSlider.Load(path).GetDescriptor());
+                Check(() => slider.Save(path), text => slider.Descriptor = text, () => ChebyshevSlider.Load(path).Descriptor);
                 break;
             case "tt":
                 var tt = new ChebyshevTT(p => p.Sum(), domain, [4, 4]);
                 tt.Build(method: "svd");
-                Check(() => tt.Save(path), tt.SetDescriptor, () => ChebyshevTT.Load(path).GetDescriptor());
+                Check(() => tt.Save(path), text => tt.Descriptor = text, () => ChebyshevTT.Load(path).Descriptor);
                 break;
         }
     }
@@ -81,7 +81,7 @@ public sealed class StateIntegrityTests : IDisposable
         const double lo = 1.7e9;
         var fit = new ChebyshevApproximation(_ => 1, [[lo, Math.BitIncrement(lo)]], [4]);
         Assert.Throws<ArgumentException>(() => fit.Build());
-        Assert.False(fit.IsConstructionFinished());
+        Assert.False(fit.Built);
         Assert.Throws<InvalidOperationException>(() => fit.Save(Path.Combine(_directory.FullName, "bad.pcb"), "binary"));
         Assert.Throws<InvalidOperationException>(() => fit.Eval([lo]));
     }

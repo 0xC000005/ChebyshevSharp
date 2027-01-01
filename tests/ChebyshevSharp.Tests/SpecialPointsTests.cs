@@ -336,7 +336,7 @@ public class SplineSerializationMetadataTests
             Assert.Equal(32, loaded.MaxN);
             Assert.Single(loaded.OriginalNNodes);
             Assert.Null(loaded.OriginalNNodes[0]);
-            Assert.Equal(spl.GetErrorThreshold(), loaded.GetErrorThreshold());
+            Assert.Equal(spl.ErrorThreshold, loaded.ErrorThreshold);
         }
         finally
         {

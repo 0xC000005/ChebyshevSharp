@@ -79,7 +79,7 @@ public class SliderPublicStateOwnershipTests
         failDuringRebuild = true;
         Assert.Throws<ArgumentException>(() => slider.Build());
 
-        Assert.True(slider.IsConstructionFinished());
+        Assert.True(slider.Built);
         Assert.Equal(valueBefore, slider.Eval(new[] { -0.5, 0.25 }, new[] { 0, 0 }), precision: 12);
     }
 

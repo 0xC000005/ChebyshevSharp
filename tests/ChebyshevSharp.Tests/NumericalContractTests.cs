@@ -223,7 +223,7 @@ public class NumericalContractTests
     {
         var t = new ChebyshevTT(p => p.Sum(), [[-1, 1], [-1, 1]], [5, 5],
             maxRank: rank, maxDerivativeOrder: 1);
-        t.SetDescriptor("sum");
+        t.Descriptor = "sum";
         t.Build(method: "svd");
         return t.Reorder([1, 0]);
     }
@@ -235,8 +235,8 @@ public class NumericalContractTests
         var b = Model(5);
         foreach (var t in new[] { a * 2, a + b, a - b, a.Extrude(1, (0, 1), 3), a.Slice(0, 0.2) })
         {
-            Assert.Equal("sum", t.GetDescriptor());
-            Assert.Equal(1, t.GetMaxDerivativeOrder());
+            Assert.Equal("sum", t.Descriptor);
+            Assert.Equal(1, t.MaxDerivativeOrder);
         }
     }
 

@@ -247,7 +247,7 @@ public class ErrorEstimatePerDimTests
     }
 }
 
-public class GetErrorThresholdTests
+public class ErrorThresholdPropertyTests
 {
     [Fact]
     public void Test_returns_threshold_when_set()
@@ -257,7 +257,7 @@ public class GetErrorThresholdTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             nNodes: null, errorThreshold: 1e-6);
         cheb.Build();
-        Assert.Equal(1e-6, cheb.GetErrorThreshold());
+        Assert.Equal(1e-6, cheb.ErrorThreshold);
     }
 
     [Fact]
@@ -268,7 +268,7 @@ public class GetErrorThresholdTests
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
             new[] { 11, 11 });
         cheb.Build();
-        Assert.Null(cheb.GetErrorThreshold());
+        Assert.Null(cheb.ErrorThreshold);
     }
 }
 

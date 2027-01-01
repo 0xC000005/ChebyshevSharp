@@ -387,8 +387,8 @@ public class TestSliderIntegrateErgonomics
             new[] { new[] { 0 }, new[] { 1 } },
             new[] { 0.0, 0.0 });
         slider.Build();
-        slider.SetDescriptor("source");
+        slider.Descriptor = "source";
         var result = (ChebyshevSlider)slider.Integrate(dims: new[] { 0 });
-        Assert.Equal("source", result.GetDescriptor());
+        Assert.Equal("source", result.Descriptor);
     }
 }

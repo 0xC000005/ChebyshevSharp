@@ -33,7 +33,7 @@ public class GridRegressionTests
     {
         var t = new ChebyshevTT(x => x.Sum(), [[-1, 1], [-1, 1]], [4, 4], maxDerivativeOrder: 1);
         t.Build(seed: 0);
-        Assert.Equal(1, t.Reorder([1, 0]).GetMaxDerivativeOrder());
+        Assert.Equal(1, t.Reorder([1, 0]).MaxDerivativeOrder);
     }
 
     [Fact]

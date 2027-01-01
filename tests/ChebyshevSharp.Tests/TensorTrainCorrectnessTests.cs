@@ -237,7 +237,7 @@ public class TensorTrainCorrectnessTests
 
         tt.Build(method: "cross", seed: 42);
 
-        Assert.True(tt.IsConstructionFinished());
+        Assert.True(tt.Built);
         Assert.True(tt.TotalBuildEvals > 0);
         Assert.True(tt.CompressionRatio > 0);
 

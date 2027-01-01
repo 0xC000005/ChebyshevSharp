@@ -20,22 +20,22 @@ public class SplineErgonomicsTests
     public void Descriptor_get_returns_null_when_unset()
     {
         var spline = BuildSimple();
-        Assert.Null(spline.GetDescriptor());
+        Assert.Null(spline.Descriptor);
     }
 
     [Fact]
     public void Descriptor_set_then_get_roundtrip()
     {
         var spline = BuildSimple();
-        spline.SetDescriptor("my spline");
-        Assert.Equal("my spline", spline.GetDescriptor());
+        spline.Descriptor = "my spline";
+        Assert.Equal("my spline", spline.Descriptor);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Build()
+    public void Built_true_after_Build()
     {
         var spline = BuildSimple();
-        Assert.True(spline.IsConstructionFinished());
+        Assert.True(spline.Built);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class SplineErgonomicsTests
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_returns_ctor_value()
+    public void MaxDerivativeOrder_returns_ctor_value()
     {
         var spline = new ChebyshevSpline(
             p => p[0],
@@ -84,7 +84,7 @@ public class SplineErgonomicsTests
             knots: new[] { System.Array.Empty<double>() },
             maxDerivativeOrder: 4);
         spline.Build();
-        Assert.Equal(4, spline.GetMaxDerivativeOrder());
+        Assert.Equal(4, spline.MaxDerivativeOrder);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class SplineErgonomicsTests
     }
 
     [Fact]
-    public void GetErrorThreshold_returns_ctor_value_when_set()
+    public void ErrorThreshold_returns_ctor_value_when_set()
     {
         var spline = new ChebyshevSpline(
             p => Math.Abs(p[0]),
@@ -120,7 +120,7 @@ public class SplineErgonomicsTests
             knots: new[] { new[] { 0.0 } },
             errorThreshold: 1e-6);
         spline.Build();
-        Assert.Equal(1e-6, spline.GetErrorThreshold());
+        Assert.Equal(1e-6, spline.ErrorThreshold);
     }
 
     [Fact]

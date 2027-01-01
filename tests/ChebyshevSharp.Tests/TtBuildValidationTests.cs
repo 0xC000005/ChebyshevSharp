@@ -21,6 +21,6 @@ public class TtBuildValidationTests
 
         Assert.Equal("function", ex.ParamName);
         Assert.Contains("non-finite", ex.Message);
-        Assert.False(tt.IsConstructionFinished());
+        Assert.False(tt.Built);
     }
 }

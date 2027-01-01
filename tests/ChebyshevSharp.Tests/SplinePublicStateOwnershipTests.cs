@@ -71,7 +71,7 @@ public class SplinePublicStateOwnershipTests
         failDuringRebuild = true;
         Assert.Throws<ArgumentException>(() => spline.Build());
 
-        Assert.True(spline.IsConstructionFinished());
+        Assert.True(spline.Built);
         Assert.Equal(leftBefore, spline.Eval(new[] { -0.5 }, new[] { 0 }), precision: 12);
         Assert.Equal(rightBefore, spline.Eval(new[] { 0.5 }, new[] { 0 }), precision: 12);
     }

@@ -103,13 +103,14 @@ public class ChebyshevSlider
     /// <summary>Whether Build() has been called.</summary>
     public bool Built { get; internal set; }
 
+    /// <summary>Free text about the model. It is saved, cloned and shown by <see cref="ToString"/>.</summary>
+    public string? Descriptor { get; set; }
+
     /// <summary>Wall-clock time (seconds) for the most recent Build() call.</summary>
     public double BuildTime { get; internal set; }
 
     private double? _cachedErrorEstimate;
-    private string? _descriptor;
     private string _constructorType = "function";
-    private bool _isConstructionFinished;
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
@@ -323,7 +324,6 @@ public class ChebyshevSlider
         PivotValue = pivotValue;
         BuildTime = sw.Elapsed.TotalSeconds;
         Built = true;
-        _isConstructionFinished = true;
         _cachedErrorEstimate = null;
     }
 
@@ -737,8 +737,7 @@ public class ChebyshevSlider
         result.Built = true;
         result.BuildTime = 0.0;
         // Derivative ids are not copied, because the result has fewer dimensions.
-        result._descriptor = _descriptor;
-        result._isConstructionFinished = true;
+        result.Descriptor = Descriptor;
         result._constructorType = _constructorType;
         return result;
     }
@@ -794,7 +793,7 @@ public class ChebyshevSlider
                 BuildTime = s.BuildTime,
                 NEvaluations = s.NEvaluations,
             }).ToArray(),
-            Descriptor = _descriptor,
+            Descriptor = Descriptor,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.ToArray()
                 : null,
@@ -846,9 +845,8 @@ public class ChebyshevSlider
                 DimToSlide = BuildDimToSlide(state.Partition),
                 Built = true,
                 BuildTime = state.BuildTime,
-                _descriptor = state.Descriptor,
+                Descriptor = state.Descriptor,
                 _constructorType = "load",
-                _isConstructionFinished = true,
             };
             Internal.ModelFile.RestoreDerivatives(
                 state.RegisteredDerivativeOrders, state.NumDimensions, state.MaxDerivativeOrder,
@@ -881,7 +879,6 @@ public class ChebyshevSlider
             DimToSlide = new Dictionary<int, int>(source.DimToSlide),
             Built = true,
             BuildTime = 0.0,
-            _isConstructionFinished = true,
         };
     }
 
@@ -958,7 +955,6 @@ public class ChebyshevSlider
             PivotValue = PivotValue,
             DimToSlide = BuildDimToSlide(newPartition),
             Built = true,
-            _isConstructionFinished = true,
         };
     }
 
@@ -1076,7 +1072,6 @@ public class ChebyshevSlider
             PivotValue = pivotValue,
             DimToSlide = BuildDimToSlide(newPartition),
             Built = true,
-            _isConstructionFinished = true,
         };
     }
 
@@ -1373,6 +1368,8 @@ public class ChebyshevSlider
             }
         }
 
+        if (!string.IsNullOrEmpty(Descriptor))
+            lines.Add($"  Descriptor: {Descriptor}");
         return string.Join("\n", lines);
     }
 
@@ -1387,26 +1384,11 @@ public class ChebyshevSlider
     // Ergonomics accessors
     // ------------------------------------------------------------------
 
-    /// <summary>Set a free-form descriptor string for this slider.</summary>
-    public void SetDescriptor(string descriptor) => _descriptor = descriptor;
-
-    /// <summary>Get the descriptor previously set via <see cref="SetDescriptor"/>; null if unset.</summary>
-    public string? GetDescriptor() => _descriptor;
-
-    /// <summary>True if <see cref="Build"/>/<see cref="Load"/> completed.</summary>
-    public bool IsConstructionFinished() => _isConstructionFinished;
-
     /// <summary>
     /// How this slider was made: "load", "clone", or "function" for everything else.
     /// <see cref="Integrate"/> over some of the axes keeps the label of its source.
     /// </summary>
     public string GetConstructorType() => _constructorType;
-
-    /// <summary>Per-dimension Chebyshev node counts actually used.</summary>
-    public int[] GetUsedNs() => (int[])_nNodes.Clone();
-
-    /// <summary>Maximum derivative order this slider supports.</summary>
-    public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
     /// Total number of evaluation points across all slides.
@@ -1518,8 +1500,7 @@ public class ChebyshevSlider
         copy.MaxDerivativeOrder = MaxDerivativeOrder;
         copy.Built = Built;
         copy.BuildTime = BuildTime;
-        copy._descriptor = _descriptor;
-        copy._isConstructionFinished = _isConstructionFinished;
+        copy.Descriptor = Descriptor;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;
         copy.DimToSlide = new System.Collections.Generic.Dictionary<int, int>(DimToSlide);

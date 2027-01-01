@@ -19,15 +19,15 @@ public class TtErgonomicsTests
     public void Descriptor_set_then_get_roundtrip()
     {
         var tt = BuildSimple();
-        tt.SetDescriptor("my tt");
-        Assert.Equal("my tt", tt.GetDescriptor());
+        tt.Descriptor = "my tt";
+        Assert.Equal("my tt", tt.Descriptor);
     }
 
     [Fact]
-    public void IsConstructionFinished_true_after_Build()
+    public void Built_true_after_Build()
     {
         var tt = BuildSimple();
-        Assert.True(tt.IsConstructionFinished());
+        Assert.True(tt.Built);
     }
 
     [Fact]
@@ -38,21 +38,21 @@ public class TtErgonomicsTests
     }
 
     [Fact]
-    public void GetUsedNs_returns_per_dim_node_counts()
+    public void NNodes_returns_per_dim_node_counts()
     {
         var tt = BuildSimple();
-        Assert.Equal(new[] { 5, 5, 5 }, tt.GetUsedNs());
+        Assert.Equal(new[] { 5, 5, 5 }, tt.NNodes);
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_default_is_2()
+    public void MaxDerivativeOrder_default_is_2()
     {
         var tt = BuildSimple();
-        Assert.Equal(2, tt.GetMaxDerivativeOrder());
+        Assert.Equal(2, tt.MaxDerivativeOrder);
     }
 
     [Fact]
-    public void GetMaxDerivativeOrder_returns_ctor_kwarg_value()
+    public void MaxDerivativeOrder_returns_ctor_kwarg_value()
     {
         var tt = new ChebyshevTT(
             p => p[0],
@@ -60,7 +60,7 @@ public class TtErgonomicsTests
             nNodes: new[] { 5 },
             maxDerivativeOrder: 3);
         tt.Build(seed: 42);
-        Assert.Equal(3, tt.GetMaxDerivativeOrder());
+        Assert.Equal(3, tt.MaxDerivativeOrder);
     }
 
     [Fact]

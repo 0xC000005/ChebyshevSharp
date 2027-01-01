@@ -19,6 +19,6 @@ public class TtFunctionlessBuildTests
             tt.Build(method: "svd"));
 
         Assert.Contains("Function", ex.Message);
-        Assert.True(tt.IsConstructionFinished());
+        Assert.True(tt.Built);
     }
 }

@@ -922,7 +922,7 @@ public class TestSliderValidationCSharp
         var ex = Assert.Throws<ArgumentException>(() => slider.Build());
         Assert.Contains("non-finite", ex.Message);
         Assert.False(slider.Built);
-        Assert.False(slider.IsConstructionFinished());
+        Assert.False(slider.Built);
         Assert.Equal(0.0, slider.PivotValue);
     }
 
@@ -945,7 +945,7 @@ public class TestSliderValidationCSharp
         var ex = Assert.Throws<ArgumentException>(() => slider.Build());
         Assert.Contains("non-finite", ex.Message);
         Assert.False(slider.Built);
-        Assert.False(slider.IsConstructionFinished());
+        Assert.False(slider.Built);
         Assert.Equal(0.0, slider.PivotValue);
     }
 

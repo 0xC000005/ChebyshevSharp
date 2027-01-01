@@ -118,6 +118,12 @@ public class ChebyshevApproximation
     /// <summary>Target supremum-norm error for auto-N construction. Null in fixed-N mode.</summary>
     public double? ErrorThreshold { get; internal set; }
 
+    /// <summary>Free text about the model. It is saved, cloned and shown by <see cref="ToString"/>.</summary>
+    public string? Descriptor { get; set; }
+
+    /// <summary>Whether the model holds values: built, loaded, or made from values or other models.</summary>
+    public bool Built => _tensorValues != null;
+
     /// <summary>Maximum nodes per dimension for the auto-N doubling loop. Default 64.</summary>
     public int MaxN { get; internal set; } = 64;
 
@@ -129,9 +135,7 @@ public class ChebyshevApproximation
 
     private double? _cachedErrorEstimate;
 
-    private string? _descriptor;
     private string _constructorType = "function";
-    private bool _isConstructionFinished;
     private int? _nWorkers;
     private IProgress<int>? _progress;
     private double[]? _evaluationPointsCache;
@@ -328,7 +332,6 @@ public class ChebyshevApproximation
         BuildWarning = candidate.BuildWarning;
         _cachedErrorEstimate = candidate._cachedErrorEstimate;
         _evaluationPointsCache = null;
-        _isConstructionFinished = candidate._isConstructionFinished;
         _constructorType = "function";
     }
 
@@ -363,8 +366,6 @@ public class ChebyshevApproximation
 
         sw.Stop();
         BuildTime = sw.Elapsed.TotalSeconds;
-
-        _isConstructionFinished = true;
     }
 
     internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
@@ -575,9 +576,6 @@ public class ChebyshevApproximation
         return total;
     }
 
-    /// <summary>Return the error threshold passed to the constructor, or null in fixed-N mode.</summary>
-    public double? GetErrorThreshold() => ErrorThreshold;
-
     /// <summary>
     /// 1-D capacity estimator: returns the first doubling-loop node count at
     /// which a 1-D Chebyshev build over <paramref name="domain"/> hits
@@ -661,7 +659,7 @@ public class ChebyshevApproximation
             AdaptiveErrorEstimate = ErrorThreshold.HasValue ? _cachedErrorEstimate : null,
             BuildWarning = BuildWarning,
             MaxN = MaxN,
-            Descriptor = _descriptor,
+            Descriptor = Descriptor,
             SpecialPoints = _specialPoints,
             RegisteredDerivativeOrders = _registeredDerivativeOrders.Count > 0
                 ? _registeredDerivativeOrders.Select(o => (int[])o.Clone()).ToArray()
@@ -754,7 +752,7 @@ public class ChebyshevApproximation
             obj.BuildWarning = state.BuildWarning;
             obj.ErrorThreshold = state.ErrorThreshold;
             obj.MaxN = state.MaxN;
-            obj._descriptor = state.Descriptor;
+            obj.Descriptor = state.Descriptor;
             obj._specialPoints = state.SpecialPoints;
             Internal.ModelFile.RestoreDerivatives(
                 state.RegisteredDerivativeOrders, state.NumDimensions, state.MaxDerivativeOrder,
@@ -875,7 +873,6 @@ public class ChebyshevApproximation
 
 
         obj._constructorType = "from_values";
-        obj._isConstructionFinished = true;
 
         return obj;
     }
@@ -900,7 +897,6 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
-            _isConstructionFinished = true,
         };
     }
 
@@ -961,7 +957,6 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
-            _isConstructionFinished = true,
         };
         return result;
     }
@@ -1030,7 +1025,6 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
-            _isConstructionFinished = true,
         };
         return result;
     }
@@ -1131,7 +1125,6 @@ public class ChebyshevApproximation
             BuildTime = 0.0,
             NEvaluations = 0,
             _cachedErrorEstimate = null,
-            _isConstructionFinished = true,
         };
         return result;
     }
@@ -1251,8 +1244,7 @@ public class ChebyshevApproximation
     /// <inheritdoc/>
     public override string ToString()
     {
-        bool built = _tensorValues != null;
-        string status = built ? "built" : "not built";
+        string status = Built ? "built" : "not built";
 
         int maxDisplay = 6;
         string nodesStr, domainStr;
@@ -1274,13 +1266,15 @@ public class ChebyshevApproximation
             : "  Nodes:       auto");
         sb.AppendLine($"  Domain:      {domainStr}");
 
-        if (built)
+        if (Built)
         {
             sb.AppendLine($"  Build:       {BuildTime:F3}s, {NEvaluations:N0} evaluations");
             sb.AppendLine($"  Error est:   {ErrorEstimate():E2}");
         }
 
         sb.Append($"  Derivatives: up to order {MaxDerivativeOrder}");
+        if (!string.IsNullOrEmpty(Descriptor))
+            sb.AppendLine().Append($"  Descriptor:  {Descriptor}");
         return sb.ToString();
     }
 
@@ -1289,8 +1283,7 @@ public class ChebyshevApproximation
     /// </summary>
     public string ToReprString()
     {
-        bool built = _tensorValues != null;
-        return $"ChebyshevApproximation(dims={NumDimensions}, nodes=[{string.Join(", ", _nNodes)}], built={built})";
+        return $"ChebyshevApproximation(dims={NumDimensions}, nodes=[{string.Join(", ", _nNodes)}], built={Built})";
     }
 
     // ------------------------------------------------------------------
@@ -1386,27 +1379,12 @@ public class ChebyshevApproximation
     // Metadata and workflow accessors
     // ------------------------------------------------------------------
 
-    /// <summary>Set a free-form descriptor string for this interpolant.</summary>
-    public void SetDescriptor(string descriptor) => _descriptor = descriptor;
-
-    /// <summary>Get the descriptor previously set via <see cref="SetDescriptor"/>; null if unset.</summary>
-    public string? GetDescriptor() => _descriptor;
-
-    /// <summary>True if <see cref="Build"/>/<see cref="FromValues"/>/<see cref="Load"/> completed.</summary>
-    public bool IsConstructionFinished() => _isConstructionFinished;
-
     /// <summary>
     /// How this model was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
     /// "load", "clone", or "function" for everything else. Sums, slices and other derived models
     /// also report "function".
     /// </summary>
     public string GetConstructorType() => _constructorType;
-
-    /// <summary>Per-dimension Chebyshev node counts actually used. After auto-N construction, these are the resolved values.</summary>
-    public int[] GetUsedNs() => (int[])_nNodes.Clone();
-
-    /// <summary>Maximum derivative order this approximation supports.</summary>
-    public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
 
     /// <summary>
     /// Total number of evaluation points (product of nNodes across all dimensions).
@@ -1473,7 +1451,7 @@ public class ChebyshevApproximation
     public void SetOriginalFunctionValues(double[] values)
     {
         ArgumentNullException.ThrowIfNull(values);
-        if (_isConstructionFinished || _tensorValues != null)
+        if (Built)
             throw new InvalidOperationException(
                 "interpolant is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
 
@@ -1502,7 +1480,6 @@ public class ChebyshevApproximation
 
 
         _evaluationPointsCache = null;
-        _isConstructionFinished = true;
         _constructorType = "from_values";
     }
 
@@ -1574,9 +1551,8 @@ public class ChebyshevApproximation
         copy.OriginalNNodes = Internal.CloneHelpers.DeepCopy(OriginalNNodes)!;
         copy.NEvaluations = NEvaluations;
         copy.BuildTime = BuildTime;
-        copy._descriptor = _descriptor;
+        copy.Descriptor = Descriptor;
         copy._specialPoints = Internal.CloneHelpers.DeepCopy(_specialPoints);
-        copy._isConstructionFinished = _isConstructionFinished;
         copy._constructorType = "clone";
         copy._evaluationPointsCache = null;
         foreach (var kv in _derivativeIdRegistry)
