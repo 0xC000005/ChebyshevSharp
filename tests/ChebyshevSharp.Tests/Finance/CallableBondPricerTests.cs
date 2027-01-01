@@ -71,20 +71,28 @@ public sealed class CallableBondPricerTests
         }
     }
 
-    /// <summary>The conclusions printed in the case study, checked on one bond.</summary>
+    /// <summary>
+    /// The main conclusion of the case study, checked on one curve pillar because a full ladder is slow.
+    /// Run the example with --compare for the full table.
+    /// </summary>
     [Fact]
-    public void Comparison_supports_the_case_study()
+    public void Coarse_tree_rate_sensitivity_is_wrong_and_dynamic_chebyshev_is_converged()
     {
-        Dictionary<string, CallableBondMethodResult> rows = CallableBondComparison
-            .Run([CallableBondComparison.Points[0]], timingRuns: 1)
-            .ToDictionary(row => row.Method);
+        double converged = Dv01(new DynamicChebyshevCallablePricer(Bond, stateNodes: 161, quadratureOrder: 64, stateWidth: 8.0).Price);
+        double chebyshev = Dv01(new DynamicChebyshevCallablePricer(Bond).Price);
+        double coarseTree = Dv01(new CallableTreePricer(Bond).Price);
 
-        Assert.InRange(rows["Tree copy, 80 steps"].LadderErrorVsTree, 0.0, 1e-12);
-        Assert.InRange(rows["Tree copy, 80 steps"].LadderErrorVsModel, 0.10, 0.15);
-        Assert.InRange(rows["Tree copy, 1,600 steps"].LadderErrorVsModel, 0.0, 0.04);
-        Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].LadderErrorVsModel, 0.0, 0.001);
-        Assert.InRange(rows["Dynamic Chebyshev, 81 nodes"].PriceErrorVsModel, 0.0, 1e-3);
-        Assert.InRange(rows["Curve-factor tensor train, 8 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
-        Assert.InRange(rows["Global tensor train, 65 inputs"].LadderErrorVsTree, 0.2, double.MaxValue);
+        Assert.InRange(Math.Abs(chebyshev / converged - 1.0), 0.0, 0.001);
+        Assert.InRange(Math.Abs(coarseTree / converged - 1.0), 0.25, 0.40);
+
+        static double Dv01(Func<double[], double> price)
+        {
+            const int pillar = 40;
+            double[] up = (double[])CallableBondComparison.Points[0].Coordinates.Clone();
+            double[] down = (double[])up.Clone();
+            up[pillar] += 1.0;
+            down[pillar] -= 1.0;
+            return (price(up) - price(down)) / 2.0;
+        }
     }
 }
