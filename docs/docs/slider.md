@@ -334,12 +334,7 @@ Both operands must have the same dimensions, domain, node counts, **partition**,
 
 ## Choosing the Right Class
 
-| Scenario | Class | Build Cost |
-|----------|-------|-----------|
-| Smooth function, low dimensions (1--5D) | `ChebyshevApproximation` | $\prod_i n_i$ |
-| Function with discontinuities/singularities | `ChebyshevSpline` | $\text{pieces} \times \prod_i n_i$ |
-| High dimensions, additively separable | `ChebyshevSlider` | $1 + \sum_g \prod_{i \in g} n_i$ source calls |
-| High dimensions, general coupling | [`ChebyshevTT`](tensor-train.md) | $O(d \cdot n \cdot r^2)$ |
+See [Which Class Should I Use?](which-class.md) for a comparison of the four classes.
 
 > **Method availability.**
 > `ChebyshevSlider` does **not** support `Nodes()`, `FromValues()`, or `EvalBatch()`.

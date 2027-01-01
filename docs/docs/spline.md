@@ -427,18 +427,12 @@ var spline = ChebyshevSpline.FromValues(
 
 ## When to Use ChebyshevSpline
 
-| Scenario | Recommended class | Why |
-|----------|-------------------|-----|
-| Smooth function, low-D | `ChebyshevApproximation` | Full tensor is feasible; spectral convergence without knots |
-| Function with kinks at known locations | **`ChebyshevSpline`** | Restores spectral convergence by splitting at singularities |
-| High-dimensional (5+D), general | `ChebyshevTT` | TT-Cross builds from $O(d \cdot n \cdot r^2)$ evaluations |
-| High-dimensional, additively separable | `ChebyshevSlider` | Additive decomposition; cheapest build |
+[Which Class Should I Use?](which-class.md) compares all four classes.
 
 Use `ChebyshevSpline` when:
 
 - The function has **known non-smooth points** (kinks, discontinuities).
-- The dimension count is low enough for full tensor grids (typically 5D or fewer).
-- You need **analytical derivatives** (not finite differences).
+- A full tensor grid on every piece is affordable.
 - You want **spectral accuracy** on a function that would otherwise converge slowly.
 
 Do **not** use `ChebyshevSpline` when:
