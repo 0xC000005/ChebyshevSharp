@@ -81,7 +81,11 @@ ChebyshevApproximation clone = approx.Clone();
 // clone.Function == null; clone is independent of source
 ```
 
-## Deferred Build (Approximation + Spline)
+## Supplying Values Yourself (Approximation + Spline)
+
+Instead of calling `Build()`, you can compute the values elsewhere and hand them over.
+`GetEvaluationPoints()` lists the points, and `SetOriginalFunctionValues()` takes one value
+per point in the same order.
 
 ```csharp
 var deferred = new ChebyshevApproximation(
@@ -96,6 +100,9 @@ double[] precomputed = new double[25];
 deferred.SetOriginalFunctionValues(precomputed);
 // IsConstructionFinished() == true; constructor type is "from_values".
 ```
+
+`ChebyshevSpline` works the same way and needs no `deferBuild`. Its node counts must be fixed.
+`Build()` throws once you have supplied values, so it cannot replace them.
 
 ## Typed Domain/Ns/SpecialPoints Records
 

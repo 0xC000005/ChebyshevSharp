@@ -184,8 +184,7 @@ public class SplinePublicStateOwnershipTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodes: new[] { 3 },
-            knots: new[] { new[] { 0.0 } },
-            deferBuild: true);
+            knots: new[] { new[] { 0.0 } });
 
         spline.SetOriginalFunctionValues(new[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0 });
 
@@ -202,8 +201,7 @@ public class SplinePublicStateOwnershipTests
             numDimensions: 1,
             domain: new[] { new[] { -1.0, 1.0 } },
             nNodesNested: new[] { new[] { 3, 4 } },
-            knots: new[] { new[] { 0.0 } },
-            deferBuild: true);
+            knots: new[] { new[] { 0.0 } });
 
         spline.SetOriginalFunctionValues(new[] { 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0 });
 

@@ -311,7 +311,7 @@ public class ChebyshevApproximation
         if (Function == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
-                "This object was created via FromValues() or Load().");
+                "This object holds loaded or supplied values.");
 
         if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
         {
@@ -1517,6 +1517,7 @@ public class ChebyshevApproximation
     /// Populate this interpolant's tensor values from a precomputed flat array.
     /// Used after constructing with <c>deferBuild: true</c>. Performs the same
     /// numerical pre-computation as the <see cref="FromValues"/> factory.
+    /// <see cref="Function"/> becomes null, so a later <see cref="Build"/> cannot replace the values.
     /// </summary>
     /// <param name="values">Flat C-order tensor of length nNodes[0]*nNodes[1]*...</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
@@ -1541,7 +1542,7 @@ public class ChebyshevApproximation
 
         EnsureGridNodes();
 
-        // Mirror FromValues numerical precomputation.
+        Function = null;
         _tensorValues = (double[])values.Clone();
 
         _weights = new double[NumDimensions][];

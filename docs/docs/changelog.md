@@ -77,6 +77,8 @@ how-to guides, and API reference.
 
 ### Removed
 
+- **Breaking change.** The `deferBuild` argument of the `ChebyshevSpline` constructors. It did
+  nothing. Delete it from your calls.
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full
   grid. Use `method: "svd"`, which is much faster there and about as accurate, or rebuild with
   a larger `maxRank`.
@@ -85,6 +87,10 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `ChebyshevSpline.GetNumEvaluationPoints()` and `GetEvaluationPoints()` work before the spline is
+  built, so you know where to sample for `SetOriginalFunctionValues()`. With automatic node
+  counts they throw `InvalidOperationException` until `Build()` has run. The count used to be 0.
+- `Build()` after `SetOriginalFunctionValues()` throws. It used to replace the supplied values.
 - **Breaking change.** `Load()` raises `InvalidDataException` for every invalid JSON file, on all
   four classes. Damaged JSON raised `JsonException`, and loading another class's file could
   raise `InvalidOperationException`.

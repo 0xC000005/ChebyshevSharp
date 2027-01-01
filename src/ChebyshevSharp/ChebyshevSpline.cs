@@ -124,7 +124,6 @@ public class ChebyshevSpline
     /// <param name="knots">Interior knots for each dimension. Empty array for no knots.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
-    /// <param name="deferBuild">If true, skip eager build. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives cumulative evaluation count across all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
@@ -136,7 +135,6 @@ public class ChebyshevSpline
         double[][] knots,
         int maxDerivativeOrder = 2,
         object? additionalData = null,
-        bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -183,7 +181,6 @@ public class ChebyshevSpline
     /// <param name="maxN">Cap on nodes per dimension during the doubling loop (default 64, must be at least 3).</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
-    /// <param name="deferBuild">If true, skip eager build. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives cumulative evaluation count across all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
@@ -197,7 +194,6 @@ public class ChebyshevSpline
         int maxN = 64,
         int maxDerivativeOrder = 2,
         object? additionalData = null,
-        bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -269,7 +265,6 @@ public class ChebyshevSpline
     /// <param name="knots">Interior knots per dimension. Required (no default) when using nested form.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
     /// <param name="additionalData">Optional user data object threaded through every f(point, data) call during Build.</param>
-    /// <param name="deferBuild">If true, skip eager build. Call <see cref="SetOriginalFunctionValues"/> to finish construction.</param>
     /// <param name="nWorkers">Number of parallel workers for function evaluation. null = sequential; -1 = <see cref="Environment.ProcessorCount"/>; positive = exact count.</param>
     /// <param name="progress">Optional progress reporter; receives cumulative evaluation count across all pieces.</param>
     /// <remarks>Thread safety: the user-supplied function must be thread-safe when <paramref name="nWorkers"/> is non-null.</remarks>
@@ -281,7 +276,6 @@ public class ChebyshevSpline
         double[][] knots,
         int maxDerivativeOrder = 2,
         object? additionalData = null,
-        bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
@@ -496,7 +490,7 @@ public class ChebyshevSpline
         if (Function == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
-                "This object was created via FromValues() or Load().");
+                "This object holds loaded or supplied values.");
 
         var sw = Stopwatch.StartNew();
 
@@ -2069,14 +2063,14 @@ public class ChebyshevSpline
     /// Total number of evaluation points across all spline pieces.
     /// </summary>
     /// <returns>The sum of GetNumEvaluationPoints() from each piece.</returns>
+    /// <exception cref="InvalidOperationException">If node counts are automatic and <see cref="Build"/> has not chosen them yet.</exception>
     public int GetNumEvaluationPoints()
     {
+        if (!Built && _nNodes.Any(n => n <= 0))
+            throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
         long total = 0;
-        if (Pieces == null) return 0;
-        foreach (var piece in Pieces)
-        {
-            if (piece != null) total = checked(total + piece.GetNumEvaluationPoints());
-        }
+        for (int i = 0; i < Pieces.Length; i++)
+            total = checked(total + PieceGrid(i).GetNumEvaluationPoints());
         return TensorShape.RequireArrayLength(total, nameof(GetNumEvaluationPoints));
     }
 
@@ -2085,6 +2079,7 @@ public class ChebyshevSpline
     /// Length is GetNumEvaluationPoints() * NumDimensions. Result is lazily built and cached internally.
     /// </summary>
     /// <returns>A snapshot of concatenated piece node coordinates, flattened in row-major order.</returns>
+    /// <exception cref="InvalidOperationException">If node counts are automatic and <see cref="Build"/> has not chosen them yet.</exception>
     public double[] GetEvaluationPoints()
     {
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
@@ -2094,10 +2089,9 @@ public class ChebyshevSpline
         var points = new double[coordinateCount];
         int offset = 0;
 
-        foreach (var piece in Pieces!)
+        for (int i = 0; i < Pieces.Length; i++)
         {
-            if (piece == null) continue;
-            var piecePts = piece.GetEvaluationPoints();
+            var piecePts = PieceGrid(i).GetEvaluationPoints();
             Array.Copy(piecePts, 0, points, offset, piecePts.Length);
             offset += piecePts.Length;
         }
@@ -2166,9 +2160,9 @@ public class ChebyshevSpline
 
     /// <summary>
     /// Populate this spline's tensor values from a precomputed flat array.
-    /// Used after constructing with <c>deferBuild: true</c>. Uses the same
-    /// per-piece construction path as the <c>FromValues</c> factory.
-    /// Values are concatenated in flat piece-index C-order: piece 0 values first, then piece 1, etc.
+    /// Use it on a new spline instead of <see cref="Build"/>, with one value per row of
+    /// <see cref="GetEvaluationPoints"/>. <see cref="Function"/> becomes null, so a later
+    /// <see cref="Build"/> cannot replace the values.
     /// </summary>
     /// <param name="values">Flat array concatenating all pieces' values in piece-flat-index order.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
@@ -2179,7 +2173,7 @@ public class ChebyshevSpline
         ArgumentNullException.ThrowIfNull(values);
         if (Built || Pieces.Any(p => p?.TensorValues != null))
             throw new InvalidOperationException(
-                "spline is already constructed; SetOriginalFunctionValues is for unconstructed deferred objects");
+                "spline is already constructed; SetOriginalFunctionValues is for splines that are not built yet");
 
         int totalPieces = TensorShape.Length(Shape, nameof(SetOriginalFunctionValues));
 
@@ -2220,11 +2214,20 @@ public class ChebyshevSpline
                 MaxDerivativeOrder);
         }
 
+        Function = null;
         Pieces = pieces;
         Built = true;
         _evaluationPointsCache = null;
         _cachedErrorEstimate = null;
         _constructorType = "from_values";
+    }
+
+    /// <summary>The piece, or an unbuilt one on the same grid if this spline is not built yet.</summary>
+    private ChebyshevApproximation PieceGrid(int flatPieceIdx)
+    {
+        if (Pieces[flatPieceIdx] is { } piece) return piece;
+        var (domain, nNodes) = ComputePieceDomainAndN(flatPieceIdx);
+        return new ChebyshevApproximation(Function!, NumDimensions, domain, nNodes, deferBuild: true);
     }
 
     private (double[][] pieceDomain, int[] pieceNNodes) ComputePieceDomainAndN(int flatPieceIdx)
