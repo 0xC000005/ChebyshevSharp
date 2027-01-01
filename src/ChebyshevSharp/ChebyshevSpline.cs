@@ -630,22 +630,12 @@ public class ChebyshevSpline
 
     internal void CheckKnotBoundary(double[] point, int[] derivativeOrder)
     {
-        bool anyDeriv = false;
-        for (int d = 0; d < derivativeOrder.Length; d++)
-        {
-            if (derivativeOrder[d] > 0) { anyDeriv = true; break; }
-        }
-        if (!anyDeriv) return;
-
         for (int d = 0; d < NumDimensions; d++)
         {
-            for (int k = 0; k < _knots[d].Length; k++)
-            {
-                if (point[d] == _knots[d][k])
-                    throw new ArgumentException(
-                        $"Requested derivative is not defined at knot x[{d}]={_knots[d][k]}. " +
-                        "The adjacent polynomial pieces may have different derivative values at this point.");
-            }
+            if (derivativeOrder[d] > 0 && _knots[d].Contains(point[d]))
+                throw new ArgumentException(
+                    $"Requested derivative is not defined at knot x[{d}]={point[d]}. " +
+                    "The adjacent polynomial pieces may have different derivative values at this point.");
         }
     }
 
@@ -660,7 +650,7 @@ public class ChebyshevSpline
     /// <param name="derivativeOrder">Derivative order for each dimension (0 = function value).</param>
     /// <returns>Approximated function value or derivative.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If the point or derivative-order shape is invalid, or if a derivative is requested exactly at a knot.</exception>
+    /// <exception cref="ArgumentException">If the point or derivative-order shape is invalid, or if a derivative is requested at a knot along the axis that the knot splits.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
     public double Eval(double[] point, int[] derivativeOrder)
     {
@@ -680,7 +670,7 @@ public class ChebyshevSpline
     /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.</param>
     /// <returns>One result per derivative order.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If the point or derivative-order shape is invalid, or if a derivative is requested exactly at a knot.</exception>
+    /// <exception cref="ArgumentException">If the point or derivative-order shape is invalid, or if a derivative is requested at a knot along the axis that the knot splits.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
     public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
@@ -701,7 +691,7 @@ public class ChebyshevSpline
     /// <param name="derivativeOrder">Derivative order for each dimension.</param>
     /// <returns>Approximated values at each point.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentException">If any point or derivative-order shape is invalid, or if a derivative is requested exactly at a knot.</exception>
+    /// <exception cref="ArgumentException">If any point or derivative-order shape is invalid, or if a derivative is requested at a knot along the axis that the knot splits.</exception>
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
     public double[] EvalBatch(double[][] points, int[] derivativeOrder)
     {

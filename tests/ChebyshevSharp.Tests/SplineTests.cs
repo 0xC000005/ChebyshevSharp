@@ -808,33 +808,23 @@ public class TestSplineBatchEvalDerivatives
     }
 
     [Fact]
-    public void DerivativeAtKnotInAnyDimension_Raises()
+    public void DerivativeAlongAnotherAxisAtKnot_UsesRightPiece()
     {
         var sp = BuildCrossBoundaryDerivativeSpline();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
-            sp.Eval([0.4, 0.0], [1, 0]));
-        Assert.Contains("not defined", ex.Message);
+        Assert.Equal(1.0, sp.Eval([0.4, 0.0], [1, 0]), 1e-12);
+        Assert.Equal([0.4, 1.0], sp.EvalMulti([0.4, 0.0], [[0, 0], [1, 0]]), Within);
+        Assert.Equal([1.0, 1.0, -1.0], sp.EvalBatch([[0.4, 0.0], [0.5, 0.25], [0.5, -0.25]], [1, 0]), Within);
+
+        static bool Within(double a, double b) => Math.Abs(a - b) < 1e-12;
     }
 
     [Fact]
-    public void EvalMultiDerivativeAtKnotInAnyDimension_Raises()
+    public void MixedDerivativeAtKnot_Raises()
     {
         var sp = BuildCrossBoundaryDerivativeSpline();
 
-        var ex = Assert.Throws<ArgumentException>(() =>
-            sp.EvalMulti([0.4, 0.0], [[0, 0], [1, 0]]));
-        Assert.Contains("not defined", ex.Message);
-    }
-
-    [Fact]
-    public void BatchDerivativeAtKnotInAnyDimension_Raises()
-    {
-        var sp = BuildCrossBoundaryDerivativeSpline();
-
-        var ex = Assert.Throws<ArgumentException>(() =>
-            sp.EvalBatch([[0.4, 0.0], [0.5, 0.25]], [1, 0]));
-        Assert.Contains("not defined", ex.Message);
+        Assert.Throws<ArgumentException>(() => sp.Eval([0.4, 0.0], [1, 1]));
     }
 }
 

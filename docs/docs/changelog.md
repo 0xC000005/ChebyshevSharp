@@ -68,6 +68,9 @@ how-to guides, and API reference.
 - `FiniteHorizonBellmanSolver` no longer computes derivatives it does not use. A test problem
   with 65 nodes solved about twice as fast.
 
+- At a knot, `ChebyshevSpline` now returns derivatives along the other axes, from the
+  right-hand piece. It used to refuse them, which blocked vega and theta at the strike.
+
 ### Removed
 
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full
