@@ -744,10 +744,12 @@ public class ChebyshevApproximation
     /// </summary>
     /// <param name="path">Path to the saved file.</param>
     /// <param name="maxDerivativeOrder">Derivative limit of the loaded model. By default, the limit
-    /// saved in a JSON file, or 2 for a .pcb file, which does not store it.</param>
+    /// saved in a JSON file, or 2 for a .pcb file, which does not store it. It must not be below the
+    /// orders of the derivative IDs saved in a JSON file.</param>
     /// <returns>The restored interpolant.</returns>
     /// <exception cref="InvalidDataException">If a .pcb file has a non-approximation class tag
-    /// or if the serialized state is malformed.</exception>
+    /// or if the serialized state is malformed or has derivative IDs above
+    /// <paramref name="maxDerivativeOrder"/>.</exception>
     public static ChebyshevApproximation Load(string path, int? maxDerivativeOrder = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder ?? 0, nameof(maxDerivativeOrder));

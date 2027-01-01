@@ -29,7 +29,8 @@ how-to guides, and API reference.
 - **Breaking change.** `Load(path, maxDerivativeOrder: 3)` sets the derivative limit of a dense
   model or spline.
   `.pcb` files don't store it, so a model built for third derivatives came back with a limit of 2.
-  Recompile code that calls `Load`.
+  Recompile code that calls `Load`. Where you pass `Load` itself as a delegate, as in
+  `paths.Select(ChebyshevSpline.Load)`, write `path => ChebyshevSpline.Load(path)`.
 
 ### Changed
 
