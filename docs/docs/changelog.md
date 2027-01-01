@@ -85,6 +85,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- TT-Cross uses its remaining sweeps when the final check rejects a fit. It used to stop
+  with `verification_failed`. On one test function, misses fell from 11 to 2 in 100 seeds.
 - JSON files keep `BuildWarning` and, for tensor trains, `CrossDiagnostics`. A model that had
   missed its tolerance looked fine after loading.
 - `ChebyshevTT.BuildWarning` is also set when `maxRank` is too small for the tolerance in
