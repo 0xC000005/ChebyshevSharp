@@ -788,7 +788,6 @@ public class ChebyshevTT
 
         // Build result _dimOrder: keptStoragePositions[i] was storage position k,
         // which holds original dim _dimOrder[k]. Renumber surviving original dims to [0..m-1].
-        var integratedUserDimsSet = new HashSet<int>(sortedUserDims);
         var survivingOrigDims = keptStoragePositions.Select(k => _dimOrder[k]).ToArray();
         // Renumber: sort surviving original dims ascending, assign 0..m-1.
         var sortedSurvivors = survivingOrigDims.Distinct().OrderBy(d => d).ToArray();

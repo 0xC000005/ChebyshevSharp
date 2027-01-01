@@ -97,18 +97,8 @@ internal static class TensorTrainKernel
         var matAIdx = DenseMatrix.OfArray(aIdx);
         var matA = DenseMatrix.OfArray(A);
 
-        Matrix<double> matB;
-        try
-        {
-            // B = A * inv(A[idx])  ↔  B * A[idx] = A  ↔  A[idx]^T * B^T = A^T
-            matB = matAIdx.Transpose().Solve(matA.Transpose()).Transpose();
-        }
-        catch
-        {
-            return idx;
-        }
-
-        double[,] B = matB.ToArray();
+        // B = A * inv(A[idx])  ↔  B * A[idx] = A  ↔  A[idx]^T * B^T = A^T
+        double[,] B = matAIdx.Transpose().Solve(matA.Transpose()).Transpose().ToArray();
 
         for (int iter = 0; iter < maxIters; iter++)
         {
