@@ -155,6 +155,8 @@ These changes give other results or behave differently **without a compile error
   grid. Use `method: "svd"`, which is much faster there and about as accurate, or rebuild with
   a larger `maxRank`.
 - Support for tensor-train files saved before 0.10.0.
+- The `+pychebyshev.0.21.1` label in the assembly's informational version. The two libraries no
+  longer follow each other version by version.
 
 ### Fixed
 

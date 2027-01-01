@@ -437,8 +437,8 @@ Both TTs must share the same `NumDimensions`, `Domain`, `NNodes`, and `DimOrder`
 ```csharp
 var (nodesPerDim, shape) = ChebyshevTT.Nodes(new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 });
 
-// Build a TT from a precomputed dense tensor (skip TT-Cross):
-double[] dense = /* row-major Π nNodes values */;
+// Build a TT from values on the full grid, last dimension fastest (skip TT-Cross):
+double[] dense = [.. nodesPerDim[0].SelectMany(x => nodesPerDim[1].Select(y => Math.Sin(x) * y))];
 var tt = ChebyshevTT.FromValues(dense,
     new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 8, 8 },
     maxRank: 10, tolerance: 1e-6);

@@ -7,9 +7,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>ChebyshevSharp</PackageId>
-    <Version>0.15.2</Version>
-    <PyChebyshevParity>0.21.1</PyChebyshevParity>
-    <InformationalVersion>$(Version)+pychebyshev.$(PyChebyshevParity)</InformationalVersion>
+    <Version>0.16.0</Version>
     <Authors>Max</Authors>
     <Description>Replace a slow, smooth function of several inputs with a fast Chebyshev polynomial, and get its values, derivatives, integrals and roots. Dense, piecewise, sliding and tensor-train models, and finite-horizon dynamic programming. No native libraries.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -22,7 +20,7 @@
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <EnablePackageValidation>true</EnablePackageValidation>
-    <PackageValidationBaselineVersion>0.15.1</PackageValidationBaselineVersion>
+    <PackageValidationBaselineVersion>0.15.2</PackageValidationBaselineVersion>
   </PropertyGroup>
 
   <ItemGroup>
