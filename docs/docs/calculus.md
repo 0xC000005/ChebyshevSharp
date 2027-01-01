@@ -144,6 +144,9 @@ Both methods return a tuple of `(double value, double location)`.
 3. Evaluates the interpolant at all critical points and both domain endpoints
 4. Returns the best value and its location
 
+The location is less precise when the function varies little around a large constant, because
+rounding hides part of the variation.
+
 When the derivative roots are recovered numerically, this searches all critical
 points and endpoints of the represented 1D interpolant, so it returns the global
 optimum of that interpolant. It is not a proof about the original function

@@ -218,10 +218,18 @@ public class WrongAnswerTests
     }
 
     [Fact]
+    public void A_large_constant_does_not_move_the_maximum()
+    {
+        var model = Fit1D(x => 1e6 + 1e-3 * Math.Exp(-3 * Math.Pow(x - 0.2, 2)), -1, 1, 30);
+        Assert.Equal(0.2, model.Maximize().location, 5e-6);
+    }
+
+    [Fact]
     public void Minimum_of_a_constant_is_not_a_rounding_error_inside_the_domain()
     {
-        for (int i = 1; i <= 20; i++)
-            Assert.Equal(1, Math.Abs(Fit1D(_ => i / 7.0, -1, 1, 20).Minimize().location));
+        foreach (int n in new[] { 20, 64 })
+            for (int i = 1; i <= 20; i++)
+                Assert.Equal(1, Math.Abs(Fit1D(_ => i / 7.0, -1, 1, n).Minimize().location));
     }
 
     public static TheoryData<string, double> ZeroSlices

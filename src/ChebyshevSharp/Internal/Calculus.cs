@@ -144,15 +144,16 @@ internal static class Calculus
     /// </summary>
     /// <param name="model">The one-dimensional interpolant.</param>
     internal static double[] Roots1D(ChebyshevApproximation model) =>
-        RealRoots(TrimmedCoefficients(model), model.DomainStorage[0]);
+        RealRoots(TrimmedCoefficients(model.TensorValuesStorage!), model.DomainStorage[0]);
 
     /// <summary>
-    /// Chebyshev coefficients without the trailing ones that are only rounding noise.
+    /// Chebyshev coefficients of the values minus a constant, without the trailing ones that are
+    /// only rounding noise.
     /// </summary>
-    private static double[] TrimmedCoefficients(ChebyshevApproximation model)
+    private static double[] TrimmedCoefficients(double[] values, double constant = 0)
     {
-        double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(model.TensorValuesStorage!);
-        double noise = 1e-13 * coeffs.Max(Math.Abs);
+        double[] coeffs = BarycentricKernel.ChebyshevCoefficients1D(Array.ConvertAll(values, v => v - constant));
+        double noise = Math.Max(1e-13 * coeffs.Max(Math.Abs), ExtrudeSlice.RoundingLevel * values.Max(Math.Abs));
         int n = coeffs.Length;
         while (n > 1 && Math.Abs(coeffs[n - 1]) <= noise)
             n--;
@@ -218,9 +219,11 @@ internal static class Calculus
         ChebyshevApproximation model, string mode)
     {
         double[] domain = model.DomainStorage[0];
+        double[] values = model.TensorValuesStorage!;
 
-        // Critical points: roots of the derivative
-        double[] critical = RealRoots(Differentiate(TrimmedCoefficients(model)), domain);
+        // Critical points: roots of the derivative. It does not depend on a constant, and without
+        // one the small coefficients are more accurate.
+        double[] critical = RealRoots(Differentiate(TrimmedCoefficients(values, values[0])), domain);
 
         // Candidates: critical points + domain endpoints
         double a = domain[0], b = domain[1];
@@ -233,7 +236,7 @@ internal static class Calculus
         double[] vals = new double[M];
         for (int m = 0; m < M; m++)
             vals[m] = BarycentricKernel.BarycentricInterpolate(
-                candidates[m], model.NodeArraysStorage[0], model.TensorValuesStorage!, model.WeightsStorage![0]);
+                candidates[m], model.NodeArraysStorage[0], values, model.WeightsStorage![0]);
 
         int idx;
         if (mode == "min")
