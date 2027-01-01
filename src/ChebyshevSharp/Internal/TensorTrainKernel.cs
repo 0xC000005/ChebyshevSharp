@@ -470,57 +470,8 @@ internal static class TensorTrainKernel
                             C[a * nk + i, b] = EvalFunc(idxBuf);
                         }
 
-                // SVD-based adaptive rank
-                var matC = DenseMatrix.OfArray(C);
-                var svd = MatrixFactorization.ThinSvd(matC);
-                var S = svd.S;
-                int effective = 1;
-                if (S[0] > 0)
-                {
-                    double threshold = rankCutoff * S[0];
-                    effective = 0;
-                    for (int i = 0; i < S.Count; i++)
-                        if (S[i] > threshold) effective++;
-                }
-                int rank = Math.Max(1, Math.Min(cap, Math.Min(effective, svd.U.ColumnCount)));
-                var U = new double[leftRows, rank];
-                for (int ii = 0; ii < leftRows; ii++)
-                    for (int jj = 0; jj < rank; jj++)
-                        U[ii, jj] = svd.U[ii, jj];
-
-                // Maxvol pivot selection
-                int[] pivots;
-                if (leftRows > rank)
-                    pivots = Maxvol(U);
-                else
-                {
-                    pivots = new int[leftRows];
-                    for (int i = 0; i < pivots.Length; i++) pivots[i] = i;
-                }
-                if (pivots.Length > rank)
-                {
-                    var trimmed = new int[rank];
-                    Array.Copy(pivots, trimmed, rank);
-                    pivots = trimmed;
-                }
-
-                // Form TT core: C_hat = U * inv(U[pivots])
-                var uPiv = new double[rank, rank];
-                for (int ii = 0; ii < rank; ii++)
-                    for (int jj = 0; jj < rank; jj++)
-                        uPiv[ii, jj] = U[pivots[ii], jj];
-
-                double[,] cHat;
-                try
-                {
-                    var matU = DenseMatrix.OfArray(U);
-                    var matUPiv = DenseMatrix.OfArray(uPiv);
-                    cHat = (matU * matUPiv.Inverse()).ToArray();
-                }
-                catch
-                {
-                    cHat = U;
-                }
+                var (pivots, cHat) = CrossStep(DenseMatrix.OfArray(C), cap, rankCutoff);
+                int rank = pivots.Length;
 
                 // Reshape to 3D core (rl, nk, rank)
                 var core = new TtCore(rl, nk, rank);
@@ -609,61 +560,8 @@ internal static class TensorTrainKernel
                             C[a, i * rr + b] = EvalFunc(idxBuf);
                         }
 
-                // Transpose: Ct = C^T of shape (nk * rr, rl)
-                double[,] Ct = new double[rightCols, rl];
-                for (int ii = 0; ii < rl; ii++)
-                    for (int jj = 0; jj < rightCols; jj++)
-                        Ct[jj, ii] = C[ii, jj];
-
-                var matCt = DenseMatrix.OfArray(Ct);
-                var svd = MatrixFactorization.ThinSvd(matCt);
-                var S = svd.S;
-                int effective = 1;
-                if (S[0] > 0)
-                {
-                    double threshold = rankCutoff * S[0];
-                    effective = 0;
-                    for (int i = 0; i < S.Count; i++)
-                        if (S[i] > threshold) effective++;
-                }
-                int rank = Math.Max(1, Math.Min(cap, Math.Min(effective, svd.U.ColumnCount)));
-                var U = new double[rightCols, rank];
-                for (int ii = 0; ii < rightCols; ii++)
-                    for (int jj = 0; jj < rank; jj++)
-                        U[ii, jj] = svd.U[ii, jj];
-
-                int[] pivots;
-                if (rightCols > rank)
-                    pivots = Maxvol(U);
-                else
-                {
-                    pivots = new int[rightCols];
-                    for (int i = 0; i < pivots.Length; i++) pivots[i] = i;
-                }
-                if (pivots.Length > rank)
-                {
-                    var trimmed = new int[rank];
-                    Array.Copy(pivots, trimmed, rank);
-                    pivots = trimmed;
-                }
-
-                // Cross interpolation on transposed: C_hat^T = U * inv(U[pivots]), then transpose
-                var uPiv = new double[rank, rank];
-                for (int ii = 0; ii < rank; ii++)
-                    for (int jj = 0; jj < rank; jj++)
-                        uPiv[ii, jj] = U[pivots[ii], jj];
-
-                double[,] cHatT;
-                try
-                {
-                    var matU = DenseMatrix.OfArray(U);
-                    var matUPiv = DenseMatrix.OfArray(uPiv);
-                    cHatT = (matU * matUPiv.Inverse()).ToArray();
-                }
-                catch
-                {
-                    cHatT = U;
-                }
+                var (pivots, cHatT) = CrossStep(DenseMatrix.OfArray(C).Transpose(), cap, rankCutoff);
+                int rank = pivots.Length;
 
                 // cores[k] = cHatT^T reshaped to (rank, nk, rr)
                 var core = new TtCore(rank, nk, rr);
@@ -768,6 +666,21 @@ internal static class TensorTrainKernel
             verificationError, verification.Count);
         if (verbose) Console.WriteLine($"    TT-Cross: {diagnostics}");
         return (bestCores!, cache.Count, diagnostics);
+    }
+
+    /// <summary>
+    /// Truncate the SVD basis of a cross matrix, choose its maxvol rows, and
+    /// rescale the basis to the identity on those rows.
+    /// </summary>
+    private static (int[] Pivots, double[,] Interpolation) CrossStep(
+        Matrix<double> cross, int cap, double rankCutoff)
+    {
+        var (basis, s, _) = MatrixFactorization.ThinSvd(cross);
+        int rank = Math.Clamp(s.Count(x => x > rankCutoff * s[0]), 1, cap);
+        var u = basis.SubMatrix(0, basis.RowCount, 0, rank);
+        int[] pivots = Maxvol(u.ToArray());
+        var selected = DenseMatrix.Create(rank, rank, (i, j) => u[pivots[i], j]);
+        return (pivots, (u * selected.Inverse()).ToArray());
     }
 
     private static long ProductAtMost(int[] values, int startInclusive, int endExclusive, long cap)
