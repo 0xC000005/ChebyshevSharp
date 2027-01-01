@@ -102,8 +102,8 @@ in applied numerical workflows.
 - [Fixed-Rate Bond Case Study](docs/fixed-rate-bond-surrogate.md) shows why a
   request-level fixed-rate bond surface should be decomposed around the smooth
   discounting pieces instead of cloned as one global high-dimensional object.
-- [Callable Bond Case Study](docs/callable-bond-surrogate.md) studies callable
-  bond risk acceleration while preserving the non-smooth exercise decision.
+- [Callable Bond Case Study](docs/callable-bond-surrogate.md) interpolates the
+  value of not calling the bond, and shows how far a coarse pricing tree can be off.
 - [American Option Case Study](docs/american-option-dynamic-chebyshev.md)
   compares regression, reinforcement-learning-style simulation, and dynamic
   Chebyshev continuation approximation.

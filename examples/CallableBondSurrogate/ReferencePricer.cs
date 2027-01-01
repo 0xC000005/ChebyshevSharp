@@ -117,7 +117,7 @@ public sealed class QlNetCallableBondReferencePricer : ICallableBondReferencePri
             CallabilityCount: callability.Count);
     }
 
-    private static CallabilitySchedule BuildCallabilitySchedule(
+    internal static CallabilitySchedule BuildCallabilitySchedule(
         CallableBondRequest request,
         Calendar calendar)
     {

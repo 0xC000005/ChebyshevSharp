@@ -4,17 +4,20 @@ using QDate = QLNet.Date;
 
 namespace CallableBondSurrogate;
 
-public sealed class ReferenceSemanticsCallableTreePricer
+/// <summary>
+/// The same Hull-White trinomial tree as QLNet's callable-bond engine, with the parts that do not
+/// depend on the curve cached per bond. It returns QLNet's price to rounding, several times faster.
+/// </summary>
+public sealed class CallableTreePricer
 {
     private const double TimeTolerance = 1e-10;
-    private const double ExerciseBoundarySmoothing = 0.05;
 
     private readonly CallableBondFullDimensionalWrapper _wrapper;
     private readonly int? _treeTimeStepsOverride;
     private readonly Dictionary<ProductKey, ProductData> _cache = [];
     private readonly object _cacheLock = new();
 
-    public ReferenceSemanticsCallableTreePricer(
+    public CallableTreePricer(
         CallableBondFullDimensionalWrapper wrapper,
         int? treeTimeStepsOverride = null)
     {
@@ -54,90 +57,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
         }
 
         return values[0] / request.Notional * 100.0;
-    }
-
-    public double[] FullDv01Vector(double[] fullPoint)
-    {
-        CallableBondRequest request = ToRequest(fullPoint);
-        ProductData product = GetProductData(request);
-        PhiDerivatives calibrated = CalibratePhiDerivatives(request, product);
-
-        int lastIndex = product.Grid.Times.Length - 1;
-        double[] values = Enumerable.Repeat(product.Redemption, product.Tree.Size(lastIndex)).ToArray();
-        double[][] derivatives = ZeroDerivatives(values.Length);
-        ApplyAdjustments(values, derivatives, product.Grid.Times[lastIndex], product.Inputs, request);
-
-        for (int step = lastIndex - 1; step >= 0; step--)
-        {
-            double[] previous = new double[product.Tree.Size(step)];
-            double[][] previousDerivatives = ZeroDerivatives(previous.Length);
-            double dt = product.Grid.Dt[step];
-            for (int j = 0; j < previous.Length; j++)
-            {
-                double continuation = 0.0;
-                var continuationDerivative = new double[CallableBondFullDimensionalWrapper.CurveBumpCount];
-                for (int branch = 0; branch < 3; branch++)
-                {
-                    int descendant = product.Tree.Descendant(step, j, branch);
-                    double probability = product.Tree.Probability(step, j, branch);
-                    continuation += probability * values[descendant];
-                    for (int p = 0; p < continuationDerivative.Length; p++)
-                    {
-                        continuationDerivative[p] += probability * derivatives[descendant][p];
-                    }
-                }
-
-                double shortRate = product.Tree.Underlying(step, j) + calibrated.Phi[step];
-                double discount = Math.Exp(-shortRate * dt);
-                previous[j] = continuation * discount;
-                for (int p = 0; p < continuationDerivative.Length; p++)
-                {
-                    previousDerivatives[j][p] =
-                        (continuationDerivative[p] * discount)
-                        - (continuation * discount * dt * calibrated.DPhiByBump[step][p]);
-                }
-            }
-
-            values = previous;
-            derivatives = previousDerivatives;
-            ApplyAdjustments(values, derivatives, product.Grid.Times[step], product.Inputs, request);
-        }
-
-        double scale = 100.0 / request.Notional;
-        double[] result = new double[CallableBondFullDimensionalWrapper.CurveBumpCount];
-        for (int p = 0; p < result.Length; p++)
-        {
-            result[p] = derivatives[0][p] * scale;
-        }
-
-        return result;
-    }
-
-    public double[] HybridFullDv01Vector(double[] fullPoint, int correctionCount = 16)
-    {
-        double[] vector = FullDv01Vector(fullPoint);
-        int[] correctionIndices = vector
-            .Select((value, index) => (Magnitude: Math.Abs(value), Index: index))
-            .OrderByDescending(item => item.Magnitude)
-            .Take(Math.Clamp(correctionCount, 0, CallableBondFullDimensionalWrapper.CurveBumpCount))
-            .Select(item => item.Index)
-            .ToArray();
-
-        Parallel.ForEach(correctionIndices, index =>
-        {
-            double[] down = Shift(fullPoint, index, -1.0);
-            double[] up = Shift(fullPoint, index, 1.0);
-            vector[index] = (Price(up) - Price(down)) / 2.0;
-        });
-
-        return vector;
-    }
-
-    private static double[] Shift(double[] point, int dimension, double amount)
-    {
-        double[] shifted = (double[])point.Clone();
-        shifted[dimension] += amount;
-        return shifted;
     }
 
     private ProductData GetProductData(CallableBondRequest request)
@@ -207,7 +126,8 @@ public sealed class ReferenceSemanticsCallableTreePricer
             DateGeneration.Rule.Backward,
             false);
 
-        CallabilitySchedule callability = BuildCallabilitySchedule(request, calendar);
+        CallabilitySchedule callability =
+            QlNetCallableBondReferencePricer.BuildCallabilitySchedule(request, calendar);
         var callableBond = new CallableFixedRateBond(
             request.SettlementDays,
             request.Notional,
@@ -223,28 +143,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
         callableBond.setupArguments(arguments);
         arguments.validate();
         return arguments;
-    }
-
-    private static CallabilitySchedule BuildCallabilitySchedule(
-        CallableBondRequest request,
-        Calendar calendar)
-    {
-        var schedule = new CallabilitySchedule();
-        var price = new Bond.Price(request.CallPrice, Bond.Price.Type.Clean);
-
-        DateTime callDate = request.FirstCallDate.Date;
-        while (callDate < request.MaturityDate.Date)
-        {
-            QDate adjusted = calendar.adjust(ToQlDate(callDate), BusinessDayConvention.ModifiedFollowing);
-            if (adjusted < ToQlDate(request.MaturityDate))
-            {
-                schedule.Add(new Callability(price, Callability.Type.Call, adjusted));
-            }
-
-            callDate = callDate.AddMonths(6);
-        }
-
-        return schedule;
     }
 
     private static TreeInputs BuildTreeInputs(
@@ -358,71 +256,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
         return phi;
     }
 
-    private static PhiDerivatives CalibratePhiDerivatives(
-        CallableBondRequest request,
-        ProductData product)
-    {
-        TimeGridData grid = product.Grid;
-        TrinomialTreeData tree = product.Tree;
-        var phi = new double[grid.Times.Length - 1];
-        double[][] dPhiByBump = ZeroDerivatives(phi.Length);
-        var statePrices = new double[] { 1.0 };
-        double[][] stateDerivatives = ZeroDerivatives(1);
-
-        for (int step = 0; step < phi.Length; step++)
-        {
-            double dt = grid.Dt[step];
-            double value = 0.0;
-            var dValue = new double[CallableBondFullDimensionalWrapper.CurveBumpCount];
-            for (int j = 0; j < statePrices.Length; j++)
-            {
-                double stateDiscount = Math.Exp(-tree.Underlying(step, j) * dt);
-                value += statePrices[j] * stateDiscount;
-                for (int p = 0; p < dValue.Length; p++)
-                {
-                    dValue[p] += stateDerivatives[j][p] * stateDiscount;
-                }
-            }
-
-            double discountBond = DiscountFactor(request, product.CurveInterpolations[step + 1]);
-            phi[step] = Math.Log(value / discountBond) / dt;
-            for (int p = 0; p < dValue.Length; p++)
-            {
-                double dDiscountBond = DiscountFactorDerivativeByBump(
-                    request,
-                    product.CurveInterpolations[step + 1],
-                    p);
-                dPhiByBump[step][p] = ((dValue[p] / value) - (dDiscountBond / discountBond)) / dt;
-            }
-
-            var nextStatePrices = new double[tree.Size(step + 1)];
-            double[][] nextStateDerivatives = ZeroDerivatives(nextStatePrices.Length);
-            for (int j = 0; j < statePrices.Length; j++)
-            {
-                double shortRate = tree.Underlying(step, j) + phi[step];
-                double discount = Math.Exp(-shortRate * dt);
-                for (int branch = 0; branch < 3; branch++)
-                {
-                    int descendant = tree.Descendant(step, j, branch);
-                    double probability = tree.Probability(step, j, branch);
-                    nextStatePrices[descendant] += statePrices[j] * discount * probability;
-                    for (int p = 0; p < dValue.Length; p++)
-                    {
-                        nextStateDerivatives[descendant][p] +=
-                            ((stateDerivatives[j][p] * discount)
-                            - (statePrices[j] * discount * dt * dPhiByBump[step][p]))
-                            * probability;
-                    }
-                }
-            }
-
-            statePrices = nextStatePrices;
-            stateDerivatives = nextStateDerivatives;
-        }
-
-        return new PhiDerivatives(phi, dPhiByBump);
-    }
-
     private static void ApplyAdjustments(
         double[] values,
         double time,
@@ -442,38 +275,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
             if (Close(call.Time, time))
             {
                 ApplyCallability(values, call.Price(request), call.Type);
-            }
-        }
-
-        foreach (CouponEvent coupon in inputs.Coupons)
-        {
-            if (coupon.Adjustment == CouponAdjustment.Post && Close(coupon.Time, time))
-            {
-                AddCoupon(values, coupon.Amount);
-            }
-        }
-    }
-
-    private static void ApplyAdjustments(
-        double[] values,
-        double[][] derivatives,
-        double time,
-        TreeInputs inputs,
-        CallableBondRequest request)
-    {
-        foreach (CouponEvent coupon in inputs.Coupons)
-        {
-            if (coupon.Adjustment == CouponAdjustment.Pre && Close(coupon.Time, time))
-            {
-                AddCoupon(values, coupon.Amount);
-            }
-        }
-
-        foreach (CallEvent call in inputs.Calls)
-        {
-            if (Close(call.Time, time))
-            {
-                ApplyCallability(values, derivatives, call, request);
             }
         }
 
@@ -510,131 +311,16 @@ public sealed class ReferenceSemanticsCallableTreePricer
         }
     }
 
-    private static void ApplyCallability(
-        double[] values,
-        double[][] derivatives,
-        CallEvent call,
-        CallableBondRequest request)
-    {
-        double price = call.Price(request);
-        double[] priceDerivatives = call.PriceDerivativesByBump(request);
-        for (int i = 0; i < values.Length; i++)
-        {
-            switch (call.Type)
-            {
-                case Callability.Type.Call:
-                    BlendDerivatives(
-                        derivatives[i],
-                        priceDerivatives,
-                        SmoothCallDerivativeWeight(values[i], price));
-                    if (price < values[i])
-                    {
-                        values[i] = price;
-                    }
-                    break;
-                case Callability.Type.Put:
-                    BlendDerivatives(
-                        derivatives[i],
-                        priceDerivatives,
-                        SmoothPutDerivativeWeight(values[i], price));
-                    if (price > values[i])
-                    {
-                        values[i] = price;
-                    }
-                    break;
-                default:
-                    throw new NotSupportedException("Only call and put callability types are supported.");
-            }
-        }
-    }
-
-    private static double SmoothCallDerivativeWeight(double continuation, double callPrice)
-    {
-        double diff = continuation - callPrice;
-        return 0.5 * (1.0 - diff / Math.Sqrt((diff * diff) + (ExerciseBoundarySmoothing * ExerciseBoundarySmoothing)));
-    }
-
-    private static double SmoothPutDerivativeWeight(double continuation, double putPrice)
-    {
-        double diff = continuation - putPrice;
-        return 0.5 * (1.0 + diff / Math.Sqrt((diff * diff) + (ExerciseBoundarySmoothing * ExerciseBoundarySmoothing)));
-    }
-
-    private static void BlendDerivatives(
-        double[] derivatives,
-        IReadOnlyList<double> priceDerivatives,
-        double continuationWeight)
-    {
-        for (int i = 0; i < derivatives.Length; i++)
-        {
-            derivatives[i] =
-                (continuationWeight * derivatives[i])
-                + ((1.0 - continuationWeight) * priceDerivatives[i]);
-        }
-    }
-
-    private static double[][] ZeroDerivatives(int valueCount)
-    {
-        var derivatives = new double[valueCount][];
-        for (int i = 0; i < derivatives.Length; i++)
-        {
-            derivatives[i] = new double[CallableBondFullDimensionalWrapper.CurveBumpCount];
-        }
-
-        return derivatives;
-    }
-
     private static double DiscountFactor(CallableBondRequest request, DateTime date)
         => DiscountFactor(request, YearFraction(request.ValuationDate, date));
 
-    private static double DiscountFactorDerivativeByBump(
-        CallableBondRequest request,
-        DateTime date,
-        int bumpIndex)
-        => DiscountFactorDerivativeByBump(
-            request,
-            CurveInterpolation.At(request, YearFraction(request.ValuationDate, date)),
-            bumpIndex);
-
-    private static double DiscountFactor(CallableBondRequest request, double time)
-        => Math.Exp(-ZeroRateAtTime(request, time) * time);
+    internal static double DiscountFactor(CallableBondRequest request, double time)
+        => DiscountFactor(request, CurveInterpolation.At(request, time));
 
     private static double DiscountFactor(
         CallableBondRequest request,
         CurveInterpolation interpolation)
         => Math.Exp(-ZeroRateAt(request, interpolation) * interpolation.Time);
-
-    private static double DiscountFactorDerivativeByBump(
-        CallableBondRequest request,
-        CurveInterpolation interpolation,
-        int bumpIndex)
-    {
-        double dz = ZeroRateDerivativeByBump(interpolation, bumpIndex);
-        return -interpolation.Time * DiscountFactor(request, interpolation) * dz;
-    }
-
-    private static double ZeroRateAtTime(CallableBondRequest request, double targetTime)
-    {
-        IReadOnlyList<ZeroRatePillar> curve = request.ZeroCurve;
-        if (targetTime <= 0.0)
-        {
-            return curve[0].ZeroRate;
-        }
-
-        for (int i = 1; i < curve.Count; i++)
-        {
-            double rightTime = YearFraction(request.ValuationDate, curve[i].Date);
-            if (targetTime <= rightTime)
-            {
-                double leftTime = YearFraction(request.ValuationDate, curve[i - 1].Date);
-                double width = Math.Max(rightTime - leftTime, 1e-12);
-                double weight = (targetTime - leftTime) / width;
-                return ((1.0 - weight) * curve[i - 1].ZeroRate) + (weight * curve[i].ZeroRate);
-            }
-        }
-
-        return curve[^1].ZeroRate;
-    }
 
     private static double ZeroRateAt(
         CallableBondRequest request,
@@ -648,37 +334,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
         double left = request.ZeroCurve[interpolation.LeftIndex].ZeroRate;
         double right = request.ZeroCurve[interpolation.RightIndex].ZeroRate;
         return ((1.0 - interpolation.RightWeight) * left) + (interpolation.RightWeight * right);
-    }
-
-    private static double ZeroRateDerivativeByBump(
-        CurveInterpolation interpolation,
-        int bumpIndex)
-    {
-        if (interpolation.Time <= 0.0)
-        {
-            return 0.0;
-        }
-
-        if (interpolation.LeftIndex == interpolation.RightIndex)
-        {
-            int onlyBumpIndex = interpolation.LeftIndex - 1;
-            return onlyBumpIndex == bumpIndex ? 1e-4 : 0.0;
-        }
-
-        double derivative = 0.0;
-        int leftBumpIndex = interpolation.LeftIndex - 1;
-        int rightBumpIndex = interpolation.RightIndex - 1;
-        if (leftBumpIndex == bumpIndex)
-        {
-            derivative += (1.0 - interpolation.RightWeight) * 1e-4;
-        }
-
-        if (rightBumpIndex == bumpIndex)
-        {
-            derivative += interpolation.RightWeight * 1e-4;
-        }
-
-        return derivative;
     }
 
     private static double YearFraction(DateTime valuationDate, DateTime date)
@@ -718,10 +373,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
         TimeGridData Grid,
         TrinomialTreeData Tree,
         CurveInterpolation[] CurveInterpolations);
-
-    private sealed record PhiDerivatives(
-        double[] Phi,
-        double[][] DPhiByBump);
 
     private sealed record CurveInterpolation(
         double Time,
@@ -794,28 +445,6 @@ public sealed class ReferenceSemanticsCallableTreePricer
             }
 
             return BasePrice * DiscountFactor(request, CallDate) / DiscountFactor(request, couponDate);
-        }
-
-        public double[] PriceDerivativesByBump(CallableBondRequest request)
-        {
-            var derivatives = new double[CallableBondFullDimensionalWrapper.CurveBumpCount];
-            if (CouponDateForPriceAdjustment is not { } couponDate)
-            {
-                return derivatives;
-            }
-
-            double callDiscount = DiscountFactor(request, CallDate);
-            double couponDiscount = DiscountFactor(request, couponDate);
-            double adjustedPrice = BasePrice * callDiscount / couponDiscount;
-            for (int p = 0; p < derivatives.Length; p++)
-            {
-                double dCallDiscount = DiscountFactorDerivativeByBump(request, CallDate, p);
-                double dCouponDiscount = DiscountFactorDerivativeByBump(request, couponDate, p);
-                derivatives[p] = adjustedPrice
-                    * ((dCallDiscount / callDiscount) - (dCouponDiscount / couponDiscount));
-            }
-
-            return derivatives;
         }
     }
 
