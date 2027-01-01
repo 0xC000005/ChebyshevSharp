@@ -90,6 +90,10 @@ how-to guides, and API reference.
   `nNodes`, and `AutoKnots` calls its derivative limit `maxDerivativeOrder`, as the constructors
   do. Rename them where you pass `numNodes:` or `maxOrderDerivative:`.
 
+- **Breaking change.** `ChebyshevSpline.GetUsedNs()` returns one array per piece instead of a single
+  array. With automatic node counts it returned zeros; now it returns the chosen counts, and throws
+  `InvalidOperationException` before `Build()`. `ToString()` shows the range over the pieces.
+
 ### Removed
 
 - **Breaking change.** `nWorkers`, `additionalData` and `GetAdditionalData()` on `ChebyshevTT`, and

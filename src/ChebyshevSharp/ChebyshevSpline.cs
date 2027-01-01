@@ -39,7 +39,10 @@ public class ChebyshevSpline
         internal set => _domain = value ?? Array.Empty<double[]>();
     }
 
-    /// <summary>Number of Chebyshev nodes per dimension per piece.</summary>
+    /// <summary>
+    /// Requested node counts per dimension. Automatic counts are 0, and nested counts show the first
+    /// interval only. <see cref="GetUsedNs"/> returns the counts of every piece.
+    /// </summary>
     public int[] NNodes
     {
         get => CloneHelpers.DeepCopy(_nNodes)!;
@@ -237,8 +240,7 @@ public class ChebyshevSpline
         _progress = progress;
         OriginalNNodes = (int?[])resolvedOriginal.Clone();
 
-        // Public NNodes is meaningful only after Build resolves the auto-N values.
-        // For now, fill with 0 as placeholders (will be populated per-piece after Build).
+        // 0 marks an automatic count. Each piece holds the count that Build chose for it.
         _nNodes = resolvedOriginal.Select(n => n ?? 0).ToArray();
 
         ValidateKnots(numDimensions, domain, knots);
@@ -1944,11 +1946,8 @@ public class ChebyshevSpline
         int totalEvals = TotalBuildEvals;
         int maxDisplay = 6;
 
-        string nodesStr;
-        if (NumDimensions > maxDisplay)
-            nodesStr = "[" + string.Join(", ", _nNodes.Take(maxDisplay)) + ", ...]";
-        else
-            nodesStr = "[" + string.Join(", ", _nNodes) + "]";
+        string nodesStr = "[" + string.Join(", ", Enumerable.Range(0, Math.Min(NumDimensions, maxDisplay)).Select(NodeCountText))
+            + (NumDimensions > maxDisplay ? ", ...]" : "]");
 
         string knotsStr;
         if (NumDimensions > maxDisplay)
@@ -1981,6 +1980,13 @@ public class ChebyshevSpline
             sb.Length -= Environment.NewLine.Length; // Remove trailing newline from last AppendLine
 
         return sb.ToString();
+    }
+
+    private string NodeCountText(int d)
+    {
+        int[] counts = Built ? Pieces.Select(p => p!.NNodesStorage[d]).ToArray() : NestedNNodes?[d] ?? [_nNodes[d]];
+        int low = counts.Min(), high = counts.Max();
+        return high == 0 ? "auto" : low == high ? $"{low}" : $"{low}-{high}";
     }
 
     // ------------------------------------------------------------------
@@ -2051,8 +2057,19 @@ public class ChebyshevSpline
     /// <summary>Returns one of: "function" (Build), "from_values" (FromValues factory), "load" (Load), or "clone" (Clone).</summary>
     public string GetConstructorType() => _constructorType;
 
-    /// <summary>Per-dimension Chebyshev node counts actually used per piece.</summary>
-    public int[] GetUsedNs() => (int[])_nNodes.Clone();
+    /// <summary>Node counts of each piece: one array per piece, in the order of <see cref="GetEvaluationPoints"/>.</summary>
+    /// <exception cref="InvalidOperationException">If node counts are automatic and <see cref="Build"/> has not chosen them yet.</exception>
+    public int[][] GetUsedNs()
+    {
+        RequireNodeCounts();
+        return Enumerable.Range(0, Pieces.Length).Select(i => PieceGrid(i).NNodes).ToArray();
+    }
+
+    private void RequireNodeCounts()
+    {
+        if (!Built && _nNodes.Any(n => n <= 0))
+            throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
+    }
 
     /// <summary>Maximum derivative order this spline supports.</summary>
     public int GetMaxDerivativeOrder() => MaxDerivativeOrder;
@@ -2071,8 +2088,7 @@ public class ChebyshevSpline
     /// <exception cref="InvalidOperationException">If node counts are automatic and <see cref="Build"/> has not chosen them yet.</exception>
     public int GetNumEvaluationPoints()
     {
-        if (!Built && _nNodes.Any(n => n <= 0))
-            throw new InvalidOperationException("Call Build() to resolve adaptive node counts first.");
+        RequireNodeCounts();
         long total = 0;
         for (int i = 0; i < Pieces.Length; i++)
             total = checked(total + PieceGrid(i).GetNumEvaluationPoints());

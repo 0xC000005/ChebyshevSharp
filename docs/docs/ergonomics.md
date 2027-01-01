@@ -69,7 +69,7 @@ supported interpolant classes.
 ```csharp
 bool ready = approx.IsConstructionFinished();
 string how = approx.GetConstructorType();
-int[] ns = approx.GetUsedNs();
+int[] ns = approx.GetUsedNs();                // Spline: int[][], one array per piece
 int maxOrder = approx.GetMaxDerivativeOrder();
 double? thr = approx.GetErrorThreshold();    // Approx/Spline only
 double[][]? sp = approx.GetSpecialPoints();   // Approx/Spline only
