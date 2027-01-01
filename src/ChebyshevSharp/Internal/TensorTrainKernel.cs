@@ -716,7 +716,7 @@ internal static class TensorTrainKernel
     /// Evaluates f at all grid points, then decomposes via sequential truncated SVD.
     /// Only feasible for moderate dimensions (d ≤ 6).
     /// </summary>
-    internal static (TtCore[] Cores, int TotalEvals) TtSvd(
+    internal static (TtCore[] Cores, int TotalEvals, bool Capped) TtSvd(
         Func<double[], double> func,
         double[][] grids,
         int maxRank,
@@ -755,7 +755,7 @@ internal static class TensorTrainKernel
             totalEvals++;
         }
 
-        var cores = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
+        var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
 
         if (verbose)
         {
@@ -764,7 +764,7 @@ internal static class TensorTrainKernel
             Console.WriteLine($"  TT-SVD ranks: [{ranksStr}]");
         }
 
-        return (cores, totalEvals);
+        return (cores, totalEvals, capped);
     }
 
     // ------------------------------------------------------------------

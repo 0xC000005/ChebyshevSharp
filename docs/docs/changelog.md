@@ -85,6 +85,8 @@ how-to guides, and API reference.
 
 ### Fixed
 
+- `ChebyshevTT.BuildWarning` is also set when `maxRank` is too small for the tolerance in
+  `Build(method: "svd")` and `FromValues`.
 - `Roots()`, `Minimize()` and `Maximize()` work for very small function values and on very
   wide domains. They could miss roots or return an endpoint. A slice that is zero up to
   rounding no longer reports roots for large function values, and the minimum of a constant

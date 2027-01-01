@@ -291,4 +291,16 @@ public class WrongAnswerTests
         Assert.Equal(30, tt.MaxRank);
         Assert.InRange(GridError(tt, values), 0, 1e-5);
     }
+
+    [Theory]
+    [InlineData(10, true)]
+    [InlineData(30, false)]
+    public void Svd_warns_when_the_rank_cap_cuts_above_the_tolerance(int maxRank, bool warns)
+    {
+        var built = new ChebyshevTT(Peak, 2, Cube(2), [30, 30], maxRank: maxRank);
+        built.Build(verbose: false, method: "svd");
+        var loaded = ChebyshevTT.FromValues(Sample(Peak, 30, 30), 2, Cube(2), [30, 30], maxRank);
+        Assert.Equal(warns, built.BuildWarning != null);
+        Assert.Equal(warns, loaded.BuildWarning != null);
+    }
 }

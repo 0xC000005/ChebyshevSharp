@@ -171,7 +171,7 @@ sequential truncated SVD (Oseledets 2011). This is deterministic and gives a
 Frobenius-controlled low-rank approximation to the sampled tensor, but it
 requires $\prod_i n_i$ function evaluations and dense storage during the build.
 Use TT-SVD only when the full grid is feasible and you need a deterministic
-reference.
+reference. `tt.BuildWarning` is set when `maxRank` is too small for `tolerance`.
 
 > **Dense-grid guard.**
 > TT-Cross is the production path for high-dimensional tensors. TT-SVD, `FromValues`, and `ToDense()` intentionally validate dense element counts and byte sizes before allocation. A shape such as 35 nodes in 7 dimensions is a reasonable TT-Cross target but an invalid dense materialization target; ChebyshevSharp throws a clear overflow error instead of wrapping fixed-width products or attempting an impossible allocation.
@@ -387,7 +387,7 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
-| `BuildWarning` | Warning when TT-Cross misses tolerance |
+| `BuildWarning` | Warning when the build misses tolerance |
 
 ## Canonicalization — `OrthLeft` / `OrthRight`
 

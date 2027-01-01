@@ -15,13 +15,15 @@ internal static class TensorTrainExtrude
     /// <param name="nNodes">Per-dimension grid sizes.</param>
     /// <param name="maxRank">Cap on TT rank.</param>
     /// <param name="tol">Singular value truncation tolerance relative to sigma_max.</param>
-    internal static TensorTrainKernel.TtCore[] FromValuesTtSvd(
+    /// <returns>The cores, and whether <paramref name="maxRank"/> dropped singular values above the tolerance.</returns>
+    internal static (TensorTrainKernel.TtCore[] Cores, bool Capped) FromValuesTtSvd(
         double[] tensor, int[] nNodes, int maxRank, double tol)
     {
         int d = nNodes.Length;
         var cores = new TensorTrainKernel.TtCore[d];
         double[] C = tensor;
         int rPrev = 1;
+        bool capped = false;
 
         for (int k = 0; k < d - 1; k++)
         {
@@ -45,6 +47,7 @@ internal static class TensorTrainExtrude
             {
                 int eff = 0;
                 for (int i = 0; i < sLen; i++) if (S[i] > tol * sMax) eff++;
+                capped |= eff > maxRank;
                 rank = Math.Max(1, Math.Min(rank, eff));
             }
             else
@@ -76,7 +79,7 @@ internal static class TensorTrainExtrude
             for (int p = 0; p < nNodes[d - 1]; p++)
                 lastCore[i, p, 0] = C[i * nNodes[d - 1] + p];
         cores[d - 1] = lastCore;
-        return cores;
+        return (cores, capped);
     }
 
     /// <summary>

@@ -106,7 +106,7 @@ public class KernelReferenceTests
     {
         // On the two-point grid the constant and xy modes are orthogonal,
         // with singular values 2 * scale and 0.0002 * scale.
-        var (cores, _) = TensorTrainKernel.TtSvd(
+        var (cores, _, _) = TensorTrainKernel.TtSvd(
             p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3, false);
         Assert.Equal(1, cores[0].RRight);
         foreach (double v in TensorTrainKernel.ReconstructDense(cores, [2, 2]))

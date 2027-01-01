@@ -46,7 +46,7 @@ public class ChebyshevTT
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
-    /// <summary>Warning if TT-Cross missed tolerance.</summary>
+    /// <summary>Warning if TT-Cross missed tolerance, or if <see cref="MaxRank"/> kept TT-SVD from meeting it.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -275,8 +275,9 @@ public class ChebyshevTT
         }
         else
         {
-            (valueCores, nEvals) = TensorTrainKernel.TtSvd(
+            (valueCores, nEvals, bool capped) = TensorTrainKernel.TtSvd(
                 finiteFunction, grids, _maxRank, _tolerance, verbose);
+            if (capped) warning = CapWarning(_maxRank, _tolerance);
         }
 
         // Step 3: Convert value cores to coefficient cores via DCT-II
@@ -1217,7 +1218,7 @@ public class ChebyshevTT
             if (!double.IsFinite(tensorValues[i]))
                 throw new ArgumentException($"tensorValues[{i}] is NaN or Infinity (must be finite)");
 
-        var valueCores = TensorTrainExtrude.FromValuesTtSvd(tensorValues, nNodes, cap, tolerance);
+        var (valueCores, capped) = TensorTrainExtrude.FromValuesTtSvd(tensorValues, nNodes, cap, tolerance);
         var coeffCores = TensorTrainKernel.ValueToCoeffCores(valueCores);
 
         var ttRanks = new int[numDimensions + 1];
@@ -1236,8 +1237,12 @@ public class ChebyshevTT
             buildTime: 0.0,
             totalBuildEvals: 0);
         tt.Method = "svd";
+        if (capped) tt.BuildWarning = CapWarning(cap, tolerance);
         return tt;
     }
+
+    private static string CapWarning(int maxRank, double tolerance) =>
+        $"TT-SVD stopped at maxRank={maxRank} without meeting tolerance {tolerance:e2}.";
 
     /// <summary>
     /// Internal accessor for tests: return (rLeft, nNodes, rRight, flat data) of

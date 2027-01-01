@@ -358,6 +358,7 @@ Each `SplinePieceNodeInfo` contains:
 | `tolerance` | `double` (default `1e-6`) | Non-negative TT-SVD truncation tolerance |
 
 **Returns** `ChebyshevTT` with no callable function and `Method = "svd"`.
+`BuildWarning` is set when `maxRank` is too small for `tolerance`.
 
 ## See Also
 
