@@ -53,6 +53,9 @@ These changes give other results or behave differently **without a compile error
   unchanged, not inside an `AggregateException`. `Load()` raises `InvalidDataException` for every
   invalid JSON file, where it could raise `JsonException` or `InvalidOperationException`.
   A dimension given twice in an integral is an error. It used to count once.
+  `Slice` and `Extrude` of a tensor train throw `ArgumentException` for every invalid argument, like
+  the other classes. They used to throw `ArgumentOutOfRangeException` or `InvalidOperationException`
+  for some.
 - **`AutoKnots` without a descriptor** leaves `Descriptor` null. It used to be an empty string.
 
 | Old call | New call |

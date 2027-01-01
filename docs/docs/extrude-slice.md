@@ -198,7 +198,6 @@ var result = cheb.Extrude((2, new[] { 0.0, 1.0 }, 10));   // one or more tuples
 - `ArgumentNullException` if the array of tuples is null
 - `ArgumentException` if `dimIndex` is out of range, duplicated, bounds are
   missing or non-finite, `lo >= hi`, or `nNodes < 2`
-- `ChebyshevTT.Extrude` uses `ArgumentOutOfRangeException` when `dimIndex` is out of range
 
 ### Multi-Extrude: 1D to 3D
 
@@ -240,8 +239,6 @@ var result = cheb.Slice((1, 0.25));   // one or more tuples
 - `ArgumentNullException` if the array of tuples is null
 - `ArgumentException` if `value` is non-finite or outside the domain,
   `dimIndex` is out of range, duplicated, or if slicing all dimensions
-- `ChebyshevTT.Slice` uses `ArgumentOutOfRangeException` for an invalid `dimIndex` or
-  `value`, and `InvalidOperationException` when no dimension would stay
 
 ### Slice 3D to 1D
 

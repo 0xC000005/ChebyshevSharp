@@ -979,17 +979,10 @@ public class ChebyshevTT
     /// <param name="extrudeParams">Index in the result, domain bounds and node count of every new dimension.</param>
     /// <returns>A tensor train with the new dimensions and no source function.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If an index lies outside the result.</exception>
-    /// <exception cref="ArgumentException">If an index repeats, bounds are not finite and increasing, or a node count is below 2.</exception>
+    /// <exception cref="ArgumentException">If an index is out of range or repeats, bounds are not finite and increasing, or a node count is below 2.</exception>
     public ChebyshevTT Extrude(params (int dimIndex, double[] bounds, int nNodes)[] extrudeParams)
     {
         CheckBuilt();
-        ArgumentNullException.ThrowIfNull(extrudeParams);
-        foreach (var (dim, _, _) in extrudeParams)
-            if (dim < 0 || dim >= _numDimensions + extrudeParams.Length)
-                throw new ArgumentOutOfRangeException(nameof(extrudeParams),
-                    $"dim={dim} out of range [0, {_numDimensions + extrudeParams.Length - 1}]");
-
         var result = Clone();
         foreach (var (dim, bounds, n) in ExtrudeSlice.NormalizeExtrusionParams(extrudeParams, _numDimensions))
             result = result.ExtrudeOne(dim, bounds, n);
@@ -1019,32 +1012,13 @@ public class ChebyshevTT
     /// </summary>
     /// <param name="sliceParams">Dimension index and value of every dimension to fix. At least one dimension must stay.</param>
     /// <returns>A tensor train over the remaining dimensions, with no source function.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called, or no dimension would stay.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">If an index is out of range or a value is outside the domain.</exception>
-    /// <exception cref="ArgumentException">If an index repeats.</exception>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If an index is out of range or repeats, a value is outside the domain, or no dimension would stay.</exception>
     public ChebyshevTT Slice(params (int dimIndex, double value)[] sliceParams)
     {
         CheckBuilt();
-        ArgumentNullException.ThrowIfNull(sliceParams);
-        double[][] domain = ToCallerOrder(_domain);
-        foreach (var (dim, value) in sliceParams)
-        {
-            if (dim < 0 || dim >= _numDimensions)
-                throw new ArgumentOutOfRangeException(nameof(sliceParams),
-                    $"dim={dim} out of range [0, {_numDimensions - 1}]");
-            if (!double.IsFinite(value))
-                throw new ArgumentOutOfRangeException(nameof(sliceParams),
-                    $"Slice value {value} for dim {dim} must be finite");
-            if (value < domain[dim][0] || value > domain[dim][1])
-                throw new ArgumentOutOfRangeException(nameof(sliceParams),
-                    $"Slice value {value} for dim {dim} is outside domain [{domain[dim][0]}, {domain[dim][1]}]");
-        }
-        if (sliceParams.Length >= _numDimensions)
-            throw new InvalidOperationException(
-                $"Cannot slice all dimensions of a {_numDimensions}D TT (would produce 0D result).");
-
         var result = Clone();
-        foreach (var (dim, value) in ExtrudeSlice.NormalizeSlicingParams(sliceParams, _numDimensions))
+        foreach (var (dim, value) in ExtrudeSlice.NormalizeSlicingParams(sliceParams, ToCallerOrder(_domain)))
             result = result.SliceOne(dim, value);
         return result;
     }

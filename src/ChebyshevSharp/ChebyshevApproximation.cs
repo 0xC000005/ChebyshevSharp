@@ -971,17 +971,7 @@ public class ChebyshevApproximation
         if (_tensorValues == null)
             throw new InvalidOperationException("Call Build() first");
 
-        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, NumDimensions);
-
-        // Validate values within domain
-        foreach (var (dimIdx, value) in sorted)
-        {
-            double lo = _domain[dimIdx][0];
-            double hi = _domain[dimIdx][1];
-            if (value < lo || value > hi)
-                throw new ArgumentException(
-                    $"Slice value {value} for dim {dimIdx} is outside domain [{lo}, {hi}]");
-        }
+        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, _domain);
 
         double[] tensor = (double[])_tensorValues.Clone();
         double[] errors = ExtrudeSlice.RoundingErrors(tensor);

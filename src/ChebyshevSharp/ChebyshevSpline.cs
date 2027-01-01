@@ -1283,17 +1283,7 @@ public class ChebyshevSpline
         if (!Built)
             throw new InvalidOperationException("Call Build() first");
 
-        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, NumDimensions);
-
-        // Validate values within domain
-        foreach (var (dimIdx, value) in sorted)
-        {
-            double lo = _domain[dimIdx][0];
-            double hi = _domain[dimIdx][1];
-            if (value < lo || value > hi)
-                throw new ArgumentException(
-                    $"Slice value {value} for dim {dimIdx} is outside domain [{lo}, {hi}]");
-        }
+        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, _domain);
 
         var knots = _knots.Select(k => (double[])k.Clone()).ToList();
         var intervals = Intervals.Select(iv => ((double, double)[])iv.Clone()).ToList();

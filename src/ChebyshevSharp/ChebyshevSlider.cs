@@ -835,16 +835,7 @@ public class ChebyshevSlider
         if (!Built)
             throw new InvalidOperationException("Call Build() first.");
 
-        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, NumDimensions);
-
-        // Validate values within domain
-        foreach (var (dimIdx, value) in sorted)
-        {
-            double lo = _domain[dimIdx][0], hi = _domain[dimIdx][1];
-            if (value < lo || value > hi)
-                throw new ArgumentException(
-                    $"Slice value {value} for dim {dimIdx} is outside domain [{lo}, {hi}]");
-        }
+        var sorted = ExtrudeSlice.NormalizeSlicingParams(sliceParams, _domain);
 
         var domain = _domain.Select(d => (double[])d.Clone()).ToList();
         var nNodes = _nNodes.ToList();

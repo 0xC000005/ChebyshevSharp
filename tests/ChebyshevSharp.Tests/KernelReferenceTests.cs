@@ -69,8 +69,8 @@ public class KernelReferenceTests
     {
         Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(2, [0, 1], 3)], 1));
         Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeExtrusionParams([(1, [1, 1], 3)], 1));
-        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(2, 0)], 2));
-        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(0, 0), (0, 1)], 3));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(2, 0)], [[-1, 1], [-1, 1]]));
+        Assert.Throws<ArgumentException>(() => ExtrudeSlice.NormalizeSlicingParams([(0, 0), (0, 1)], [[-1, 1], [-1, 1], [-1, 1]]));
     }
 
     [Fact]

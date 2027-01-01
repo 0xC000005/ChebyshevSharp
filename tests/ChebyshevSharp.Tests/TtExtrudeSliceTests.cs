@@ -128,8 +128,9 @@ public class ExtrudeTests
     {
         var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
         tt.Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        var ex = Assert.Throws<ArgumentException>(() =>
             tt.Extrude((5, [0.0, 1.0], 4)));
+        Assert.Contains("out of range", ex.Message);
     }
 
     [Fact]
@@ -230,9 +231,11 @@ public class SliceTests
     [Fact]
     public void Test_slice_validates_value_within_domain()
     {
-        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0] * p[1],
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
         tt.Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice((0, 5.0)));
+        var ex = Assert.Throws<ArgumentException>(() => tt.Slice((0, 5.0)));
+        Assert.Contains("outside domain", ex.Message);
     }
 
     [Fact]
@@ -241,16 +244,18 @@ public class SliceTests
         var tt = new ChebyshevTT(p => p[0],
             new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
         tt.Build();
-        var ex = Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice((0, double.NaN)));
+        var ex = Assert.Throws<ArgumentException>(() => tt.Slice((0, double.NaN)));
         Assert.Contains("finite", ex.Message);
     }
 
     [Fact]
     public void Test_slice_validates_dim_idx()
     {
-        var tt = new ChebyshevTT(p => p[0], new[] { new[] { -1.0, 1.0 } }, new[] { 4 });
+        var tt = new ChebyshevTT(p => p[0] * p[1],
+            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } }, new[] { 4, 4 });
         tt.Build();
-        Assert.Throws<ArgumentOutOfRangeException>(() => tt.Slice((5, 0.0)));
+        var ex = Assert.Throws<ArgumentException>(() => tt.Slice((5, 0.0)));
+        Assert.Contains("out of range", ex.Message);
     }
 
     [Fact]
@@ -272,7 +277,7 @@ public class SliceTests
             new[] { new[] { -1.0, 1.0 } }, new[] { 5 },
             tolerance: 1e-4, maxRank: 3);
         tt.Build();
-        var ex = Assert.Throws<InvalidOperationException>(() => tt.Slice((0, 0.5)));
-        Assert.Contains("1D", ex.Message);
+        var ex = Assert.Throws<ArgumentException>(() => tt.Slice((0, 0.5)));
+        Assert.Contains("Cannot slice all 1 dimensions", ex.Message);
     }
 }
