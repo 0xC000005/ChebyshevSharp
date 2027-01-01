@@ -208,20 +208,6 @@ public class TestTtPartialIntegrate
     }
 
     [Fact]
-    public void Test_additional_data_preserved_on_partial_result()
-    {
-        var sentinel = new Dictionary<string, int> { ["k"] = 42 };
-        static double F(double[] x) => x[0] * x[1];
-        var tt = new ChebyshevTT(F, 2,
-            new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-            new[] { 4, 4 },
-            additionalData: sentinel);
-        tt.Build(verbose: false, seed: 42);
-        var result = (ChebyshevTT)tt.Integrate(dims: new[] { 0 });
-        Assert.Same(sentinel, result.GetAdditionalData());
-    }
-
-    [Fact]
     public void Test_partial_eval_works_recursively()
     {
         // Result of partial integrate must be a fully-functional TT:

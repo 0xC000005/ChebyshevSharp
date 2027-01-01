@@ -43,8 +43,8 @@ object? stored = approx.GetAdditionalData();
 
 `additionalData` is **not** serialized in JSON or `.pcb` files.
 
-`ChebyshevTT` stores `additionalData` for introspection but doesn't thread
-it (its function signature is `Func<double[], double>`).
+`ChebyshevTT` has no `additionalData`. Its function takes only the point, so capture the
+parameters in a lambda.
 
 ## Derivative ID Registry
 

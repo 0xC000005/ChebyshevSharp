@@ -87,6 +87,8 @@ how-to guides, and API reference.
 
 ### Removed
 
+- **Breaking change.** `nWorkers`, `additionalData` and `GetAdditionalData()` on `ChebyshevTT`, and
+  `additionalData` on `WithAutoOrder`. Builds ignored them. Capture extra data in your function.
 - **Breaking change.** The `deferBuild` argument of the `ChebyshevSpline` constructors. It did
   nothing. Delete it from your calls.
 - `ChebyshevTT.Build(method: "als")` and `ChebyshevTT.RunCompletion()`. Both needed the full

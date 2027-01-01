@@ -4,9 +4,9 @@ title: Parallel Build & Progress Reporting
 
 # Parallel Build & Progress Reporting
 
-ChebyshevSharp exposes two constructor-time options on all four interpolant classes:
+ChebyshevSharp has two constructor options for builds:
 
-- `nWorkers` (`int?`): null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
+- `nWorkers` (`int?`), on every class except `ChebyshevTT`: null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
 - `progress` (`IProgress<int>?`): the number of evaluations so far for Approx/Spline/Slider, or of sweeps for TT-Cross.
 
 ## Thread-safety contract
@@ -63,6 +63,6 @@ ap.Build();
 
 With `nWorkers`, reports are made one at a time, so a slow callback slows the build.
 
-## TT and `nWorkers`
+## Tensor trains
 
-`ChebyshevTT` accepts `nWorkers` for API symmetry but ignores it: TT-Cross is an adaptive sampling algorithm, not a pre-grid evaluation, so per-grid parallelism does not apply. `progress` on TT fires once per completed TT-Cross sweep and may stop before `maxSweeps` when the tolerance or improvement stopping rule is reached.
+`ChebyshevTT` has no `nWorkers`. TT-Cross chooses each batch of points from the previous one, so it does not evaluate a whole grid at once. It reports progress after each sweep and may stop before `maxSweeps`.
