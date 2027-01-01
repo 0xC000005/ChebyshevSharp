@@ -6,8 +6,8 @@ title: Computing Greeks
 
 For dense approximations and splines, ChebyshevSharp computes option Greeks
 (and any partial derivatives) analytically using spectral differentiation
-matrices. `ChebyshevTT` uses finite differences for derivatives because it does
-not store the full dense tensor.
+matrices. `ChebyshevTT` differentiates its Chebyshev basis analytically because
+it does not store the full dense tensor.
 
 ## Derivative Specification
 
@@ -157,13 +157,11 @@ of multiple terms in the Black-Scholes formula, but remains well within practica
 tolerance for most applications. Increasing the node count to 13--15 per dimension
 reduces Vega error below 0.1%.
 
-> **Tensor Train derivatives.** `ChebyshevTT` uses **finite differences** instead of
-> analytical derivatives, because the spectral differentiation matrix requires the
-> full tensor (which TT avoids storing). Central finite differences with step size
-> $h = (b-a) \times 10^{-4}$ trade exact spectral differentiation for sparse TT
-> storage. Derivative accuracy depends on smoothness, domain scale, rank error,
-> and boundary nudging; validate important Greeks against analytical formulas or
-> held-out finite-difference checks. See
+> **Tensor Train derivatives.** `ChebyshevTT` differentiates the Chebyshev basis
+> analytically, up to order 2 per dimension, without forming the full tensor.
+> The result is exact for the fitted interpolant, so its accuracy depends on the
+> node counts and rank error. Validate important Greeks against analytical
+> formulas or held-out checks. See
 > [Tensor Train Interpolation](tensor-train.md) for details.
 
 > **Slider cross-group derivatives.** In `ChebyshevSlider`, the additive decomposition

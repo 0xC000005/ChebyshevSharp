@@ -134,7 +134,7 @@ target hardware when TT evaluation sits in a Monte Carlo or calibration loop.
 can reduce allocation and loop overhead compared with repeated `Eval` calls.
 The speedup depends on point count, node counts, and TT ranks.
 
-**When to use TT vs. Slider:** If the function is nearly additively separable, `ChebyshevSlider` provides analytical derivatives and simpler error analysis. If cross-variable coupling is significant (e.g., $S \cdot \sigma$ interactions in Black-Scholes), `ChebyshevTT` captures it through higher TT rank at the cost of finite-difference derivatives.
+**When to use TT vs. Slider:** If the function is nearly additively separable, `ChebyshevSlider` provides simpler error analysis. If cross-variable coupling is significant (e.g., $S \cdot \sigma$ interactions in Black-Scholes), `ChebyshevTT` captures it through higher TT rank.
 
 ## References
 

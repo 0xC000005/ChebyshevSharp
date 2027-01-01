@@ -134,7 +134,7 @@ double[] results = cheb.VectorizedEvalMulti(
 | `ChebyshevApproximation` | Dense Chebyshev interpolation with analytical derivatives, algebra, calculus, serialization, and Sobol indices |
 | `ChebyshevSpline` | Piecewise interpolation with knots, algebra, calculus, serialization, and automatic knot helpers |
 | `ChebyshevSlider` | Partitioned high-dimensional approximation with parallel build, progress reporting, and sensitivity diagnostics |
-| `ChebyshevTT` | Tensor Train build/eval, finite-difference derivatives, integration, roots, optimization, algebra, slicing/extrusion, reordering, and guarded dense materialization |
+| `ChebyshevTT` | Tensor Train build/eval, analytic derivatives, integration, roots, optimization, algebra, slicing/extrusion, reordering, and guarded dense materialization |
 | `ChebyshevSharp.DynamicProgramming` | Finite-horizon Bellman collocation for continuous-state, discrete-action problems |
 | Validation | xUnit regression suite, deterministic FsCheck properties, Codecov patch gate, package validation, DocFX build, and mutation testing of core kernels |
 

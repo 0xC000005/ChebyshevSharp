@@ -170,7 +170,7 @@ public class TensorTrainCrossValidationTests
     }
 
     // ------------------------------------------------------------------
-    // Test 6: FD derivatives match Python
+    // Test 6: derivatives agree with Python finite differences
     // ------------------------------------------------------------------
 
     [Fact]
@@ -219,9 +219,7 @@ public class TensorTrainCrossValidationTests
         // Value should match Python closely (same TT eval path)
         Assert.True(Math.Abs(results[0] - pyFD[0]) < 1e-10, "Value mismatch");
 
-        // FD derivatives use the same step size h=(b-a)*1e-4=2e-4 and same nudging logic.
-        // Small differences arise from TT eval differences propagating through FD stencil.
-        // Allow 1e-6 relative tolerance for first derivatives, 1e-4 for second.
+        // The Python reference uses finite differences, so check against the exact values.
         for (int i = 1; i <= 3; i++) // first derivatives
         {
             double relErr = Math.Abs(results[i] - analytical[i]) / Math.Abs(analytical[i]);

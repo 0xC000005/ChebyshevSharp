@@ -177,7 +177,7 @@ public class TensorTrainBatchTests
 public class TensorTrainDerivativeTests
 {
     [Fact]
-    public void Test_FD_Delta()
+    public void Test_Delta()
     {
         var tt = TestFixtures.TtBs5D;
         double[] pt = { 100.0, 100.0, 0.5, 0.25, 0.05 };
@@ -191,7 +191,7 @@ public class TensorTrainDerivativeTests
     }
 
     [Fact]
-    public void Test_FD_Gamma()
+    public void Test_Gamma()
     {
         var tt = TestFixtures.TtBs5D;
         double[] pt = { 100.0, 100.0, 0.5, 0.25, 0.05 };
@@ -204,7 +204,7 @@ public class TensorTrainDerivativeTests
     }
 
     [Fact]
-    public void Test_FD_3D_Sin_Deriv()
+    public void Test_3D_Sin_Deriv()
     {
         var tt = TestFixtures.TtSin3D;
         double[] pt = { 0.5, 0.3, 0.1 };
@@ -470,25 +470,25 @@ public class TensorTrainCoverageTests
     }
 
     [Fact]
-    public void Test_FD_Derivative_Near_Boundary()
+    public void Test_Derivative_Near_Boundary()
     {
         var tt = TestFixtures.TtSin3D;
         double[] pt = { -0.999, 0.3, 0.1 };
         var results = tt.EvalMulti(pt, new[] { new[] { 1, 0, 0 } });
         double analytical = Math.Cos(-0.999);
         double relErr = Math.Abs(results[0] - analytical) / Math.Abs(analytical);
-        Assert.True(relErr < 0.05, $"Boundary FD rel error {relErr:E2}");
+        Assert.True(relErr < 0.05, $"Boundary rel error {relErr:E2}");
     }
 
     [Fact]
-    public void Test_FD_Derivative_Near_Right_Boundary()
+    public void Test_Derivative_Near_Right_Boundary()
     {
         var tt = TestFixtures.TtSin3D;
         double[] pt = { 0.3, 0.1, 0.999 };
         var results = tt.EvalMulti(pt, new[] { new[] { 0, 0, 1 } });
         double analytical = Math.Cos(0.999);
         double relErr = Math.Abs(results[0] - analytical) / Math.Abs(analytical);
-        Assert.True(relErr < 0.05, $"Boundary FD rel error {relErr:E2}");
+        Assert.True(relErr < 0.05, $"Boundary rel error {relErr:E2}");
     }
 
     [Fact]

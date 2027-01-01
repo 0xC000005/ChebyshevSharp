@@ -486,7 +486,7 @@ public class TensorTrainCorrectnessTests
     }
 
     // ------------------------------------------------------------------
-    // 11. FD derivative of linear function is exact
+    // 11. Derivative of linear function is exact
     // ------------------------------------------------------------------
 
     [Fact]

@@ -117,14 +117,11 @@ public class PrecisionBoundaryTests
     [Theory]
     [InlineData(-1.0)]
     [InlineData(1.0)]
-    public void EndpointDerivativeUsesInteriorStencil(double x)
+    public void EndpointDerivativeIsExact(double x)
     {
         var t = new ChebyshevTT(p => p[0] * p[0] + p[1], 2, [[-1, 1], [-1, 1]], [4, 4]);
         t.Build(false, method: "svd");
-        // The centered difference of x² equals twice the center. The documented
-        // stencil shifts an endpoint inwards by 1.5 steps of width 2e-4.
-        double center = x * (1 - 1.5 * 2e-4);
-        Assert.Equal(2 * center, t.EvalMulti([x, 0], [[1, 0]])[0], tolerance: 1e-9);
+        Assert.Equal(2 * x, t.EvalMulti([x, 0], [[1, 0]])[0], tolerance: 1e-9);
     }
 
     // Place the last type-I root at zero so adjacent floats are subnormal.
