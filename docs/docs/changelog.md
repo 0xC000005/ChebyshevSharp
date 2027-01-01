@@ -118,7 +118,9 @@ how-to guides, and API reference.
 - **Breaking change.** With `nWorkers`, an exception from your function or progress callback
   reaches you unchanged. It used to arrive inside an `AggregateException`.
 - TT-Cross uses its remaining sweeps when the final check rejects a fit. It used to stop
-  with `verification_failed`. On one test function, misses fell from 11 to 2 in 100 seeds.
+  with `verification_failed`. On one smooth test function, misses fell from 11 to 2
+  in 100 seeds. On a function with a kink, bad fits fell from 91 to 54, but bad fits without
+  a warning rose from 37 to 51. Check such fits on separate points.
 - JSON files keep `BuildWarning` and, for tensor trains, `CrossDiagnostics`. A model that had
   missed its tolerance looked fine after loading.
 - `ChebyshevTT.BuildWarning` is also set when `maxRank` is too small for the tolerance in

@@ -162,6 +162,10 @@ before the coefficient transform. The stop reason is one of the following.
   error was below 0.001.
 - `sweep_limit` means the sweep budget ran out.
 
+A pass is not proof. The checks can miss an error that sits in a few grid points, which is
+common for functions with kinks. For `max(x + y + z - 0.5, 0)` on 9 nodes per dimension,
+about half of 100 seeds passed at a tolerance of 1e-8 with errors above 1e-6.
+
 The best candidate is retained even when its improvement is below 10%.
 Check the fit on separate physical inputs before relying on it off the grid.
 
