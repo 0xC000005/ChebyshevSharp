@@ -30,7 +30,6 @@ public sealed class AmericanOptionRegressionMonteCarloTests
         AmericanOptionResult reference = ReferencePricer.Price(request);
         var settings = new RegressionMonteCarloSettings(
             PathCount: 12_000,
-            ExerciseSteps: 50,
             Seed: 8675309);
         var pricer = new LongstaffSchwartzAmericanOptionPricer();
 
@@ -40,9 +39,19 @@ public sealed class AmericanOptionRegressionMonteCarloTests
         Assert.True(double.IsFinite(result.StandardError));
         Assert.Equal(settings.PathCount, result.PathCount);
         Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
-        Assert.InRange(Math.Abs(result.Price - reference.Price), 0.0, 0.75);
+        Assert.InRange(Math.Abs(result.Price - reference.Price), 0.0, 3.0 * result.StandardError);
         Assert.True(result.ExercisedPathFraction > 0.0);
         Assert.True(result.ExercisedPathFraction < 1.0);
+    }
+
+    [Fact]
+    public void Longstaff_schwartz_is_never_worth_less_than_exercising_today()
+    {
+        RegressionMonteCarloResult result = new LongstaffSchwartzAmericanOptionPricer().Price(
+            AmericanOptionScenarios.StandardPut(spot: 82.0),
+            new RegressionMonteCarloSettings(PathCount: 12_000, Seed: 8675309));
+
+        Assert.True(result.Price >= 18.0);
     }
 
     [Fact]

@@ -30,24 +30,38 @@ public sealed class AmericanOptionReferencePricerTests
         Assert.InRange(Math.Abs(result.EarlyExercisePremium), 0.0, 1e-3);
     }
 
-    [Fact]
-    public void Finite_difference_and_binomial_prices_converge_for_standard_put()
+    // Exact values for exercise on 73 equally spaced dates, from a separate calculation: the
+    // Black-Scholes transition integrated against the value on a log grid, converged to five digits.
+    [Theory]
+    [InlineData(86.0, 14.46960, -0.81396, 0.03433)]
+    [InlineData(100.0, 6.08231, -0.41066, 0.02298)]
+    public void Reference_matches_an_independent_calculation(double spot, double price, double delta, double gamma)
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionResult result = Pricer.Price(AmericanOptionScenarios.StandardPut(spot));
 
-        AmericanOptionResult finiteDifference = Pricer.Price(request with
-        {
-            Engine = AmericanOptionReferenceEngine.FiniteDifference,
-            TimeSteps = 300,
-            GridPoints = 300,
-        });
-        AmericanOptionResult binomial = Pricer.Price(request with
-        {
-            Engine = AmericanOptionReferenceEngine.CoxRossRubinstein,
-            TimeSteps = 1200,
-        });
+        Assert.Equal(price, result.Price, 5e-5);
+        Assert.Equal(delta, result.Delta, 5e-5);
+        Assert.Equal(gamma, result.Gamma, 5e-5);
+    }
 
-        Assert.InRange(Math.Abs(finiteDifference.Price - binomial.Price), 0.0, 0.03);
+    [Fact]
+    public void Reference_gamma_is_reliable_beside_the_exercise_boundary()
+    {
+        AmericanOptionResult result = Pricer.Price(AmericanOptionScenarios.StandardPut(spot: 82.0));
+
+        Assert.Equal(18.00146, result.Price, 5e-5);
+        Assert.Equal(-0.94832, result.Delta, 5e-4);
+        Assert.Equal(0.02761, result.Gamma, 1e-4);
+    }
+
+    [Fact]
+    public void Reference_exercises_today_when_the_payoff_is_worth_more()
+    {
+        AmericanOptionResult result = Pricer.Price(AmericanOptionScenarios.StandardPut(spot: 80.0));
+
+        Assert.Equal(20.0, result.Price);
+        Assert.Equal(-1.0, result.Delta);
+        Assert.Equal(0.0, result.Gamma);
     }
 
     [Fact]
@@ -95,10 +109,8 @@ public sealed class AmericanOptionReferencePricerTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Pricer.Price(request with { GridPoints = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Pricer.Price(request with { SpotBump = request.Spot }));
+            Pricer.Price(request with { ExerciseSteps = 50 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             Pricer.Price(request with { Right = (VanillaOptionRight)999 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            Pricer.Price(request with { Engine = (AmericanOptionReferenceEngine)999 }));
     }
 }

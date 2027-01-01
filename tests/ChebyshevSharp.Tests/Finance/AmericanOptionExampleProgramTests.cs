@@ -15,7 +15,7 @@ public sealed class AmericanOptionExampleProgramTests
         {
             Console.SetOut(writer);
 
-            Program.Main();
+            Program.Main(["--boundary-diagnostics"]);
         }
         finally
         {
@@ -28,7 +28,6 @@ public sealed class AmericanOptionExampleProgramTests
         Assert.Contains("LSM regression:", output);
         Assert.Contains("Stanford-style LSPI:", output);
         Assert.Contains("Dynamic Chebyshev:", output);
-        Assert.Contains("Online speedup:", output);
-        Assert.Contains("Grid max abs err:", output);
+        Assert.Contains("Exercise boundary today: 81.97", output);
     }
 }

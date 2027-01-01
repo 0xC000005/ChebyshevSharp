@@ -7,30 +7,61 @@ public sealed class AmericanOptionDynamicChebyshevTests
 {
     private static readonly IAmericanOptionReferencePricer ReferencePricer = new QlNetAmericanOptionReferencePricer();
 
-    [Fact]
-    public void Dynamic_chebyshev_price_is_close_to_qlnet_reference_for_standard_put()
+    // Same independent calculation as AmericanOptionReferencePricerTests. Spot 82 is a few cents
+    // above the exercise boundary, where an integral taken across the kink loses Gamma.
+    [Theory]
+    [InlineData(82.0, 18.00146, -0.94832, 0.02761)]
+    [InlineData(86.0, 14.46960, -0.81396, 0.03433)]
+    [InlineData(100.0, 6.08231, -0.41066, 0.02298)]
+    public void Dynamic_chebyshev_matches_exact_price_and_greeks(double spot, double price, double delta, double gamma)
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
+            AmericanOptionScenarios.StandardPut(spot), new DynamicChebyshevSettings());
+
+        Assert.Equal(price, result.Price, 2e-5);
+        Assert.Equal(delta, result.Delta, 2e-5);
+        Assert.Equal(gamma, result.Gamma, 2e-5);
+    }
+
+    [Fact]
+    public void Gamma_beside_the_exercise_boundary_converges_with_nodes()
+    {
+        double[] errors = new[] { 41, 81, 121, 161 }
+            .Select(nodes => new DynamicChebyshevAmericanOptionPricer().Price(
+                AmericanOptionScenarios.StandardPut(82.0),
+                new DynamicChebyshevSettings(SpotNodeCount: nodes)))
+            .Select(result => Math.Abs(result.Gamma - 0.02761))
+            .ToArray();
+
+        Assert.True(errors[1] < 0.5 * errors[0], string.Join(", ", errors));
+        Assert.True(errors[2] < 0.5 * errors[1], string.Join(", ", errors));
+        Assert.True(errors[3] < 2e-5, string.Join(", ", errors));
+    }
+
+    [Fact]
+    public void Call_without_dividends_is_never_exercised_early()
+    {
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardCall(dividendYield: 0.0);
+
+        DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
+            request, new DynamicChebyshevSettings(SpotNodeCount: 241, SpotUpper: 500.0));
+
+        Assert.Equal(ReferencePricer.Price(request).EuropeanPrice, result.Price, 1e-4);
+    }
+
+    [Fact]
+    public void Call_with_dividends_matches_the_reference()
+    {
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardCall(dividendYield: 0.08);
+
+        DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
+            request, new DynamicChebyshevSettings());
         AmericanOptionResult reference = ReferencePricer.Price(request);
-        var settings = new DynamicChebyshevSettings(
-            ExerciseSteps: 80,
-            SpotNodeCount: 81,
-            SpotLower: 5.0,
-            SpotUpper: 250.0,
-            QuadratureOrder: 8);
-        var pricer = new DynamicChebyshevAmericanOptionPricer();
 
-        DynamicChebyshevResult result = pricer.Price(request, settings);
-
-        Assert.True(double.IsFinite(result.Price));
-        Assert.InRange(Math.Abs(result.Price - reference.Price), 0.0, 0.15);
-        Assert.InRange(result.Delta, -1.0, 0.0);
-        Assert.True(result.Gamma > 0.0);
-        Assert.True(result.BuildEvaluations > 0);
-        Assert.True(result.BuildTimeSeconds >= 0.0);
-        Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
-        Assert.Equal(settings.SpotNodeCount, result.SpotNodeCount);
-        Assert.Equal(settings.QuadratureOrder, result.QuadratureOrder);
+        Assert.True(reference.EarlyExercisePremium > 0.1);
+        Assert.Equal(reference.Price, result.Price, 1e-4);
+        Assert.Equal(reference.Delta, result.Delta, 1e-4);
+        Assert.Equal(reference.Gamma, result.Gamma, 1e-4);
     }
 
     [Fact]
@@ -41,8 +72,7 @@ public sealed class AmericanOptionDynamicChebyshevTests
             ExerciseSteps: 40,
             SpotNodeCount: 61,
             SpotLower: 5.0,
-            SpotUpper: 250.0,
-            QuadratureOrder: 8);
+            SpotUpper: 250.0);
         var pricer = new DynamicChebyshevAmericanOptionPricer();
 
         DynamicChebyshevResult first = pricer.Price(request, settings);
@@ -61,8 +91,7 @@ public sealed class AmericanOptionDynamicChebyshevTests
             ExerciseSteps: 40,
             SpotNodeCount: 61,
             SpotLower: 5.0,
-            SpotUpper: 250.0,
-            QuadratureOrder: 8);
+            SpotUpper: 250.0);
         var pricer = new DynamicChebyshevAmericanOptionPricer();
 
         DynamicChebyshevAmericanOptionModel model = pricer.Build(request, settings);
@@ -90,8 +119,7 @@ public sealed class AmericanOptionDynamicChebyshevTests
             ExerciseSteps: 30,
             SpotNodeCount: 51,
             SpotLower: 5.0,
-            SpotUpper: 250.0,
-            QuadratureOrder: 8);
+            SpotUpper: 250.0);
 
         DynamicChebyshevAmericanOptionModel model = new DynamicChebyshevAmericanOptionPricer().Build(request, settings);
         DynamicChebyshevEvaluation evaluation = model.Evaluate(220.0);
@@ -99,30 +127,6 @@ public sealed class AmericanOptionDynamicChebyshevTests
         Assert.True(double.IsFinite(evaluation.Price));
         Assert.True(evaluation.Price >= 120.0);
         Assert.InRange(evaluation.Delta, 0.0, 1.0);
-    }
-
-    [Fact]
-    public void Dynamic_chebyshev_bellman_expectation_matches_black_scholes_first_moment()
-    {
-        MethodInfo method = typeof(DynamicChebyshevAmericanOptionPricer)
-            .GetMethod("ContinuationValue", BindingFlags.Static | BindingFlags.NonPublic)!;
-        double spot = 100.0;
-        double riskFreeRate = 0.05;
-        double dividendYield = 0.02;
-        double volatility = 0.20;
-        double dt = 1.0 / 80.0;
-        double discount = Math.Exp(-riskFreeRate * dt);
-        double drift = (riskFreeRate - dividendYield - 0.5 * volatility * volatility) * dt;
-        double diffusion = volatility * Math.Sqrt(dt);
-
-        double continuation = (double)method.Invoke(
-            null,
-            [spot, drift, diffusion, discount, (Func<double, double>)(nextSpot => nextSpot)])!;
-
-        // For nextValue(S') = S', the Bellman expectation is
-        // e^{-r dt} E[S'] = S e^{-q dt} under risk-neutral GBM.
-        double expected = spot * Math.Exp(-dividendYield * dt);
-        Assert.InRange(Math.Abs(continuation - expected), 0.0, 1e-12);
     }
 
     [Fact]
@@ -142,8 +146,10 @@ public sealed class AmericanOptionDynamicChebyshevTests
             pricer.Price(request, settings with { SpotLower = 0.0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request with { Spot = 500.0 }, settings));
-        Assert.Throws<NotSupportedException>(() =>
-            pricer.Price(request, settings with { QuadratureOrder = 16 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            pricer.Price(request, settings with { QuadratureOrder = 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            pricer.Price(request with { Strike = 300.0 }, settings));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request with { Right = (VanillaOptionRight)999 }, settings));
     }
@@ -156,8 +162,7 @@ public sealed class AmericanOptionDynamicChebyshevTests
             ExerciseSteps: 20,
             SpotNodeCount: 41,
             SpotLower: 5.0,
-            SpotUpper: 250.0,
-            QuadratureOrder: 8);
+            SpotUpper: 250.0);
         DynamicChebyshevAmericanOptionModel model = new DynamicChebyshevAmericanOptionPricer().Build(request, settings);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => model.Evaluate(300.0));

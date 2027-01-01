@@ -9,12 +9,6 @@ public enum VanillaOptionRight
     Put,
 }
 
-public enum AmericanOptionReferenceEngine
-{
-    FiniteDifference,
-    CoxRossRubinstein,
-}
-
 public sealed record AmericanOptionRequest(
     DateTime ValuationDate,
     DateTime MaturityDate,
@@ -24,18 +18,16 @@ public sealed record AmericanOptionRequest(
     double RiskFreeRate,
     double DividendYield,
     double Volatility,
-    AmericanOptionReferenceEngine Engine = AmericanOptionReferenceEngine.FiniteDifference,
-    int TimeSteps = 300,
-    int GridPoints = 300,
-    double SpotBump = 0.5);
+    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
+    int TimeSteps = 1460,
+    int GridPoints = 1600);
 
 public sealed record AmericanOptionResult(
     double Price,
     double EuropeanPrice,
     double EarlyExercisePremium,
     double Delta,
-    double Gamma,
-    AmericanOptionReferenceEngine Engine);
+    double Gamma);
 
 public interface IAmericanOptionReferencePricer
 {
@@ -52,50 +44,57 @@ public sealed class QlNetAmericanOptionReferencePricer : IAmericanOptionReferenc
 
         lock (QlNetLock)
         {
-            double americanPrice = PriceAmericanOnly(request);
             double europeanPrice = PriceEuropeanOnly(request);
-            (double delta, double gamma) = ComputeSpotGreeks(request, americanPrice);
+            VanillaOption option = BuildOption(request);
+
+            // QLNet values waiting until the first scheduled date. The holder may also exercise
+            // today, so the payoff wins where it is larger, along with its own slope.
+            double continuation = option.NPV();
+            double payoff = DynamicChebyshevAmericanOptionPricer.Payoff(request, request.Spot);
+            bool exerciseNow = payoff > continuation;
+            double price = exerciseNow ? payoff : continuation;
 
             return new AmericanOptionResult(
-                Price: americanPrice,
+                Price: price,
                 EuropeanPrice: europeanPrice,
-                EarlyExercisePremium: americanPrice - europeanPrice,
-                Delta: delta,
-                Gamma: gamma,
-                Engine: request.Engine);
+                EarlyExercisePremium: price - europeanPrice,
+                Delta: exerciseNow ? DynamicChebyshevAmericanOptionPricer.PayoffDelta(request, request.Spot) : option.delta(),
+                Gamma: exerciseNow ? 0.0 : BumpedGamma(request, continuation));
         }
     }
 
-    private static (double Delta, double Gamma) ComputeSpotGreeks(
-        AmericanOptionRequest request,
-        double basePrice)
+    // QLNet's own Gamma is erratic close to the exercise boundary, so difference the value of
+    // waiting instead. That value is smooth there; the option price is not.
+    private static double BumpedGamma(AmericanOptionRequest request, double continuation)
     {
-        double bump = request.SpotBump;
-        AmericanOptionRequest downRequest = request with { Spot = request.Spot - bump };
-        AmericanOptionRequest upRequest = request with { Spot = request.Spot + bump };
-
-        double down = PriceAmericanOnly(downRequest);
-        double up = PriceAmericanOnly(upRequest);
-
-        double delta = (up - down) / (2.0 * bump);
-        double gamma = (up - 2.0 * basePrice + down) / (bump * bump);
-        return (delta, gamma);
+        const double bump = 0.5;
+        double down = BuildOption(request with { Spot = request.Spot - bump }).NPV();
+        double up = BuildOption(request with { Spot = request.Spot + bump }).NPV();
+        return (up - 2.0 * continuation + down) / (bump * bump);
     }
 
-    private static double PriceAmericanOnly(AmericanOptionRequest request)
+    private static VanillaOption BuildOption(AmericanOptionRequest request)
     {
         QDate valuationDate = ToQlDate(request.ValuationDate);
-        QDate maturityDate = ToQlDate(request.MaturityDate);
         Settings.setEvaluationDate(valuationDate);
 
-        GeneralizedBlackScholesProcess process = BuildProcess(request, valuationDate);
-        StrikedTypePayoff payoff = new PlainVanillaPayoff(ToQlOptionType(request.Right), request.Strike);
+        int daysPerStep = TotalDays(request) / request.ExerciseSteps;
+        var exerciseDates = Enumerable.Range(1, request.ExerciseSteps)
+            .Select(step => valuationDate + step * daysPerStep)
+            .ToList();
         var option = new VanillaOption(
-            payoff,
-            new AmericanExercise(valuationDate, maturityDate, payoffAtExpiry: true));
-        option.setPricingEngine(CreateAmericanEngine(request, process));
-        return option.NPV();
+            new PlainVanillaPayoff(ToQlOptionType(request.Right), request.Strike),
+            new BermudanExercise(exerciseDates));
+        option.setPricingEngine(
+            new MakeFdBlackScholesVanillaEngine(BuildProcess(request, valuationDate))
+                .withTGrid(request.TimeSteps)
+                .withXGrid(request.GridPoints)
+                .getAsPricingEngine());
+        return option;
     }
+
+    private static int TotalDays(AmericanOptionRequest request)
+        => (request.MaturityDate.Date - request.ValuationDate.Date).Days;
 
     private static double PriceEuropeanOnly(AmericanOptionRequest request)
     {
@@ -108,26 +107,6 @@ public sealed class QlNetAmericanOptionReferencePricer : IAmericanOptionReferenc
         var option = new VanillaOption(payoff, new EuropeanExercise(maturityDate));
         option.setPricingEngine(new AnalyticEuropeanEngine(process));
         return option.NPV();
-    }
-
-    private static IPricingEngine CreateAmericanEngine(
-        AmericanOptionRequest request,
-        GeneralizedBlackScholesProcess process)
-    {
-        return request.Engine switch
-        {
-            AmericanOptionReferenceEngine.FiniteDifference =>
-                new MakeFdBlackScholesVanillaEngine(process)
-                    .withTGrid(request.TimeSteps)
-                    .withXGrid(request.GridPoints)
-                    .withDampingSteps(0)
-                    .getAsPricingEngine(),
-
-            AmericanOptionReferenceEngine.CoxRossRubinstein =>
-                new BinomialVanillaEngine<CoxRossRubinstein>(process, request.TimeSteps),
-
-            _ => throw new ArgumentOutOfRangeException(nameof(request), "Unsupported reference engine."),
-        };
     }
 
     private static GeneralizedBlackScholesProcess BuildProcess(
@@ -200,9 +179,11 @@ public sealed class QlNetAmericanOptionReferencePricer : IAmericanOptionReferenc
             throw new ArgumentOutOfRangeException(nameof(request), "Grid points must be positive.");
         }
 
-        if (!double.IsFinite(request.SpotBump) || request.SpotBump <= 0.0 || request.SpotBump >= request.Spot)
+        if (request.ExerciseSteps <= 0 || TotalDays(request) % request.ExerciseSteps != 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(request), "Spot bump must be finite, positive, and smaller than spot.");
+            throw new ArgumentOutOfRangeException(
+                nameof(request),
+                "Exercise steps must divide the option's life into whole days.");
         }
     }
 
@@ -212,6 +193,9 @@ public sealed class QlNetAmericanOptionReferencePricer : IAmericanOptionReferenc
 
 public static class AmericanOptionScenarios
 {
+    /// <summary>Exercise every five days over one year. Every method on the page prices this contract.</summary>
+    public const int ExerciseSteps = 73;
+
     public static AmericanOptionRequest StandardPut(
         double spot = 100.0,
         double strike = 100.0,

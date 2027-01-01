@@ -189,8 +189,8 @@ steps; only the values on them change as time-to-maturity changes.
 ends (Runge's phenomenon); Chebyshev nodes cluster toward the endpoints and tame this (their Lebesgue
 constant grows only logarithmically). For a function analytic in a Bernstein ellipse, the interpolation
 error then decays *geometrically*, $O(\rho^{-n})$, where $\rho$ measures the distance to the nearest
-singularity — spectral accuracy. A handful of well-placed nodes can match a fine grid, which is why the
-case study resolves the continuation value with $81$ nodes. Because the representation is a polynomial,
+singularity — spectral accuracy. In the case study, $161$ nodes resolve the continuation value to five
+digits. Because the representation is a polynomial,
 $\Delta$ and $\Gamma$ are available analytically at any spot, with no re-differencing.
 
 **Two node sets in two dimensions.** A persistent ambiguity is worth settling before anything else:
@@ -198,10 +198,10 @@ there are two distinct grids, in two distinct roles.
 
 | Node set | Dimension | Role |
 | --- | --- | --- |
-| Chebyshev nodes ($\sim 81$) | state / spot $S$ | collocation points that *build* the interpolant $C_i(S)$ |
-| Gauss–Hermite nodes ($\sim 8$) | shock $Z$ | quadrature points that *evaluate the expectation* at one Chebyshev node |
+| Chebyshev nodes ($161$ in the case study) | state / spot $S$ | collocation points that *build* the interpolant $C_i(S)$ |
+| Quadrature nodes ($32$ on each side of the kink) | shock $Z$ | quadrature points that *evaluate the expectation* at one Chebyshev node |
 
-The per-step work is an outer loop over Chebyshev nodes and an inner loop over Gauss–Hermite nodes.
+The per-step work is an outer loop over Chebyshev nodes and an inner loop over quadrature nodes.
 
 #### The compute-once transition kernel
 
@@ -232,7 +232,7 @@ as at step $1\to2$. $\Gamma$ encodes only dynamics and grid, so one matrix serve
 Multi-factor models such as Heston use the same construction on a tensor Chebyshev grid, with the
 scalar node $S_j$ replaced by a multi-index node; the reuse argument is unchanged.
 
-*Why it is cheap.* The expensive work — filling the $n\times n$ matrix, roughly $n^2$ Gauss–Hermite
+*Why it is cheap.* The expensive work — filling the $n\times n$ matrix, roughly $n^2$
 quadratures against the known density — happens once; it is the only place the model is touched. Each
 online step is then $Q_{\text{hold}}=\Gamma c$ (a dense $O(n^2)$ matrix–vector product), the exercise
 decision $V=\max(h,Q_{\text{hold}})$ ($O(n)$, pointwise), and a transform back to coefficients for the
@@ -261,8 +261,8 @@ always exists.
 > **Scope.** The precomputed-$\Gamma$ offline/online split above is the algorithm of Glau, Mahlstedt &
 > Pötz (2019). ChebyshevSharp's case study implements the same underlying idea — Chebyshev interpolation
 > of the continuation value in a backward recursion with the $\max$ applied exactly — using the more
-> direct variant: it Gauss–Hermite-quadratures $V_{i+1}$ (the full value, including the $\max$) at the
-> mapped next-spots every step rather than precomputing a $\Gamma$ of basis-polynomial moments. The
+> direct variant: it integrates $V_{i+1}$ (the full value, including the $\max$) at every step, with a
+> separate quadrature rule on each side of the exercise boundary, rather than precomputing a $\Gamma$ of basis-polynomial moments. The
 > derivation explains why the kernel form is the efficient target; it is not a claim that the library
 > currently builds $\Gamma$.
 
@@ -307,7 +307,7 @@ at opposite extremes of that single idea, and both require a known transition la
 | Convergence | algebraic, $O(h^p)$ — each halving of the spacing buys a fixed factor $2^{-p}$ | spectral, $O(\rho^{-n})$ for smooth functions |
 | Form discretised | differential (PDE), needs a per-step solve | integral (expectation), a per-step matrix–vector product |
 | Greeks | re-difference the grid | analytic from the polynomial |
-| Node count (this problem) | hundreds ($300$) | tens ($81$) |
+| Node count (this problem) | $1{,}600$ spot points, $1{,}460$ time steps | $161$ nodes, $73$ exercise dates |
 | Robust to kinks | yes | no — needs smoothness, hence the smooth/non-smooth split |
 
 The objection that collocation is "just a simplified finite-difference grid" inverts the relationship:
@@ -342,10 +342,10 @@ A decision rule on three axes follows directly:
 
 The empirical payoff lives in the
 [American Option Dynamic Chebyshev Case Study](american-option-dynamic-chebyshev.md), which prices a
-one-dimensional American put and reports, on the same problem, a QLNet finite-difference oracle
-($6.088238$), Longstaff–Schwartz ($6.080847$), an LSPI reinforcement-learning baseline ($5.745344$), and
-the Dynamic Chebyshev solver ($6.083607$, within $0.004631$ of the oracle), the last evaluating price,
-$\Delta$, and $\Gamma$ online in microseconds after an $81$-node, $80$-step build. That evidence covers
+one-dimensional put with 73 exercise dates and reports, on the same contract, a QLNet finite-difference
+reference ($6.0823$), Longstaff–Schwartz ($6.1415$, standard error $0.066$), an LSPI reinforcement-learning
+baseline ($5.8510$), and the Dynamic Chebyshev solver ($6.0823$), the last evaluating price, $\Delta$, and
+$\Gamma$ in microseconds after a $161$-node build. That evidence covers
 the regime where this page's argument is sharpest — known model, one dimension, smooth continuation. The
 neural-network row and the high-dimensional cells above are reasoned from the methods' structure rather
 than measured here; ChebyshevSharp has no neural implementation, and the dimensional-scaling claims for

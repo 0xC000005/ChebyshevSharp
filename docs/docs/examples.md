@@ -341,10 +341,10 @@ solver:
 dotnet run --project examples/AmericanOptionDynamicChebyshev/AmericanOptionDynamicChebyshev.csproj
 ```
 
-The example is intentionally small and auditable. Its main lesson is to keep
-the exercise decision exact and approximate the smoother continuation value
-with Chebyshev interpolation. The output reports price, Delta, Gamma, build
-cost, online evaluation speed, and spot-grid errors against the QLNet reference.
+Its main lesson is to keep the exercise decision exact, interpolate the smoother
+value of waiting, and split each integral at the exercise boundary. Every method
+prices the same exercise dates. The output reports price, Delta, Gamma, build
+cost and query time.
 
 For the full narrative, see the
 [American Option Dynamic Chebyshev Case Study](american-option-dynamic-chebyshev.md).

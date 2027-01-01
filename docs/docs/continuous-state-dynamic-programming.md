@@ -192,7 +192,8 @@ V_i(S)=\max(h(S), C_i(S)).
 $$
 
 The case study keeps the stopping decision exact and applies Chebyshev
-interpolation to the continuation function. See
+interpolation to the continuation function. It also splits each expectation at
+the exercise boundary, where the next value function has a kink. See
 [American Option Dynamic Chebyshev Case Study](american-option-dynamic-chebyshev.md)
 for the full baseline comparison against QLNet, Longstaff-Schwartz regression,
 and LSPI.
