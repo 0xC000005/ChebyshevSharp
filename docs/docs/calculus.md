@@ -33,7 +33,7 @@ ChebyshevApproximation partial = cheb.IntegrateOut((0, 90.0, 110.0), (1, 0.15, 0
 `Integrate` returns a number. `IntegrateOut` returns a model of the same class over the
 remaining dimensions, so at least one dimension must stay. All four classes have both methods.
 
-**How it works:** Integration is performed as a tensor contraction — the tensor of function values is contracted along the integrated dimensions with the Fejer-1 quadrature weight vector. The weights are computed from the Chebyshev coefficients via DCT-III. For sub-interval integration, modified weights are computed that account for the restricted bounds.
+**How it works:** Integration is performed as a tensor contraction — the tensor of function values is contracted along the integrated dimensions with the Fejer-1 quadrature weight vector. The weights come from a DCT-III. To integrate over part of a domain, the interpolant is evaluated at Fejer nodes inside that part.
 
 On the reference interval, the implementation uses Chebyshev moments
 
@@ -45,27 +45,17 @@ m_k = \int_{-1}^{1} T_k(t)\,dt =
 \end{cases}
 $$
 
-Fejer-1 weights are then the DCT-III of these moments, reversed into ChebyshevSharp's ascending node order. For sub-intervals $[t_{\mathrm{lo}}, t_{\mathrm{hi}}]$, the moments become
+Fejer-1 weights are then the DCT-III of these moments, reversed into ChebyshevSharp's ascending node order.
+
+Over part of the domain, $[x_{\mathrm{lo}}, x_{\mathrm{hi}}]$, the same rule is applied to $n$ nodes $y_j$ inside that part. With $\ell_i$ the Lagrange polynomial of grid node $i$, the weight of its value is
 
 $$
-m_0 = t_{\mathrm{hi}} - t_{\mathrm{lo}}, \qquad
-m_1 = \frac{t_{\mathrm{hi}}^2 - t_{\mathrm{lo}}^2}{2},
-$$
-
-and for $k \ge 2$:
-
-$$
-m_k = \frac{1}{2}\left[
-\frac{T_{k+1}(t_{\mathrm{hi}})-T_{k+1}(t_{\mathrm{lo}})}{k+1}
--
-\frac{T_{k-1}(t_{\mathrm{hi}})-T_{k-1}(t_{\mathrm{lo}})}{k-1}
-\right].
+\frac{x_{\mathrm{hi}} - x_{\mathrm{lo}}}{2} \sum_{j} w_j\, \ell_i(y_j).
 $$
 
 **Accuracy:** Since Fejer-1 weights integrate degree $n-1$ polynomials exactly,
-the quadrature is exact for the represented dense interpolant on full-domain
-intervals, up to floating-point rounding. Sub-interval integration uses modified
-Chebyshev moments for the requested interval. For splines, each piece is clipped
+the quadrature is exact for the represented dense interpolant over the whole
+domain or part of it, up to floating-point rounding. For splines, each piece is clipped
 and integrated separately. For sliders and TT objects, integration is exact for
 the represented slider or TT approximation, not for any coupling or rank error
 that the approximation did not capture.
@@ -110,8 +100,8 @@ exact zeros when everything cancels up to rounding, so the result has no roots. 
 be detected for the difference of two nearly equal models, or for a function that cancels
 by itself, where only noise is left. Check the size before you look for roots.
 
-For `ChebyshevSpline`, roots are found per-piece and merged with deduplication
-near knot boundaries. A knot where adjacent pieces have opposite signs is also
+For `ChebyshevSpline`, roots are found per piece. A root at a knot, found by both
+pieces, is reported once. A knot where adjacent pieces have opposite signs is also
 reported as a zero crossing, matching the piecewise rootfinding convention used
 by Chebfun. See [Piecewise Chebyshev Interpolation](spline.md) for details.
 

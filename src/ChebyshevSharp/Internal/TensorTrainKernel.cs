@@ -388,10 +388,10 @@ internal static class TensorTrainKernel
             AddRandomPoints(verification);
         }
 
-        double CheckError(TtCore[] candidate, List<int[]> points, out int[] worst)
+        double CheckError(TtCore[] candidate, IEnumerable<int[]> points, out int[] worst)
         {
             double refNorm = 0, errNorm = 0, largest = -1;
-            worst = points[0];
+            worst = [];
             foreach (var point in points)
             {
                 double exact = EvalFunc(point);
@@ -425,14 +425,24 @@ internal static class TensorTrainKernel
             {
                 if (last || verification.Count == 0 || CheckError(bestCores, verification, out _) < tol)
                 {
-                    reason = "tolerance";
-                    return true;
+                    // The fit can still miss a value that an earlier sweep sampled.
+                    double sampledError = CheckError(bestCores, cache.Keys.Select(key => key.Values), out int[] worst);
+                    if (last || sampledError < tol)
+                    {
+                        reason = sampledError < tol ? "tolerance" : "verification_failed";
+                        return true;
+                    }
+                    bestError = sampledError;
+                    selection.Add(worst);
                 }
-                // The comparison points missed an error. Add the ones that show it and go on.
-                selection.AddRange(verification);
-                verification.Clear();
-                AddRandomPoints(verification);
-                bestError = CheckError(bestCores, selection, out _);
+                else
+                {
+                    // The comparison points missed an error. Add the ones that show it and go on.
+                    selection.AddRange(verification);
+                    verification.Clear();
+                    AddRandomPoints(verification);
+                    bestError = CheckError(bestCores, selection, out _);
+                }
                 staleChecks = 0;
             }
             else if (staleChecks >= 3 && bestError < 1e-3)

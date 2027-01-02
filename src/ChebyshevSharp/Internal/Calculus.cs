@@ -39,65 +39,30 @@ internal static class Calculus
     }
 
     /// <summary>
-    /// Compute quadrature weights for a sub-interval [tLo, tHi] within [-1, 1].
-    /// </summary>
-    internal static double[] ComputeSubIntervalWeights(int n, double tLo, double tHi)
-    {
-        // Compute T_k(tLo) and T_k(tHi) via recurrence
-        double[] tLoArr = new double[n + 1];
-        double[] tHiArr = new double[n + 1];
-        tLoArr[0] = 1.0; tLoArr[1] = tLo;
-        tHiArr[0] = 1.0; tHiArr[1] = tHi;
-        for (int k = 2; k <= n; k++)
-        {
-            tLoArr[k] = 2.0 * tLo * tLoArr[k - 1] - tLoArr[k - 2];
-            tHiArr[k] = 2.0 * tHi * tHiArr[k - 1] - tHiArr[k - 2];
-        }
-
-        // Sub-interval moments
-        double[] moments = new double[n];
-        moments[0] = tHi - tLo;
-        if (n > 1)
-            moments[1] = (tHi * tHi - tLo * tLo) / 2.0;
-        for (int k = 2; k < n; k++)
-        {
-            moments[k] = 0.5 * (
-                (tHiArr[k + 1] - tLoArr[k + 1]) / (k + 1)
-                - (tHiArr[k - 1] - tLoArr[k - 1]) / (k - 1)
-            );
-        }
-
-        // DCT-III -> weights (descending), then reverse
-        double[] weightsDesc = new double[n];
-        for (int j = 0; j < n; j++)
-        {
-            double sum = moments[0];
-            for (int k = 1; k < n; k++)
-                sum += 2.0 * moments[k] * Math.Cos(Math.PI * k * (2 * j + 1) / (2.0 * n));
-            weightsDesc[j] = sum / n;
-        }
-
-        double[] weights = new double[n];
-        for (int i = 0; i < n; i++)
-            weights[i] = weightsDesc[n - 1 - i];
-
-        return weights;
-    }
-
-    /// <summary>
     /// Weights that integrate values on <paramref name="n"/> nodes of <paramref name="domain"/>
     /// over <paramref name="range"/>, or over the whole domain when it is null.
     /// </summary>
     internal static double[] IntegrationWeights(int n, double[] domain, (double Lo, double Hi)? range)
     {
-        double a = domain[0], b = domain[1];
-        double[] weights = range is var (lo, hi)
-            ? ComputeSubIntervalWeights(n, 2.0 * (lo - a) / (b - a) - 1.0, 2.0 * (hi - a) / (b - a) - 1.0)
-            : ComputeFejer1Weights(n);
-        double scale = (b - a) / 2.0;
-        for (int i = 0; i < n; i++)
-            weights[i] *= scale;
-        return weights;
+        var (lo, hi) = range ?? (domain[0], domain[1]);
+        double[] weights = ComputeFejer1Weights(n);
+        for (int j = 0; j < n; j++)
+            weights[j] *= (hi - lo) / 2.0;
+        if (range is null) return weights;
+
+        // Evaluate the interpolant at n nodes inside the range. That is exact for its degree,
+        // and keeps the digits of a range much smaller than the domain.
+        double[] nodes = BarycentricKernel.MakeNodesForDim(domain[0], domain[1], n);
+        double[] barycentric = BarycentricKernel.RootWeights(nodes);
+        double[] points = BarycentricKernel.MakeNodesForDim(lo, hi, n);
+        var result = new double[n];
+        for (int j = 0; j < n; j++)
+        {
+            var (exact, basis) = BarycentricKernel.InterpolationBasis(points[j], nodes, barycentric);
+            for (int i = 0; i < n; i++)
+                result[i] += weights[j] * (basis is null ? (i == exact ? 1.0 : 0.0) : basis[i]);
+        }
+        return result;
     }
 
     /// <summary>

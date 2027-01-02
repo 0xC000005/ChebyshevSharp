@@ -193,15 +193,17 @@ internal static class AdaptiveBuild
         }
 
         // Nested roots can alias the same mode, and a product of modes can vanish
-        // on every single axis. Check two points of a golden-ratio
-        // sequence as well. No two coordinates of a point are equal.
+        // on every single axis. Check two more points. Their coordinates come from square
+        // roots of different primes, so that no simple combination of them is zero.
+        double[] shares = Enumerable.Range(2, 10_000).Where(p => Enumerable.Range(2, p - 2).All(q => p % q != 0))
+            .Take(2 * current.Length).Select(p => Math.Sqrt(p) % 1).ToArray();
         for (int index = 0; index < 2 && perDim.Max() <= approx.ErrorThreshold; index++)
         {
-            int first = index * current.Length + 1;
+            // On a very narrow domain the point can round to an endpoint.
             var probe = approx.DomainStorage.Select((b, d) =>
             {
-                double t = (first + d) * 0.6180339887498949 % 1;
-                return (1 - t) * b[0] + t * b[1];
+                double t = shares[index * current.Length + d];
+                return Math.Clamp((1 - t) * b[0] + t * b[1], Math.BitIncrement(b[0]), Math.BitDecrement(b[1]));
             }).ToArray();
             double diff = Residual(probe, approx.EvaluateGrid([probe], progress)[0]);
             evaluations = checked(evaluations + 1);

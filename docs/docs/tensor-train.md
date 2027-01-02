@@ -150,21 +150,25 @@ that meets the tolerance. If it fails there, those points join the first set,
 fibers. These checks need at most 64 extra function calls, plus 32 for each
 rejected fit.
 
+A fit that passes is then compared with every value sampled so far, which needs
+no new calls. If it disagrees, the point with the largest error joins the first
+set and the sweeps go on.
+
 Inspect `tt.CrossDiagnostics` after a cross build. The residual is the L2 norm of the error
 divided by the L2 norm of the function on the check set, or the absolute L2
 error when that denominator is zero. It measures the selected value cores
 before the coefficient transform. The stop reason is one of the following.
 
 - `tolerance` means all applicable grid checks passed.
-- `verification_failed` means the second sample rejected an apparent success and
-  no sweeps were left.
+- `verification_failed` means the second sample or the values sampled by the sweeps
+  rejected an apparent success and no sweeps were left.
 - `stagnation` means three checks without a 10% improvement while the best
   error was below 0.001.
 - `sweep_limit` means the sweep budget ran out.
 
 A pass is not proof. The checks can miss an error that sits in a few grid points, which is
 common for functions with kinks. For `max(x + y + z - 0.5, 0)` on 9 nodes per dimension,
-about half of 100 seeds passed at a tolerance of 1e-8 with errors above 1e-6.
+33 of 100 seeds passed at a tolerance of 1e-8 with errors above 1e-6.
 
 The best candidate is retained even when its improvement is below 10%.
 Check the fit on separate physical inputs before relying on it off the grid.
@@ -398,7 +402,7 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `MaxRank` | Maximum TT rank specified at construction |
 | `TtRanks` | Actual TT ranks $[1, r_1, \ldots, r_{d-1}, 1]$ after build |
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
-| `TotalBuildEvals` | Number of function evaluations used during build |
+| `TotalBuildEvals` | Number of function evaluations used during build. After `WithAutoOrder()`, those of all its builds |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
 | `BuildWarning` | Warning when the build misses tolerance |
 | `DimOrder` | Which of your dimensions each stored core holds. It changes after `Reorder()` or `WithAutoOrder()` |

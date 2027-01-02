@@ -85,7 +85,7 @@ BellmanAction[] allocations =
 ];
 ```
 
-The terminal utility is \(U(W)=\sqrt{W}\). At each step, the action value is the
+The terminal utility is $U(W)=\sqrt{W}$. At each step, the action value is the
 expected next-step value under a two-state return model:
 
 $$
@@ -137,8 +137,8 @@ BellmanAction[] savingsRates =
 ];
 ```
 
-With production \(y=k^\alpha\), consumption \(c=(1-s)y\), and next capital
-\(k'=\epsilon sy\), the action-value function is:
+With production $y=k^\alpha$, consumption $c=(1-s)y$, and next capital
+$k'=\epsilon sy$, the action-value function is:
 
 $$
 Q_i(k,s)
@@ -166,7 +166,8 @@ same Chebyshev Bellman API is not tied to option exercise.
 ## Choose the State Range
 
 The range must cover the states your transitions can reach, not only the states you want
-to query. Outside the range, `nextValue` returns the value at the nearest edge. Every
+to query. Outside the range, `nextValue` returns the value at the nearest edge. Only at the
+last step is it your terminal function, which receives the state unchanged. Every
 state beyond that edge then looks equally good. `model.ClampedLookups` counts how often
 this happened while solving. A count above zero is a reason to check the answers, not
 proof that they are wrong.
@@ -182,7 +183,7 @@ function, and a single polynomial spreads that error over the whole range. This 
 fourth decimal, even at wealth 50. Adding nodes helps only slowly.
 
 If you know how the value behaves beyond the range, continue it there inside
-`ActionValue`. In the allocation example, continuing it in proportion to \(\sqrt{W}\)
+`ActionValue`. In the allocation example, continuing it in proportion to $\sqrt{W}$
 makes the same 61 nodes accurate to about `1e-8`. Otherwise, extend the range well beyond
 the states you query and check that the answers stop changing when you widen it again.
 

@@ -1582,59 +1582,31 @@ public class ChebyshevSpline
 
         ChebyshevSpline sliced = sliceParams.Length > 0 ? Slice(sliceParams) : this;
 
-        // Find roots in each piece
-        var allRoots = new List<double>();
-        foreach (var piece in sliced.Pieces)
+        var roots = sliced.Pieces.Select(piece => Calculus.Roots1D(piece!).ToList()).ToArray();
+        double[] knots = sliced._knots.FirstOrDefault() ?? [];
+        for (int i = 0; i < knots.Length; i++)
         {
-            double[] pieceRoots = Calculus.Roots1D(piece!);
-            allRoots.AddRange(pieceRoots);
+            double knot = knots[i];
+            var (left, right) = (sliced.Pieces[i]!, sliced.Pieces[i + 1]!);
+            int product = SignAt(left, knot) * SignAt(right, knot);
+            if (product > 0) continue;  // No root at the knot, so roots close to it are separate crossings.
+
+            // Both pieces can find the root at the knot. Report it once.
+            int found = roots[i].RemoveAll(x => knot - x <= 1e-10 * Width(left))
+                + roots[i + 1].RemoveAll(x => x - knot <= 1e-10 * Width(right));
+            if (found > 0 || product < 0) roots[i].Add(knot);
         }
+        return roots.SelectMany(x => x).ToArray();
 
-        AddKnotJumpRoots(sliced, allRoots);
-
-        if (allRoots.Count == 0)
-            return Array.Empty<double>();
-
-        allRoots.Sort();
-
-        // Deduplicate near knot boundaries
-        if (allRoots.Count > 1)
-        {
-            double domainScale = Math.Abs(_domain[targetDim][1] - _domain[targetDim][0]);
-            var deduped = new List<double> { allRoots[0] };
-            for (int i = 1; i < allRoots.Count; i++)
-            {
-                if (allRoots[i] - allRoots[i - 1] > 1e-10 * domainScale)
-                    deduped.Add(allRoots[i]);
-            }
-            return deduped.ToArray();
-        }
-
-        return allRoots.ToArray();
+        static double Width(ChebyshevApproximation piece) => piece.DomainStorage[0][1] - piece.DomainStorage[0][0];
     }
 
-    private static void AddKnotJumpRoots(ChebyshevSpline sliced, List<double> roots)
+    /// <summary>Sign of a one-dimensional piece at a point, or 0 if the value is only rounding error.</summary>
+    private static int SignAt(ChebyshevApproximation piece, double x)
     {
-        if (sliced._knots.Length == 0 || sliced._knots[0].Length == 0)
-            return;
-
-        for (int i = 0; i < sliced._knots[0].Length; i++)
-        {
-            double knot = sliced._knots[0][i];
-            var leftPiece = sliced.Pieces[i]!;
-            var rightPiece = sliced.Pieces[i + 1]!;
-            double leftLimit = leftPiece.Eval(new[] { knot });
-            double rightLimit = rightPiece.Eval(new[] { knot });
-
-            if (IsZeroCrossingAtJump(leftLimit, rightLimit))
-                roots.Add(knot);
-        }
-    }
-
-    private static bool IsZeroCrossingAtJump(double leftLimit, double rightLimit)
-    {
-        return leftLimit < 0.0 && rightLimit > 0.0
-            || leftLimit > 0.0 && rightLimit < 0.0;
+        double value = piece.Eval([x]);
+        double noise = 1e-13 * BarycentricKernel.ChebyshevCoefficients1D(piece.TensorValuesStorage!).Sum(Math.Abs);
+        return Math.Abs(value) <= noise ? 0 : Math.Sign(value);
     }
 
     /// <summary>
@@ -1709,21 +1681,8 @@ public class ChebyshevSpline
     {
         ArgumentNullException.ThrowIfNull(other);
 
-        // Check base compatibility for the first piece as proxy
         if (NumDimensions != other.NumDimensions)
             throw new ArgumentException($"Dimension mismatch: {NumDimensions} vs {other.NumDimensions}");
-        if (!_nNodes.SequenceEqual(other._nNodes))
-            throw new ArgumentException(
-                $"Node count mismatch: [{string.Join(", ", _nNodes)}] vs [{string.Join(", ", other._nNodes)}]");
-        for (int d = 0; d < NumDimensions; d++)
-        {
-            if (!Algebra.SameInterval(_domain[d], other._domain[d]))
-                throw new ArgumentException($"Domain mismatch at dim {d}");
-        }
-        if (MaxDerivativeOrder != other.MaxDerivativeOrder)
-            throw new ArgumentException(
-                $"max_derivative_order mismatch: {MaxDerivativeOrder} vs {other.MaxDerivativeOrder}");
-
         if (!Built) throw new InvalidOperationException("Left operand is not built.");
         if (!other.Built) throw new InvalidOperationException("Right operand is not built.");
 
@@ -1739,15 +1698,10 @@ public class ChebyshevSpline
         if (Pieces.Length != other.Pieces.Length)
             throw new ArgumentException(
                 $"Piece count mismatch: {Pieces.Length} vs {other.Pieces.Length}");
+        // The ends may differ by rounding. Compare every piece, because a difference
+        // that is small for the domain can be large for a short piece.
         for (int i = 0; i < Pieces.Length; i++)
-        {
-            var leftNodes = Pieces[i]!.NNodesStorage;
-            var rightNodes = other.Pieces[i]!.NNodesStorage;
-            if (!leftNodes.SequenceEqual(rightNodes))
-                throw new ArgumentException(
-                    $"Piece {i} node count mismatch: " +
-                    $"[{string.Join(", ", leftNodes)}] vs [{string.Join(", ", rightNodes)}]");
-        }
+            Algebra.CheckCompatible(Pieces[i]!, other.Pieces[i]!);
     }
 
     /// <summary>Add two splines with the same grid and knots.</summary>

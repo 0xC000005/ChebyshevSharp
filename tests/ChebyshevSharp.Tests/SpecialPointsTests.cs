@@ -159,7 +159,7 @@ public class NestedNNodesTests
         var b = BuildNested1D(11, 15);
 
         var ex = Assert.Throws<ArgumentException>(() => _ = a + b);
-        Assert.Contains("piece", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("node count", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("node", ex.Message, StringComparison.OrdinalIgnoreCase);
     }
 

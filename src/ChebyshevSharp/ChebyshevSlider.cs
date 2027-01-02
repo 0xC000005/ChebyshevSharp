@@ -400,8 +400,9 @@ public class ChebyshevSlider
         }
         else
         {
-            // Eq 7.5: f(x) ≈ v + Σ [s_i(x_i) - v]
-            double result = PivotValue;
+            // Eq 7.5: f(x) ≈ v + Σ [s_i(x_i) - v]. Start from the first slide instead of v,
+            // so that a single slide keeps small values beside a large v.
+            double result = 0;
             for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
             {
                 var group = _partition[slideIdx];
@@ -413,7 +414,7 @@ public class ChebyshevSlider
                     // subDeriv[i] already 0
                 }
                 double slideVal = Slides[slideIdx].Eval(subPoint, subDeriv);
-                result += slideVal - PivotValue;
+                result += slideIdx == 0 ? slideVal : slideVal - PivotValue;
             }
             return result;
         }
