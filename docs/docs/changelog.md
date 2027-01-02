@@ -19,8 +19,8 @@ how-to guides, and API reference.
 ### Fixed
 
 - **TT-Cross could report success with a fit that disagreed with a value it had already sampled.**
-  On an 11 × 2 × 3 grid, one build sampled all 66 values and still returned 0 where the function is
-  1. A fit that meets the tolerance is now compared with every sampled value, without new calls to
+  On an 11 × 2 × 3 grid, one build sampled all 66 values and still returned 0 where the function
+  is 1. A fit that meets the tolerance is now compared with every sampled value, without new calls to
   your function. If it disagrees, the sweeps go on from the worst point, or `BuildWarning` says that
   the tolerance was not met. Some builds need more sweeps and calls than before.
   A wrong fit can still pass: for a function with a kink, 33 of 100 seeds did, down from 51.
