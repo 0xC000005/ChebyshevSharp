@@ -167,25 +167,29 @@ Console.WriteLine($"{rms:F4}");                             // 0.0140
 Console.WriteLine($"{model.Eval([100, 0.2], [1, 0]):F4}");  // 0.5994, the exact delta is 0.5987
 ```
 
+The error figures below are RMS errors for `exp((x + y - z) / 2)` with each input
+between -3 and 3. Each case was run with five sets of random samples.
+
 - **Number of samples.** In `d` dimensions, degree `p` has `(p + d)! / (p! d!)`
-  terms: 28 here. Use at least three times as many samples. With fewer samples
-  than terms you get an error.
+  terms: 28 in the option example. Use at least three times as many samples. With fewer samples
+  than terms you get an error. A fit with about 1,000 terms takes several seconds.
 - **Check with rows you left out.** The error on the rows used for the fit is
-  too low. In five tests with 88 samples and 84 terms it was about 0.005 or less,
-  while the true error was 0.4 to 1.6.
-- **Correlated inputs.** The model is only good near the samples. We fitted
-  three normal inputs, cut off at three standard deviations, with 400 samples.
-  With correlation 0.99 and degree 4, the error was 0.03 near the samples and
-  over 200 on the whole domain. The left-out rows did not show this, because
-  they lie near the other samples. `Integrate()`, `SobolIndices()`, `Minimize()`
-  and `Maximize()` use the whole domain, so do not trust them in this case.
+  too low. With 88 uniform samples and the 84 terms of degree 6 it was about 0.002
+  or less, while the true error was 0.18 to 0.35.
+- **Correlated inputs.** The model is only good near the samples. We drew 400
+  samples from normal inputs with correlation 0.99, cut off at -3 and 3. At degree 4
+  the error was 0.002 near the samples and 10 to 16 over the whole domain. Rows you
+  leave out do not show this, because they lie near the other samples. `Integrate()`,
+  `SobolIndices()`, `Minimize()` and `Maximize()` use the whole domain, so do not
+  trust them in this case.
 - **Read `BuildWarning`.** It is set when the condition number of the fit is
-  above 500. No warning does not mean the whole domain is fine. Without any
-  correlation, normal inputs still gather in the middle: at degree 3 there was
-  no warning, and the error was 0.2 near the samples and 0.9 over the domain.
+  above 500. No warning does not mean the whole domain is fine. With correlation 0.5
+  and degree 3 there was no warning, and the error was up to 0.07 near the samples
+  and about 2 over the domain. Normal inputs without any correlation gather in the
+  middle too: up to 0.17 and about 2, also without a warning.
   A `.json` file keeps the warning, a `.pcb` file does not.
-- **If you can choose the points, use `Nodes()` and `FromValues()`.** In this
-  example a grid of 25 points is about as accurate as the 400 samples.
+- **If you can choose the points, use `Nodes()` and `FromValues()`.** In the
+  option example a grid of 25 points is about as accurate as the 400 samples.
 
 ## Indexing Convention
 
