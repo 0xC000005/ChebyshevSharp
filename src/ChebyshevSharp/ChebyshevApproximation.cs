@@ -921,14 +921,21 @@ public class ChebyshevApproximation
         var axes = domain.Select((d, i) => BarycentricKernel.MakeNodesForDim(d[0], d[1], nNodes[i])).ToArray();
         double[][] rows = SampledFunction.EvaluateOutputs(
             function, SampledFunction.GridPoints(axes), nWorkers, RunningTotal.Of(progress));
-        return Enumerable.Range(0, rows[0].Length)
-            .Select(j => FromValues(Array.ConvertAll(rows, row => row[j]), domain, nNodes, maxDerivativeOrder))
-            .ToArray();
+
+        double[] Output(int j) => Array.ConvertAll(rows, row => row[j]);
+        var models = new ChebyshevApproximation[rows[0].Length];
+        models[0] = FromValues(Output(0), domain, nNodes, maxDerivativeOrder);
+        for (int j = 1; j < models.Length; j++)
+        {
+            models[j] = FromGrid(models[0], Output(j));
+            models[j]._constructorType = models[0]._constructorType;
+        }
+        return models;
     }
 
     /// <summary>
-    /// Create a new instance sharing grid data from source with new tensor values.
-    /// Internal factory for arithmetic operators.
+    /// Create a new instance with new tensor values. It shares the nodes, weights and
+    /// differentiation matrices of the source, which nothing changes in place.
     /// </summary>
     internal static ChebyshevApproximation FromGrid(ChebyshevApproximation source, double[] tensorValues)
     {
@@ -938,9 +945,9 @@ public class ChebyshevApproximation
             _domain = source._domain.Select(d => (double[])d.Clone()).ToArray(),
             _nNodes = (int[])source._nNodes.Clone(),
             MaxDerivativeOrder = source.MaxDerivativeOrder,
-            _nodeArrays = Internal.CloneHelpers.DeepCopy(source._nodeArrays)!,
-            _weights = Internal.CloneHelpers.DeepCopy(source._weights),
-            _diffMatrices = Internal.CloneHelpers.DeepCopy(source._diffMatrices),
+            _nodeArrays = source._nodeArrays,
+            _weights = source._weights,
+            _diffMatrices = source._diffMatrices,
             _tensorValues = tensorValues,
             BuildTime = 0.0,
             NEvaluations = 0,

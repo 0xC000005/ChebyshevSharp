@@ -119,7 +119,7 @@ internal sealed class SampledFunction
                     (expected == 0 ? "." : $" and {expected} elsewhere."), nameof(function));
             // The function may use its array again for the next call.
             results[i] = (double[])values.Clone();
-            foreach (double value in results[i]) RequireFinite(value, points, i);
+            for (int j = 0; j < values.Length; j++) RequireFinite(results[i][j], points, i, j);
             progress?.Add(1);
         }
         ForEachRow(results.Length, NormalizeNWorkers(nWorkers), EvaluateRow);
@@ -160,12 +160,12 @@ internal sealed class SampledFunction
         return point;
     }
 
-    private static void RequireFinite(double value, double[,] points, int row)
+    private static void RequireFinite(double value, double[,] points, int row, int? output = null)
     {
         if (double.IsFinite(value)) return;
         throw new ArgumentException(
-            string.Create(CultureInfo.InvariantCulture, $"The function returned a non-finite value ({value}) at ") +
-            Describe(points, row) + ".", "function");
+            string.Create(CultureInfo.InvariantCulture, $"The function returned a non-finite value ({value})") +
+            (output is null ? "" : $" in result[{output}]") + " at " + Describe(points, row) + ".", "function");
     }
 
     private static string Describe(double[,] points, int row) =>

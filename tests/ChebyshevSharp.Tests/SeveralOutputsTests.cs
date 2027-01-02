@@ -50,6 +50,15 @@ public class SeveralOutputsTests
     }
 
     [Fact]
+    public void ModelsShareTheGridButNotTheirValues()
+    {
+        var models = ChebyshevApproximation.BuildOutputs(Three, Domain, Nodes);
+        Assert.Same(models[0].DiffMatricesStorage, models[2].DiffMatricesStorage);
+        Assert.NotSame(models[0].TensorValuesStorage, models[2].TensorValuesStorage);
+        Assert.All(models, m => Assert.Equal("from_values", m.GetConstructorType()));
+    }
+
+    [Fact]
     public void AFunctionMayReuseItsArray()
     {
         var buffer = new double[2];
@@ -75,7 +84,7 @@ public class SeveralOutputsTests
             ChebyshevApproximation.BuildOutputs(
                 p => p[0] > 0.5 ? bad! : [1, 2], [[-1, 1]], [3], nWorkers: nWorkers)).Message;
 
-        Assert.Contains("non-finite value (NaN) at [0.866", Message([1, double.NaN]));
+        Assert.Contains("non-finite value (NaN) in result[1] at [0.866", Message([1, double.NaN]));
         foreach (double[]? bad in new double[]?[] { null, [], [1], [1, 2, 3] })
             Assert.Contains("the same number of values at every point", Message(bad));
     }
