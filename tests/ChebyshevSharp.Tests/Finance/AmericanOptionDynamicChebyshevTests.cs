@@ -1,5 +1,6 @@
 using System.Reflection;
 using AmericanOptionDynamicChebyshev;
+using MathNet.Numerics.Distributions;
 
 namespace ChebyshevSharp.Tests.Finance;
 
@@ -38,15 +39,68 @@ public sealed class AmericanOptionDynamicChebyshevTests
         Assert.True(errors[3] < 2e-5, string.Join(", ", errors));
     }
 
-    [Fact]
-    public void Call_without_dividends_is_never_exercised_early()
+    // Waiting is always at least as good for a call without dividends, and for a put when the
+    // interest rate is zero. Both are then worth the European option, which has a formula.
+    [Theory]
+    [InlineData(VanillaOptionRight.Call, 0.05, 0.00)]
+    [InlineData(VanillaOptionRight.Put, 0.00, 0.05)]
+    public void Option_never_exercised_early_matches_black_scholes_over_the_whole_range(
+        VanillaOptionRight right, double rate, double dividendYield)
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardCall(dividendYield: 0.0);
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut(
+            riskFreeRate: rate, dividendYield: dividendYield) with
+        { Right = right };
+        var settings = new DynamicChebyshevSettings();
+
+        DynamicChebyshevAmericanOptionModel model = new DynamicChebyshevAmericanOptionPricer().Build(request, settings);
+
+        Assert.Null(model.ExerciseBoundary);
+        for (double spot = settings.SpotLower; spot <= settings.SpotUpper; spot += 2.5)
+        {
+            (double price, double delta, double gamma) = BlackScholes(request with { Spot = spot });
+            DynamicChebyshevEvaluation value = model.Evaluate(spot);
+            Assert.Equal(price, value.Price, 2e-5);
+            Assert.Equal(delta, value.Delta, 2e-5);
+            Assert.Equal(gamma, value.Gamma, 1e-4);
+        }
+    }
+
+    // Far above the strike, exercising a put early adds almost nothing. With many dates, a small
+    // error in the slope at the edge of the range is repeated at every step.
+    [Theory]
+    [InlineData(200.0)]
+    [InlineData(250.0)]
+    public void Put_with_daily_exercise_stays_near_the_european_value_at_high_spots(double spot)
+    {
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut(spot) with { ExerciseSteps = 365 };
 
         DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
-            request, new DynamicChebyshevSettings(SpotNodeCount: 241, SpotUpper: 500.0));
+            request, new DynamicChebyshevSettings());
 
-        Assert.Equal(ReferencePricer.Price(request).EuropeanPrice, result.Price, 1e-4);
+        Assert.Equal(BlackScholes(request).Price, result.Price, 1e-4);
+    }
+
+    [Fact]
+    public void Exercise_dates_come_from_the_contract()
+    {
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 1 };
+
+        DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
+            request, new DynamicChebyshevSettings());
+
+        // With one date, at maturity, waiting is worth the European put.
+        Assert.Equal(BlackScholes(request).Price, result.Price, 2e-5);
+    }
+
+    /// <summary>European price, Delta and Gamma for an option with one year to run.</summary>
+    private static (double Price, double Delta, double Gamma) BlackScholes(AmericanOptionRequest r)
+    {
+        double sign = r.Right == VanillaOptionRight.Call ? 1.0 : -1.0;
+        double d1 = (Math.Log(r.Spot / r.Strike) + r.RiskFreeRate - r.DividendYield) / r.Volatility + 0.5 * r.Volatility;
+        double delta = sign * Math.Exp(-r.DividendYield) * Normal.CDF(0.0, 1.0, sign * d1);
+        double strike = sign * r.Strike * Math.Exp(-r.RiskFreeRate) * Normal.CDF(0.0, 1.0, sign * (d1 - r.Volatility));
+        double gamma = Math.Exp(-r.DividendYield) * Normal.PDF(0.0, 1.0, d1) / (r.Spot * r.Volatility);
+        return (r.Spot * delta - strike, delta, gamma);
     }
 
     [Fact]
@@ -67,9 +121,8 @@ public sealed class AmericanOptionDynamicChebyshevTests
     [Fact]
     public void Dynamic_chebyshev_is_reproducible_for_fixed_inputs()
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 40 };
         var settings = new DynamicChebyshevSettings(
-            ExerciseSteps: 40,
             SpotNodeCount: 61,
             SpotLower: 5.0,
             SpotUpper: 250.0);
@@ -86,9 +139,8 @@ public sealed class AmericanOptionDynamicChebyshevTests
     [Fact]
     public void Dynamic_chebyshev_model_reuses_build_for_spot_grid_evaluation()
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 40 };
         var settings = new DynamicChebyshevSettings(
-            ExerciseSteps: 40,
             SpotNodeCount: 61,
             SpotLower: 5.0,
             SpotUpper: 250.0);
@@ -114,9 +166,9 @@ public sealed class AmericanOptionDynamicChebyshevTests
             strike: 100.0,
             riskFreeRate: 0.01,
             dividendYield: 0.25,
-            volatility: 0.20);
+            volatility: 0.20) with
+        { ExerciseSteps = 30 };
         var settings = new DynamicChebyshevSettings(
-            ExerciseSteps: 30,
             SpotNodeCount: 51,
             SpotLower: 5.0,
             SpotUpper: 250.0);
@@ -139,15 +191,13 @@ public sealed class AmericanOptionDynamicChebyshevTests
         Assert.Throws<ArgumentException>(() =>
             pricer.Price(request with { MaturityDate = request.ValuationDate }, settings));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            pricer.Price(request, settings with { ExerciseSteps = 0 }));
+            pricer.Price(request with { ExerciseSteps = 0 }, settings));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request, settings with { SpotNodeCount = 2 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request, settings with { SpotLower = 0.0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request with { Spot = 500.0 }, settings));
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            pricer.Price(request, settings with { QuadratureOrder = 1 }));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request with { Strike = 300.0 }, settings));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -157,9 +207,8 @@ public sealed class AmericanOptionDynamicChebyshevTests
     [Fact]
     public void Dynamic_chebyshev_model_rejects_out_of_domain_evaluation()
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 20 };
         var settings = new DynamicChebyshevSettings(
-            ExerciseSteps: 20,
             SpotNodeCount: 41,
             SpotLower: 5.0,
             SpotUpper: 250.0);

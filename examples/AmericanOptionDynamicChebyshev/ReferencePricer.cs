@@ -67,7 +67,7 @@ public sealed class QlNetAmericanOptionReferencePricer : IAmericanOptionReferenc
     // waiting instead. That value is smooth there; the option price is not.
     private static double BumpedGamma(AmericanOptionRequest request, double continuation)
     {
-        const double bump = 0.5;
+        double bump = 0.005 * request.Strike;
         double down = BuildOption(request with { Spot = request.Spot - bump }).NPV();
         double up = BuildOption(request with { Spot = request.Spot + bump }).NPV();
         return (up - 2.0 * continuation + down) / (bump * bump);

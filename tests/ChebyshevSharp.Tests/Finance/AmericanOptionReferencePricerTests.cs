@@ -54,6 +54,17 @@ public sealed class AmericanOptionReferencePricerTests
         Assert.Equal(0.02761, result.Gamma, 1e-4);
     }
 
+    // Spot and strike in other units: the price scales with them and Gamma scales inversely.
+    [Fact]
+    public void Reference_does_not_depend_on_the_currency_unit()
+    {
+        AmericanOptionResult result = Pricer.Price(AmericanOptionScenarios.StandardPut(spot: 0.25, strike: 0.25));
+
+        Assert.Equal(6.08231, 400.0 * result.Price, 5e-5);
+        Assert.Equal(-0.41066, result.Delta, 5e-5);
+        Assert.Equal(0.02298, result.Gamma / 400.0, 5e-5);
+    }
+
     [Fact]
     public void Reference_exercises_today_when_the_payoff_is_worth_more()
     {

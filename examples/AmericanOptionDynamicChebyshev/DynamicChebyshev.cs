@@ -7,11 +7,9 @@ using MathNet.Numerics.RootFinding;
 namespace AmericanOptionDynamicChebyshev;
 
 public sealed record DynamicChebyshevSettings(
-    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
-    int SpotNodeCount = 161,
+    int SpotNodeCount = 201,
     double SpotLower = 40.0,
-    double SpotUpper = 250.0,
-    int QuadratureOrder = 32);
+    double SpotUpper = 250.0);
 
 public sealed record DynamicChebyshevResult(
     double Price,
@@ -19,9 +17,7 @@ public sealed record DynamicChebyshevResult(
     double Gamma,
     int BuildEvaluations,
     double BuildTimeSeconds,
-    int ExerciseSteps,
-    int SpotNodeCount,
-    int QuadratureOrder);
+    int SpotNodeCount);
 
 public sealed record DynamicChebyshevEvaluation(
     double Price,
@@ -102,6 +98,10 @@ public sealed class DynamicChebyshevAmericanOptionPricer
     // The transition density beyond eight standard deviations is below 1e-14.
     private const double TailWidth = 8.0;
 
+    // Enough for one panel of sixteen standard deviations. Too few points lose probability:
+    // with 8 they miss a fifth of it, and the loss repeats at every step.
+    private static readonly GaussLegendreRule Rule = new(-1.0, 1.0, 32);
+
     public DynamicChebyshevResult Price(
         AmericanOptionRequest request,
         DynamicChebyshevSettings settings)
@@ -115,9 +115,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             Gamma: evaluation.Gamma,
             BuildEvaluations: model.BuildEvaluations,
             BuildTimeSeconds: model.BuildTimeSeconds,
-            ExerciseSteps: settings.ExerciseSteps,
-            SpotNodeCount: settings.SpotNodeCount,
-            QuadratureOrder: settings.QuadratureOrder);
+            SpotNodeCount: settings.SpotNodeCount);
     }
 
     public DynamicChebyshevAmericanOptionModel Build(
@@ -127,11 +125,10 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         Validate(request, settings);
 
         double maturityYears = (request.MaturityDate.Date - request.ValuationDate.Date).TotalDays / 365.0;
-        double dt = maturityYears / settings.ExerciseSteps;
+        double dt = maturityYears / request.ExerciseSteps;
         double discount = Math.Exp(-request.RiskFreeRate * dt);
         double drift = (request.RiskFreeRate - request.DividendYield - 0.5 * request.Volatility * request.Volatility) * dt;
         double diffusion = request.Volatility * Math.Sqrt(dt);
-        var rule = new GaussLegendreRule(-1.0, 1.0, settings.QuadratureOrder);
 
         var stopwatch = Stopwatch.StartNew();
         int buildEvaluations = 0;
@@ -140,17 +137,18 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         double? nextKink = request.Strike;
         ChebyshevApproximation? continuation = null;
 
-        for (int step = settings.ExerciseSteps - 1; step >= 0; step--)
+        for (int step = request.ExerciseSteps - 1; step >= 0; step--)
         {
             Func<double, double> valueAtNextStep = nextValue;
             double? kink = nextKink;
             ChebyshevApproximation current = BuildContinuationApproximation(
                 settings,
-                spot => ContinuationValue(spot, drift, diffusion, discount, valueAtNextStep, kink, rule));
+                spot => ContinuationValue(spot, drift, diffusion, discount, valueAtNextStep, kink));
 
             buildEvaluations += current.NEvaluations;
-            nextValue = spot => Math.Max(Payoff(request, spot), EvaluateApproximation(current, spot, settings, 0));
-            nextKink = FindExerciseBoundary(request, settings, spot => EvaluateApproximation(current, spot, settings, 0));
+            Func<double, double> waiting = ExtendPastEdges(current, request.Right, settings);
+            nextValue = spot => Math.Max(Payoff(request, spot), waiting(spot));
+            nextKink = FindExerciseBoundary(request, settings, waiting);
             continuation = current;
         }
 
@@ -160,7 +158,7 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         return new DynamicChebyshevAmericanOptionModel(
             request,
             settings,
-            (spot, order) => EvaluateApproximation(first, spot, settings, order),
+            (spot, order) => first.Eval([spot], [order]),
             nextKink,
             buildEvaluations,
             stopwatch.Elapsed.TotalSeconds);
@@ -183,14 +181,13 @@ public sealed class DynamicChebyshevAmericanOptionPricer
     /// Discounted expected value one step ahead. The next value function has a kink, so the
     /// integral is split there and each smooth side gets its own Gauss-Legendre rule.
     /// </summary>
-    internal static double ContinuationValue(
+    private static double ContinuationValue(
         double spot,
         double drift,
         double diffusion,
         double discount,
         Func<double, double> nextValue,
-        double? kink,
-        GaussLegendreRule rule)
+        double? kink)
     {
         double split = kink is double k
             ? Math.Clamp((Math.Log(k / spot) - drift) / diffusion, -TailWidth, TailWidth)
@@ -206,24 +203,42 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             }
 
             double sum = 0.0;
-            for (int i = 0; i < rule.Order; i++)
+            for (int i = 0; i < Rule.Order; i++)
             {
-                double z = lower + half * (1.0 + rule.GetAbscissa(i));
-                sum += rule.GetWeight(i) * Normal.PDF(0.0, 1.0, z) * nextValue(spot * Math.Exp(drift + diffusion * z));
+                double z = lower + half * (1.0 + Rule.GetAbscissa(i));
+                sum += Rule.GetWeight(i) * Normal.PDF(0.0, 1.0, z) * nextValue(spot * Math.Exp(drift + diffusion * z));
             }
 
             return half * sum;
         }
     }
 
-    private static double EvaluateApproximation(
+    /// <summary>
+    /// The next spot can leave the domain. The value of waiting is close to a straight line far
+    /// from the strike, so it continues along its slope at the edge. Holding it constant there
+    /// would make the payoff win and lose the value of waiting.
+    /// </summary>
+    private static Func<double, double> ExtendPastEdges(
         ChebyshevApproximation approximation,
-        double spot,
-        DynamicChebyshevSettings settings,
-        int derivativeOrder)
+        VanillaOptionRight right,
+        DynamicChebyshevSettings settings)
     {
-        double clamped = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
-        return approximation.Eval([clamped], [derivativeOrder]);
+        double lowerSlope = Slope(settings.SpotLower);
+        double upperSlope = Slope(settings.SpotUpper);
+
+        return spot =>
+        {
+            double edge = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
+            return approximation.Eval([edge], [0]) + (spot - edge) * (spot < edge ? lowerSlope : upperSlope);
+        };
+
+        // A put never gains when the spot rises, and a call never loses. Where the true slope is
+        // almost zero, a small error can give it the wrong sign, and it then grows at every step.
+        double Slope(double edge)
+        {
+            double slope = approximation.Eval([edge], [1]);
+            return right == VanillaOptionRight.Put ? Math.Min(slope, 0.0) : Math.Max(slope, 0.0);
+        }
     }
 
     /// <summary>
@@ -272,9 +287,9 @@ public sealed class DynamicChebyshevAmericanOptionPricer
             throw new ArgumentException("Maturity date must be after valuation date.", nameof(request));
         }
 
-        if (settings.ExerciseSteps <= 0)
+        if (request.ExerciseSteps <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(settings), "Exercise steps must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(request), "Exercise steps must be positive.");
         }
 
         if (settings.SpotNodeCount < 3)
@@ -295,11 +310,6 @@ public sealed class DynamicChebyshevAmericanOptionPricer
         if (request.Strike <= settings.SpotLower || request.Strike >= settings.SpotUpper)
         {
             throw new ArgumentOutOfRangeException(nameof(request), "Strike must be inside the Dynamic Chebyshev spot domain.");
-        }
-
-        if (settings.QuadratureOrder < 2)
-        {
-            throw new ArgumentOutOfRangeException(nameof(settings), "Quadrature order must be at least 2.");
         }
     }
 }

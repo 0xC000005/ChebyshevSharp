@@ -9,10 +9,9 @@ public sealed class AmericanOptionRegressionMonteCarloTests
     [Fact]
     public void Longstaff_schwartz_price_is_reproducible_for_fixed_seed()
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 40 };
         var settings = new RegressionMonteCarloSettings(
             PathCount: 4_000,
-            ExerciseSteps: 40,
             Seed: 12345);
         var pricer = new LongstaffSchwartzAmericanOptionPricer();
 
@@ -38,7 +37,6 @@ public sealed class AmericanOptionRegressionMonteCarloTests
         Assert.True(double.IsFinite(result.Price));
         Assert.True(double.IsFinite(result.StandardError));
         Assert.Equal(settings.PathCount, result.PathCount);
-        Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
         Assert.InRange(Math.Abs(result.Price - reference.Price), 0.0, 3.0 * result.StandardError);
         Assert.True(result.ExercisedPathFraction > 0.0);
         Assert.True(result.ExercisedPathFraction < 1.0);
@@ -60,19 +58,18 @@ public sealed class AmericanOptionRegressionMonteCarloTests
         var pricer = new LongstaffSchwartzAmericanOptionPricer();
         var settings = new RegressionMonteCarloSettings(
             PathCount: 3,
-            ExerciseSteps: 3,
             Seed: 31415);
         AmericanOptionRequest call = AmericanOptionScenarios.StandardCall(
             spot: 110.0,
             strike: 100.0,
-            volatility: 0.0);
+            volatility: 0.0) with
+        { ExerciseSteps = 3 };
 
         RegressionMonteCarloResult result = pricer.Price(call, settings);
 
         Assert.True(double.IsFinite(result.Price));
         Assert.True(double.IsFinite(result.StandardError));
         Assert.Equal(settings.PathCount, result.PathCount);
-        Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
     }
 
     [Fact]
@@ -86,7 +83,7 @@ public sealed class AmericanOptionRegressionMonteCarloTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request, new RegressionMonteCarloSettings(PathCount: 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            pricer.Price(request, new RegressionMonteCarloSettings(ExerciseSteps: 0)));
+            pricer.Price(request with { ExerciseSteps = 0 }, new RegressionMonteCarloSettings()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request with { Right = (VanillaOptionRight)999 }, new RegressionMonteCarloSettings()));
     }

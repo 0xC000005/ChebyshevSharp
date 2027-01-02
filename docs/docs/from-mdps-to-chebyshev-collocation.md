@@ -223,7 +223,7 @@ never move across steps; only the values on them change as time-to-maturity chan
 ends (Runge's phenomenon); Chebyshev nodes cluster toward the endpoints and tame this (their Lebesgue
 constant grows only logarithmically [7]). For a function analytic in a Bernstein ellipse, the interpolation
 error then decays *geometrically*, $O(\rho^{-n})$, where $\rho$ measures the distance to the nearest
-singularity — spectral accuracy. In the case study, $161$ nodes resolve the continuation value to five
+singularity — spectral accuracy. In the case study, $201$ nodes resolve the continuation value to five
 digits. Because the representation is a polynomial,
 Delta and Gamma are available analytically at any spot, with no re-differencing.
 
@@ -232,7 +232,7 @@ there are two distinct grids, in two distinct roles.
 
 | Node set | Dimension | Role |
 | --- | --- | --- |
-| Chebyshev nodes ($161$ in the case study) | state / spot $S$ | collocation points that *build* the interpolant $C_i(S)$ |
+| Chebyshev nodes ($201$ in the case study) | state / spot $S$ | collocation points that *build* the interpolant $C_i(S)$ |
 | Quadrature nodes ($32$ on each side of the kink) | shock $Z$ | quadrature points that *evaluate the expectation* at one Chebyshev node |
 
 The per-step work is an outer loop over Chebyshev nodes and an inner loop over quadrature nodes.
@@ -348,7 +348,7 @@ at opposite extremes of that single idea, and both require a known transition la
 | Convergence | algebraic, $O(h^p)$ — each halving of the spacing buys a fixed factor $2^{-p}$ | spectral, $O(\rho^{-n})$ for smooth functions |
 | Form discretised | differential (PDE), needs a per-step solve | integral (expectation), a per-step matrix–vector product |
 | Greeks | re-difference the grid | analytic from the polynomial |
-| Node count (this problem) | $1{,}600$ spot points, $1{,}460$ time steps | $161$ nodes, $73$ exercise dates |
+| Node count (this problem) | $1{,}600$ spot points, $1{,}460$ time steps | $201$ nodes, $73$ exercise dates |
 | Robust to kinks | yes | no — needs smoothness, hence the smooth/non-smooth split |
 
 The objection that collocation is "just a simplified finite-difference grid" inverts the relationship:
@@ -386,7 +386,7 @@ The empirical payoff lives in the
 one-dimensional put with 73 exercise dates and reports, on the same contract, a QLNet finite-difference
 reference ($6.0823$), Longstaff–Schwartz ($6.1415$, standard error $0.066$), an LSPI reinforcement-learning
 baseline [11] ($5.9002$), and the Dynamic Chebyshev solver ($6.0823$), the last evaluating price, Delta, and
-Gamma in microseconds after a $161$-node build. That evidence covers
+Gamma in microseconds after a $201$-node build. That evidence covers
 the regime where this page's argument is sharpest — known model, one dimension, smooth continuation. The
 neural-network row and the high-dimensional cells above are reasoned from the methods' structure rather
 than measured here; ChebyshevSharp has no neural implementation, and the dimensional-scaling claims for
