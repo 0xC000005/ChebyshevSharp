@@ -121,6 +121,28 @@ public class WrongAnswerTests
     }
 
     [Fact]
+    public void ACrossingJustBesideAKnotIsOneRoot()
+    {
+        // sin(pi x) is zero at 1, 2, ..., 20, and every one is a knot.
+        double[] knots = Enumerable.Range(1, 20).Select(k => (double)k).ToArray();
+        var spline = new ChebyshevSpline(p => Math.Sin(Math.PI * p[0]), [[0.5, 20.5]], [11], [knots]);
+        spline.Build();
+        double[] roots = spline.Roots();
+        Assert.Equal(20, roots.Length);
+        for (int i = 0; i < roots.Length; i++)
+            Assert.Equal(knots[i], roots[i], 1e-8);
+    }
+
+    [Fact]
+    public void AFlatCrossingAtAKnotIsNotLost()
+    {
+        // The pieces of x^3 differ from 0 at the knot by rounding only, and neither reports a root.
+        var spline = new ChebyshevSpline(p => p[0] * p[0] * p[0], Cube(1), [15], [[0]]);
+        spline.Build();
+        Assert.Equal(0, Assert.Single(spline.Roots()), 1e-9);
+    }
+
+    [Fact]
     public void ARootAtAKnotIsReportedOnce()
     {
         // With few nodes the two pieces miss zero at the knot by different small amounts.

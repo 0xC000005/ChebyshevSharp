@@ -1588,23 +1588,25 @@ public class ChebyshevSpline
         {
             double knot = knots[i];
             var (left, right) = (sliced.Pieces[i]!, sliced.Pieces[i + 1]!);
-            int product = SignAt(left, knot) * SignAt(right, knot);
+            var (atLeft, atRight) = (left.Eval([knot]), right.Eval([knot]));
+            int product = Sign(left, atLeft) * Sign(right, atRight);
             if (product > 0) continue;  // No root at the knot, so roots close to it are separate crossings.
 
-            // Both pieces can find the root at the knot. Report it once.
-            int found = roots[i].RemoveAll(x => knot - x <= 1e-10 * Width(left))
-                + roots[i + 1].RemoveAll(x => x - knot <= 1e-10 * Width(right));
-            if (found > 0 || product < 0) roots[i].Add(knot);
+            // Both pieces can find the root at the knot. Report it once. Opposite signs mean one
+            // crossing there. Otherwise, a root close to the knot on a short piece can be a real one.
+            double[] domain = sliced._domain[0];
+            double Near(ChebyshevApproximation piece) =>
+                1e-10 * (product < 0 ? domain[1] - domain[0] : piece.DomainStorage[0][1] - piece.DomainStorage[0][0]);
+            int found = roots[i].RemoveAll(x => knot - x <= Near(left))
+                + roots[i + 1].RemoveAll(x => x - knot <= Near(right));
+            if (found > 0 || Math.Sign(atLeft) * Math.Sign(atRight) < 0) roots[i].Add(knot);
         }
         return roots.SelectMany(x => x).ToArray();
-
-        static double Width(ChebyshevApproximation piece) => piece.DomainStorage[0][1] - piece.DomainStorage[0][0];
     }
 
-    /// <summary>Sign of a one-dimensional piece at a point, or 0 if the value is only rounding error.</summary>
-    private static int SignAt(ChebyshevApproximation piece, double x)
+    /// <summary>Sign of a value of a one-dimensional piece, or 0 if it is only rounding error.</summary>
+    private static int Sign(ChebyshevApproximation piece, double value)
     {
-        double value = piece.Eval([x]);
         double noise = 1e-13 * BarycentricKernel.ChebyshevCoefficients1D(piece.TensorValuesStorage!).Sum(Math.Abs);
         return Math.Abs(value) <= noise ? 0 : Math.Sign(value);
     }

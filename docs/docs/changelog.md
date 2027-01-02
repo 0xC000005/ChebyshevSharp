@@ -31,7 +31,8 @@ how-to guides, and API reference.
 - **Automatic node counts grew for no reason beside a fixed axis with one node.** The constant term
   on that axis was counted as error, so a constant function reached `maxN` with a warning.
 - **`ChebyshevSpline.Roots()` merged two real roots** on either side of a knot when they were closer
-  than 1e-10 of the domain. Only a root at the knot itself, found by both pieces, is merged now.
+  than 1e-10 of the domain. Roots beside a knot are now kept when the spline has the same sign on
+  both sides of the knot.
 - **`+` and `-` accepted splines with different short pieces.** The ends were compared with the width
   of the domain. They are now compared with the width of each piece.
 - **Integrals over a narrow part of a wide domain lost digits.** The integral of 1 over [0, 1] on the

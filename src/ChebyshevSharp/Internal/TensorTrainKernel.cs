@@ -432,7 +432,6 @@ internal static class TensorTrainKernel
                         reason = sampledError < tol ? "tolerance" : "verification_failed";
                         return true;
                     }
-                    bestError = sampledError;
                     selection.Add(worst);
                 }
                 else
@@ -441,8 +440,8 @@ internal static class TensorTrainKernel
                     selection.AddRange(verification);
                     verification.Clear();
                     AddRandomPoints(verification);
-                    bestError = CheckError(bestCores, selection, out _);
                 }
+                bestError = CheckError(bestCores, selection, out _);
                 staleChecks = 0;
             }
             else if (staleChecks >= 3 && bestError < 1e-3)
