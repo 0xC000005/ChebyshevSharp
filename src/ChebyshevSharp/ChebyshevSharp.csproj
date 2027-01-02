@@ -7,7 +7,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>ChebyshevSharp</PackageId>
-    <Version>0.16.0</Version>
+    <Version>0.17.0</Version>
     <Authors>Max</Authors>
     <Description>Replace a slow, smooth function of several inputs with a fast Chebyshev polynomial, and get its values, derivatives, integrals and roots. Dense, piecewise, sliding and tensor-train models, and finite-horizon dynamic programming. No native libraries.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
