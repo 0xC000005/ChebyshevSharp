@@ -48,7 +48,7 @@ At spot 100:
 | Method | Price | Error | Time |
 | --- | ---: | ---: | --- |
 | QLNet finite differences | `6.0823` | reference | 0.5 s per spot |
-| Dynamic Chebyshev | `6.0823` | below `0.0001` | 0.7 s to build, then 14 µs per spot |
+| Dynamic Chebyshev | `6.0823` | below `0.0001` | 0.35 s to build, then 14 µs per spot |
 | Longstaff-Schwartz | `6.1415` | `0.0592` (standard error `0.0660`) | 45 ms per price |
 | LSPI | `5.9002` | `-0.1821` (standard error `0.0767`) | 1 s per price |
 
@@ -121,8 +121,8 @@ Gauss-Legendre rule to each side. The results then settle as nodes are added:
 
 | Nodes | Boundary | Price at 82 | Gamma at 82 | Price at 100 | Gamma at 100 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| `41` | `81.9337` | `18.00343` | `0.02487` | `6.09563` | `0.02386` |
-| `81` | `81.9501` | `18.00256` | `0.02656` | `6.08268` | `0.02312` |
+| `41` | `81.9334` | `18.00344` | `0.02487` | `6.09563` | `0.02386` |
+| `81` | `81.9501` | `18.00256` | `0.02656` | `6.08267` | `0.02313` |
 | `121` | `81.9708` | `18.00150` | `0.02754` | `6.08233` | `0.02298` |
 | `161` | `81.9715` | `18.00146` | `0.02761` | `6.08230` | `0.02298` |
 | `201` | `81.9715` | `18.00146` | `0.02761` | `6.08230` | `0.02298` |
@@ -140,7 +140,10 @@ nearby Gamma worse.
 
 The interpolant covers spots from 40 to 250, but the next spot can land outside. Far from the
 strike the value of waiting is close to a straight line, so the example extends it there
-along its slope at the edge.
+along its slope at the edge. A put never gains when the spot rises and a call never loses, so a
+slope with the wrong sign is set to zero. Without that, small errors in a slope close to zero
+grow at every step: with daily exercise the put at spot 250 came out at `0.24` instead of
+`0.00002`.
 
 An earlier version, with 161 nodes, held it constant instead. For a call that made exercising look better than
 waiting near the top of the range, and the error spread inward. A call without dividends shows
@@ -165,12 +168,17 @@ errors are:
 
 | Contract | Spots 40 to 250 | Spots 50 to 200 | Spots 60 to 180 |
 | --- | ---: | ---: | ---: |
-| Call, no dividends | `0.000005` | `0.000002` | `0.000002` |
-| Call, 2% dividends | `0.048` | `0.0032` | `0.0007` |
+| Call, no dividends | `0.000003` | `0.000001` | `0.0000004` |
+| Call, 2% dividends | `0.044` | `0.0032` | `0.0006` |
 | Call, no dividends, 40% volatility | `0.12` | `0.019` | `0.0070` |
 
 With 2% dividends the exercise boundary is at 278, just outside the range. Gamma at exactly
-250 is then wrong by `0.09`. At 249.5 the error is `0.003`.
+250 is then wrong by `0.12`, and more nodes do not fix it. At 249.5 the error is `0.0005`.
+
+**More exercise dates need more nodes**, because the error at the edge builds up at every step.
+With daily exercise and 201 nodes, the call without dividends is too low by `0.016` at spot 200
+and by `0.061` at 250. With 401 nodes both errors are below `0.0001`, and the build takes about
+3.5 s.
 
 ## The Exercise Boundary
 

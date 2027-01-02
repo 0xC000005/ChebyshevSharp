@@ -69,7 +69,7 @@ It pays off when **all three** are true:
 ## See It on Real Products
 
 - **[American put with fixed exercise dates](docs/american-option-dynamic-chebyshev.md).** Price, Delta and
-  Gamma in 14 µs per spot, after a build of 0.7 s.
+  Gamma in 14 µs per spot, after a build of 0.35 s.
 - **[Callable bond](docs/callable-bond-surrogate.md).** An 80-step pricing tree is off by up to 15% in curve
   risk. The Chebyshev model shows it.
 - **[Fixed-rate bond](docs/fixed-rate-bond-surrogate.md).** When *not* to use this library.

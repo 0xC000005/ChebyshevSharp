@@ -21,8 +21,9 @@ how-to guides, and API reference.
 - The American option example gave wrong call prices near the top of its spot range. A call
   without dividends at spot 200 was worth 104.319, less than the 104.877 it must be worth at
   least, and its Gamma at 250 was 91. The value of waiting now continues in a straight line
-  outside the range, and this call matches the European price from 40 to 250. The published put
-  prices are unchanged.
+  outside the range, and this call matches the European price from 40 to 250. A slope with the
+  wrong sign is set to zero, so puts with many exercise dates stay correct at high spots. The
+  published put prices are unchanged.
 - In the same example, the number of exercise dates is set only in
   `AmericanOptionRequest.ExerciseSteps`. Each method also had its own setting, so a comparison
   could mix contracts. The quadrature order is no longer a setting, because a low one gave wrong

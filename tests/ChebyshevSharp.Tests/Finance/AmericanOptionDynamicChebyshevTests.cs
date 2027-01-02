@@ -65,6 +65,21 @@ public sealed class AmericanOptionDynamicChebyshevTests
         }
     }
 
+    // Far above the strike, exercising a put early adds almost nothing. With many dates, a small
+    // error in the slope at the edge of the range is repeated at every step.
+    [Theory]
+    [InlineData(200.0)]
+    [InlineData(250.0)]
+    public void Put_with_daily_exercise_stays_near_the_european_value_at_high_spots(double spot)
+    {
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut(spot) with { ExerciseSteps = 365 };
+
+        DynamicChebyshevResult result = new DynamicChebyshevAmericanOptionPricer().Price(
+            request, new DynamicChebyshevSettings());
+
+        Assert.Equal(BlackScholes(request).Price, result.Price, 1e-4);
+    }
+
     [Fact]
     public void Exercise_dates_come_from_the_contract()
     {

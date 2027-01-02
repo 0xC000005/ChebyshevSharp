@@ -146,8 +146,9 @@ public sealed class DynamicChebyshevAmericanOptionPricer
                 spot => ContinuationValue(spot, drift, diffusion, discount, valueAtNextStep, kink));
 
             buildEvaluations += current.NEvaluations;
-            nextValue = spot => Math.Max(Payoff(request, spot), ValueOfWaiting(current, spot, settings));
-            nextKink = FindExerciseBoundary(request, settings, spot => ValueOfWaiting(current, spot, settings));
+            Func<double, double> waiting = ExtendPastEdges(current, request.Right, settings);
+            nextValue = spot => Math.Max(Payoff(request, spot), waiting(spot));
+            nextKink = FindExerciseBoundary(request, settings, waiting);
             continuation = current;
         }
 
@@ -217,14 +218,27 @@ public sealed class DynamicChebyshevAmericanOptionPricer
     /// from the strike, so it continues along its slope at the edge. Holding it constant there
     /// would make the payoff win and lose the value of waiting.
     /// </summary>
-    private static double ValueOfWaiting(
+    private static Func<double, double> ExtendPastEdges(
         ChebyshevApproximation approximation,
-        double spot,
+        VanillaOptionRight right,
         DynamicChebyshevSettings settings)
     {
-        double edge = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
-        double value = approximation.Eval([edge], [0]);
-        return spot == edge ? value : value + (spot - edge) * approximation.Eval([edge], [1]);
+        double lowerSlope = Slope(settings.SpotLower);
+        double upperSlope = Slope(settings.SpotUpper);
+
+        return spot =>
+        {
+            double edge = Math.Clamp(spot, settings.SpotLower, settings.SpotUpper);
+            return approximation.Eval([edge], [0]) + (spot - edge) * (spot < edge ? lowerSlope : upperSlope);
+        };
+
+        // A put never gains when the spot rises, and a call never loses. Where the true slope is
+        // almost zero, a small error can give it the wrong sign, and it then grows at every step.
+        double Slope(double edge)
+        {
+            double slope = approximation.Eval([edge], [1]);
+            return right == VanillaOptionRight.Put ? Math.Min(slope, 0.0) : Math.Max(slope, 0.0);
+        }
     }
 
     /// <summary>
