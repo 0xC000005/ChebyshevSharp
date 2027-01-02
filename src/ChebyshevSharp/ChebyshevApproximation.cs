@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using ChebyshevSharp.Internal;
+using MathNet.Numerics.LinearAlgebra;
+using MathNet.Numerics.LinearAlgebra.Double;
 
 namespace ChebyshevSharp;
 
@@ -130,7 +132,10 @@ public class ChebyshevApproximation
     /// <summary>Maximum nodes per dimension for the auto-N doubling loop. Default 64.</summary>
     public int MaxN { get; internal set; } = 64;
 
-    /// <summary>Warning emitted by Build() if maxN was reached before errorThreshold was satisfied. Null otherwise.</summary>
+    /// <summary>
+    /// Set by Build() if maxN was reached before errorThreshold was satisfied, and by
+    /// <see cref="FromSamples"/> if the samples are too few or too uneven. Null otherwise.
+    /// </summary>
     public string? BuildWarning { get; internal set; }
 
     /// <summary>The user's original nNodes argument with null sentinels intact, used to dispatch a re-run of the doubling loop on a second Build() call.</summary>
@@ -896,6 +901,120 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
+    /// Fit a model to existing results at scattered points, by least squares.
+    /// </summary>
+    /// <remarks>
+    /// The fit does not pass through the samples, so it smooths noise. Use <see cref="FromValues"/>
+    /// if you can choose the points.
+    /// <para>
+    /// The model is only reliable where there are samples. Correlated inputs leave parts of the domain
+    /// empty. There the model can be very wrong, and so can <see cref="Integrate()"/>,
+    /// <see cref="SobolIndices()"/> and the extrema, which use the whole domain. Leave some samples out of
+    /// the fit and compare the model with them to measure the error near the data. That check cannot see
+    /// the empty parts, and <see cref="ErrorEstimate"/> does not measure the error of the fit.
+    /// </para>
+    /// </remarks>
+    /// <param name="points">One row per sample, with one coordinate per dimension.</param>
+    /// <param name="values">One result per row of <paramref name="points"/>.</param>
+    /// <param name="domain">Lower and upper bounds for each dimension. All samples must be inside.</param>
+    /// <param name="degree">
+    /// Highest total degree p. In d dimensions the fit has (p + d)! / (p! d!) terms. Use at least three
+    /// times as many samples. The model stores (p + 1)^d values.
+    /// </param>
+    /// <param name="maxDerivativeOrder">Maximum derivative order to support.</param>
+    /// <returns>
+    /// A built model with <see cref="Function"/> set to null. <see cref="BuildWarning"/> is set when the
+    /// condition number of the fit is above 500: the samples are then too few or leave parts of the domain
+    /// empty. No warning does not mean that the fit is good where there are few samples.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// If a sample is outside the domain or not finite, or if the samples do not determine every term.
+    /// </exception>
+    public static ChebyshevApproximation FromSamples(
+        double[][] points,
+        double[] values,
+        double[][] domain,
+        int degree,
+        int maxDerivativeOrder = 2)
+    {
+        ValidateDomainArguments(nameof(FromSamples), domain);
+        EvaluationArguments.ValidatePointsInDomain(points, domain.Length, domain);
+        ArgumentNullException.ThrowIfNull(values);
+        if (values.Length != points.Length)
+            throw new ArgumentException($"Got {values.Length} values for {points.Length} points", nameof(values));
+        if (!values.All(double.IsFinite))
+            throw new ArgumentException("values contains NaN or Inf", nameof(values));
+        ArgumentOutOfRangeException.ThrowIfNegative(degree);
+
+        int n = degree + 1;
+        int[] shape = Enumerable.Repeat(n, domain.Length).ToArray();
+        int gridSize = TensorShape.Length(shape, nameof(FromSamples));
+        var terms = Enumerable.Range(0, gridSize)
+            .Select(flat => (Flat: flat, Powers: Sensitivity.UnravelIndex(flat, shape)))
+            .Where(term => term.Powers.Sum() <= degree)
+            .ToArray();
+
+        TensorShape.Length([points.Length, terms.Length], nameof(FromSamples));
+        var basis = new DenseMatrix(points.Length, terms.Length);
+        for (int i = 0; i < points.Length; i++)
+        {
+            double[][] polynomials = points[i]
+                .Select((x, d) => ChebyshevTT.ChebyshevPolynomials(
+                    2 * (x - domain[d][0]) / (domain[d][1] - domain[d][0]) - 1, n))
+                .ToArray();
+            for (int j = 0; j < terms.Length; j++)
+            {
+                double product = 1;
+                for (int d = 0; d < shape.Length; d++)
+                    product *= polynomials[d][terms[j].Powers[d]];
+                basis[i, j] = product;
+            }
+        }
+
+        var (u, s, vt) = MatrixFactorization.ThinSvd(basis);
+        double roundoff = (Math.BitIncrement(1.0) - 1) * Math.Max(points.Length, terms.Length) * s[0];
+        int rank = s.Count(singular => singular > roundoff);
+        if (rank < terms.Length)
+            throw new ArgumentException(
+                $"{points.Length} samples determine only {rank} of the {terms.Length} terms of degree {degree}. " +
+                "Use a lower degree or samples that are more spread out", nameof(points));
+        var fitted = vt.TransposeThisAndMultiply(
+            u.TransposeThisAndMultiply(Vector<double>.Build.Dense(values)).PointwiseDivide(s));
+
+        var tensor = new double[gridSize];
+        for (int j = 0; j < terms.Length; j++)
+            tensor[terms[j].Flat] = fitted[j];
+
+        // Turn the coefficients into values at the nodes, one axis at a time. Differentiate multiplies
+        // an axis by any square matrix.
+        var atNodes = new double[n, n];
+        double[] nodes = BarycentricKernel.MakeNodesForDim(-1, 1, n);
+        for (int i = 0; i < n; i++)
+        {
+            double[] polynomials = ChebyshevTT.ChebyshevPolynomials(nodes[i], n);
+            for (int k = 0; k < n; k++)
+                atNodes[i, k] = polynomials[k];
+        }
+        int trail = gridSize;
+        for (int d = 0; d < shape.Length; d++)
+        {
+            trail /= n;
+            tensor = BarycentricKernel.Differentiate(tensor, trail, atNodes, order: 1);
+        }
+
+        var model = FromValues(tensor, domain, shape, maxDerivativeOrder);
+        model._constructorType = "from_samples";
+        // Uniform samples, three or more per term, mostly stay below this. It is a rule of thumb.
+        double condition = s[0] / s[^1];
+        if (condition > 500)
+            model.BuildWarning =
+                "The samples are too few or leave parts of the domain empty (condition number " +
+                $"{condition:G2}). The model can be very wrong away from them. Use a lower degree, " +
+                "a smaller domain or more samples.";
+        return model;
+    }
+
+    /// <summary>
     /// Build one interpolant per output of a function that returns several numbers, such as one
     /// price per strike. The function is called once per node, and all outputs share the grid.
     /// </summary>
@@ -1406,7 +1525,7 @@ public class ChebyshevApproximation
 
     /// <summary>
     /// How this model was made: "from_values" (<see cref="FromValues"/> or <see cref="SetOriginalFunctionValues"/>),
-    /// "load", "clone", or "function" for everything else. Sums, slices and other derived models
+    /// "from_samples" (<see cref="FromSamples"/>), "load", "clone", or "function" for everything else. Sums, slices and other derived models
     /// also report "function".
     /// </summary>
     public string GetConstructorType() => _constructorType;

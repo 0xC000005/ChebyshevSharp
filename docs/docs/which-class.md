@@ -28,6 +28,7 @@ Can you afford the dense grid prod(n_i)?
 
 If you already have values on a Chebyshev grid, start from
 [Pre-computed Values](from-values.md). It shows the nodes and the order they must be in.
+If your results are at scattered points, [fit a model to them](from-values.md#fit-existing-results-at-scattered-points).
 
 ## Class Comparison
 
