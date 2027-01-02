@@ -107,7 +107,7 @@ double gamma = portfolio.Eval(point, new[] { 2, 0 });
 ```
 
 The combined `portfolio` is a regular `ChebyshevApproximation` -- all existing
-evaluation methods (`Eval`, `EvalBatch`, `EvalMulti`) work unchanged.
+evaluation methods (`Eval`, `EvalBatch`, `EvalGrid`, `EvalMulti`) work unchanged.
 
 ## Supported Operations
 

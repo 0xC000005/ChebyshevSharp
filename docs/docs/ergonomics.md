@@ -72,7 +72,7 @@ per point in the same order.
 
 ```csharp
 var deferred = new ChebyshevApproximation(
-    _ => throw new InvalidOperationException("not used"),
+    (Func<double[], double>?)null,  // no function needed
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
     nNodes: new[] { 5, 5 },
     deferBuild: true);

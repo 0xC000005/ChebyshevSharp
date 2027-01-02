@@ -10,7 +10,8 @@ pattern.
 ## Build And Update Interpolants
 
 - [Pre-computed Values](from-values.md) builds an approximation from an existing
-  Chebyshev grid, or fits one to results at scattered points.
+  Chebyshev grid, fits one to results at scattered points, or solves an equation
+  for an unknown function.
 - [Error-Driven Construction](error-driven-construction.md) increases node
   counts until a target error is reached.
 - [Adaptive Refinement](adaptive-refinement.md) covers automatic knots, Sobol
@@ -41,5 +42,5 @@ pattern.
   and scales them by a number.
 - [Extrusion & Slicing](extrude-slice.md) fixes or adds coordinates to reshape a
   model.
-- [Evaluation Methods](advanced-usage.md) covers evaluating many points or
-  several derivatives.
+- [Evaluation Methods](advanced-usage.md) covers evaluating many points,
+  ladders or several derivatives.
