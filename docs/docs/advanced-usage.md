@@ -24,6 +24,22 @@ double[] deltas = cheb.EvalBatch(points, new[] { 1, 0, 0 });
 differentiate the grid once and reuse it. That is much faster than your own loop in one dimension and can
 help in two. In three or more dimensions it takes about as long as your own loop.
 
+Pass a list of orders to get several derivatives at every point. The result has one row per point
+and one entry per order:
+
+```csharp
+double[][] table = cheb.EvalBatch(points, new[]
+{
+    new[] { 0, 0, 0 },  // value
+    new[] { 1, 0, 0 },  // delta
+    new[] { 0, 1, 0 },  // vega
+});
+double firstDelta = table[0][1];
+```
+
+A [tensor train](tensor-train.md#batch-evaluation) shares most of the work between the orders. The
+other classes work through the orders one by one.
+
 ## Which Method
 
 All four classes have the same three methods:
@@ -31,7 +47,7 @@ All four classes have the same three methods:
 | Method | Use case |
 |--------|----------|
 | `Eval` | One point: the value, or one derivative. Recommended for most uses. |
-| `EvalBatch` | Many points: the values, or the same derivative at each. |
+| `EvalBatch` | Many points: the values, one derivative, or several derivatives at each. |
 | `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
 
 Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to

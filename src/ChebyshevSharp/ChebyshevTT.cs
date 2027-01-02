@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics.Tensors;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -374,7 +375,7 @@ public class ChebyshevTT
     public double Eval(double[] point)
     {
         CheckPoint(point);
-        return EvalCore(ToStorageOrder(point));
+        return EvalCore([point], [new int[_numDimensions]])[0][0];
     }
 
     /// <summary>
@@ -388,7 +389,7 @@ public class ChebyshevTT
         CheckPoint(point);
         EvaluationArguments.ValidateDerivativeOrder(
             derivativeOrder, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
-        return EvalCore(ToStorageOrder(point), ToStorageOrder(derivativeOrder));
+        return EvalCore([point], [derivativeOrder])[0][0];
     }
 
     private void CheckPoint(double[] point)
@@ -398,67 +399,116 @@ public class ChebyshevTT
     }
 
     /// <summary>
-    /// Value, or the derivative given by <paramref name="orders"/>, for inputs in
-    /// storage order. Never remaps dimensions, so concurrent calls are safe.
+    /// Every order at every point, one row per point. An order differentiates some cores. The
+    /// cores before the first and after the last of them give the same product for every order,
+    /// so each of those products is computed once per point.
     /// </summary>
-    private double EvalCore(double[] point, int[]? orders = null)
+    private double[][] EvalCore(double[][] points, int[][] derivativeOrders)
     {
-        // result starts as 1x1 identity
-        double[] result = { 1.0 };
-        int resultRows = 1;
-
-        for (int d = 0; d < _numDimensions; d++)
+        var results = new double[points.Length][];
+        int last = _numDimensions - 1;
+        // Plain loops: this setup runs on every Eval, and small trains take a tenth of a microsecond.
+        int[][] orders = Array.ConvertAll(derivativeOrders, ToStorageOrder);
+        var spans = new (int First, int Last)[orders.Length];
+        var highest = new int[_numDimensions];
+        int lastFirst = -1, firstLast = last;
+        for (int q = 0; q < orders.Length; q++)
         {
-            double a = _domain[d][0], b = _domain[d][1];
-            double scaled = 2.0 * (point[d] - a) / (b - a) - 1.0;
-
-            // Evaluate Chebyshev polynomials T_0..T_{n-1} via recurrence
-            int nk = _nNodes[d];
-            double[] q = ChebyshevPolynomials(scaled, nk);
-            for (int m = 1; orders is not null && m <= orders[d]; m++)
-                q = DifferentiateBasis(q, scaled, m);
-
-            // Contract: v[i,k] = sum_j q[j] * core[i,j,k]
-            var core = _coeffCores![d];
-            int rRight = core.RRight;
-            int vLength = TensorShape.Length([resultRows, rRight], nameof(Eval));
-            double[] v = new double[vLength];
-
-            for (int i = 0; i < resultRows; i++)
-                for (int k = 0; k < rRight; k++)
-                {
-                    double sum = 0;
-                    for (int j = 0; j < nk; j++)
-                        sum += q[j] * core[i, j, k];
-                    v[i * rRight + k] = sum;
-                }
-
-            // Result is a flat row vector of length resultRows. Contract it
-            // with v[resultRows, rRight] to obtain the next rank-space row.
-            double[] newResult = new double[rRight];
-            for (int k = 0; k < rRight; k++)
+            int first = last, final = -1;
+            for (int k = 0; k <= last; k++)
             {
-                double sum = 0;
-                for (int j = 0; j < resultRows; j++)
-                    sum += result[j] * v[j * rRight + k];
-                newResult[k] = sum;
+                if (orders[q][k] == 0) continue;
+                first = Math.Min(first, k);
+                final = k;
+                highest[k] = Math.Max(highest[k], orders[q][k]);
             }
-
-            result = newResult;
-            resultRows = rRight;
+            // A value differentiates nothing, so it can end at the last core.
+            if (final < 0) final = last;
+            spans[q] = (first, final);
+            lastFirst = Math.Max(lastFirst, first);
+            firstLast = Math.Min(firstLast, final);
         }
 
-        // Apply the chain rule last, one factor at a time: a power of 2 / (b - a)
-        // can overflow when the derivative itself does not.
-        double value = result[0];
-        for (int d = 0; orders is not null && d < _numDimensions; d++)
-            for (int m = 0; m < orders[d]; m++)
+        for (int p = 0; p < points.Length; p++)
+        {
+            double[] point = ToStorageOrder(points[p]);
+
+            // bases[k][m] is derivative m of the polynomials of core k.
+            var bases = new double[_numDimensions][][];
+            for (int k = 0; k <= last; k++)
+            {
+                double a = _domain[k][0], b = _domain[k][1];
+                double scaled = 2.0 * (point[k] - a) / (b - a) - 1.0;
+                bases[k] = new double[highest[k] + 1][];
+                bases[k][0] = ChebyshevPolynomials(scaled, _nNodes[k]);
+                for (int m = 1; m <= highest[k]; m++)
+                    bases[k][m] = DifferentiateBasis(bases[k][m - 1], scaled, m);
+            }
+
+            // right[k] is the product of all cores after core k.
+            var right = new double[_numDimensions][];
+            right[last] = [1.0];
+            for (int k = last; k > firstLast; k--)
+                right[k - 1] = TimesRight(_coeffCores![k], bases[k][0], right[k]);
+
+            results[p] = new double[orders.Length];
+            double[] left = [1.0];
+            for (int k = 0; k <= lastFirst; k++)
+            {
+                // Row j belongs to polynomial j of core k.
+                double[] open = TimesMatrix(left, _coeffCores![k].Data);
+                for (int q = 0; q < orders.Length; q++)
+                {
+                    if (spans[q].First != k) continue;
+                    double[] row = TimesMatrix(bases[k][orders[q][k]], open);
+                    for (int i = k + 1; i <= spans[q].Last; i++)
+                        row = TimesMatrix(bases[i][orders[q][i]], TimesMatrix(row, _coeffCores[i].Data));
+                    results[p][q] = ChainRule(TensorPrimitives.Dot<double>(row, right[spans[q].Last]), orders[q]);
+                }
+                if (k < lastFirst) left = TimesMatrix(bases[k][0], open);
+            }
+        }
+        return results;
+    }
+
+    /// <summary>Row vector times a row-major matrix.</summary>
+    private static double[] TimesMatrix(double[] vector, double[] matrix)
+    {
+        int columns = matrix.Length / vector.Length;
+        if (columns == 1) return [TensorPrimitives.Dot<double>(vector, matrix)];
+        var result = new double[columns];
+        for (int i = 0; i < vector.Length; i++)
+            TensorPrimitives.MultiplyAdd(matrix.AsSpan(i * columns, columns), vector[i], result, result);
+        return result;
+    }
+
+    /// <summary>Contract a core with its polynomials and with the product of the cores after it.</summary>
+    private static double[] TimesRight(TensorTrainKernel.TtCore core, double[] basis, double[] right)
+    {
+        int size = core.Data.Length / core.RLeft;
+        var weights = new double[size];
+        for (int j = 0; j < basis.Length; j++)
+            TensorPrimitives.Multiply(right, basis[j], weights.AsSpan(j * right.Length));
+        var result = new double[core.RLeft];
+        for (int i = 0; i < result.Length; i++)
+            result[i] = TensorPrimitives.Dot(core.Data.AsSpan(i * size, size), weights);
+        return result;
+    }
+
+    /// <summary>
+    /// Scale a derivative on [-1, 1] to the domain, one factor at a time: a power of
+    /// 2 / (b - a) can overflow when the derivative itself does not.
+    /// </summary>
+    private double ChainRule(double value, int[] order)
+    {
+        for (int d = 0; d < _numDimensions; d++)
+            for (int m = 0; m < order[d]; m++)
                 value *= 2.0 / (_domain[d][1] - _domain[d][0]);
         return value;
     }
 
     /// <summary>
-    /// Evaluate a value or a derivative at many points. Takes as long as calling <c>Eval</c> in a loop.
+    /// Evaluate a value or a derivative at many points.
     /// </summary>
     /// <param name="points">Query points inside the declared domain, one coordinate per dimension.</param>
     /// <param name="derivativeOrder">Derivative order per dimension, 0 for none. Null gives the values.</param>
@@ -471,8 +521,27 @@ public class ChebyshevTT
         derivativeOrder ??= new int[_numDimensions];
         EvaluationArguments.ValidateDerivativeOrder(
             derivativeOrder, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
-        int[] order = ToStorageOrder(derivativeOrder);
-        return Array.ConvertAll(points, point => EvalCore(ToStorageOrder(point), order));
+        return Array.ConvertAll(EvalCore(points, [derivativeOrder]), row => row[0]);
+    }
+
+    /// <summary>
+    /// Evaluate several derivatives at many points. The orders share the work on the cores they
+    /// do not differentiate, so one call is faster than one call per order.
+    /// </summary>
+    /// <param name="points">Query points inside the declared domain, one coordinate per dimension.</param>
+    /// <param name="derivativeOrders">One derivative order per dimension in each inner array,
+    /// from 0 to <see cref="MaxDerivativeOrder"/>.</param>
+    /// <returns>One row per point, with one result per derivative order.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If a point or a derivative-order row has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[][] EvalBatch(double[][] points, int[][] derivativeOrders)
+    {
+        CheckBuilt();
+        EvaluationArguments.ValidatePointsInDomain(points, _numDimensions, ToCallerOrder(_domain));
+        EvaluationArguments.ValidateDerivativeOrders(
+            derivativeOrders, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return EvalCore(points, derivativeOrders);
     }
 
     // ------------------------------------------------------------------
@@ -491,15 +560,14 @@ public class ChebyshevTT
     /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
     /// <remarks>
     /// Derivatives differentiate the Chebyshev basis exactly, including at the domain
-    /// endpoints.
+    /// endpoints. The orders share the work on the cores they do not differentiate.
     /// </remarks>
     public double[] EvalMulti(double[] point, int[][] derivativeOrders)
     {
         CheckPoint(point);
         EvaluationArguments.ValidateDerivativeOrders(
             derivativeOrders, _numDimensions, maxDerivativeOrder: MaxDerivativeOrder);
-        double[] stored = ToStorageOrder(point);
-        return Array.ConvertAll(derivativeOrders, order => EvalCore(stored, ToStorageOrder(order)));
+        return EvalCore([point], derivativeOrders)[0];
     }
 
     // ------------------------------------------------------------------

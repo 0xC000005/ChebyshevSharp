@@ -14,6 +14,21 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Added
+
+- **`EvalBatch(points, derivativeOrders)`** returns several derivatives at many points, on all four
+  classes: one row per point and one entry per order. A tensor train computes the work that the
+  orders have in common once, and `ChebyshevTT.EvalMulti` now does the same.
+  The value and all first derivatives now take 2.1 instead of 20 microseconds per point with 5
+  dimensions, and 11 instead of 376 with 20 (11 nodes per dimension, largest rank 12 and 11).
+  Single values of trains like these are three to four times as fast as before. On the
+  smallest train timed (2 dimensions, 4 nodes, rank 2) one `Eval` takes 0.16 instead of 0.10
+  microseconds.
+  A literal `null` or `[]` as the second argument of `EvalBatch` no longer compiles, because it could
+  mean one order or a list. Leave the argument out to get values.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading

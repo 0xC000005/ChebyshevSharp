@@ -327,7 +327,38 @@ double[] values = tt.EvalBatch(points);
 double[] deltas = tt.EvalBatch(points, new[] { 1, 0, 0, 0, 0 });
 ```
 
-`EvalBatch` takes about as long as calling `Eval` in a loop.
+Without a list of orders, `EvalBatch` takes about as long as calling `Eval` in a loop.
+
+To get several derivatives at many points, pass a list of orders. The result has one row per point
+and one entry per order:
+
+```csharp
+double[][] table = tt.EvalBatch(points, new[]
+{
+    new[] { 0, 0, 0, 0, 0 },  // Price
+    new[] { 1, 0, 0, 0, 0 },  // Delta
+    new[] { 0, 0, 0, 1, 0 },  // Vega
+});
+double secondVega = table[1][2];
+```
+
+Ask for everything in one call. A tensor train is a chain of small cores, one per dimension. A
+derivative in one dimension changes one core, so the products to its left and right are computed
+once per point and shared by all the orders. Microseconds per point, for 2,000 points and 11 nodes
+per dimension:
+
+| Dimensions | Largest rank | Value only | Value and all first derivatives, one call per order | In one call |
+|---|---|---|---|---|
+| 5 | 12 | 1.0 | 6.4 | 2.1 |
+| 10 | 12 | 2.4 | 29 | 5.2 |
+| 20 | 11 | 4.5 | 110 | 11 |
+
+The timings are from one machine. `EvalMulti` shares the work at a single point in the same way.
+
+- Entries follow your list and your dimension order, also after `Reorder`.
+- Second derivatives in one dimension share the work too. A mixed derivative shares only the part of
+  the chain outside its dimensions.
+- The answers are the same as from separate calls. Sharing makes them faster, not more accurate.
 
 ### Derivatives
 

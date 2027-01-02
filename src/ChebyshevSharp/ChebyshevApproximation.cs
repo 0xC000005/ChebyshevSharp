@@ -443,11 +443,32 @@ public class ChebyshevApproximation
         derivativeOrder ??= new int[NumDimensions];
         EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return EvalBatchCore(points, derivativeOrder);
+    }
 
+    /// <summary>Evaluate several derivatives at many points.</summary>
+    /// <param name="points">Points inside the declared domain as double[N][numDimensions].</param>
+    /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.</param>
+    /// <returns>One row per point, with one result per derivative order.</returns>
+    /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
+    /// <exception cref="ArgumentException">If a point row or a derivative-order row has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[][] EvalBatch(double[][] points, int[][] derivativeOrders)
+    {
+        if (_tensorValues == null)
+            throw new InvalidOperationException("Call Build() first");
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        double[][] columns = Array.ConvertAll(derivativeOrders, order => EvalBatchCore(points, order));
+        return [.. points.Select((_, i) => Array.ConvertAll(columns, column => column[i]))];
+    }
+
+    private double[] EvalBatchCore(double[][] points, int[] derivativeOrder)
+    {
         double[] results = new double[points.Length];
         // Differentiating the grid once costs n per grid value. Differentiating the
         // weights costs n² per point. Pick the cheaper one for each axis.
-        double[] values = _tensorValues;
+        double[] values = _tensorValues!;
         int[] remaining = (int[])derivativeOrder.Clone();
         for (int d = 0, trail = values.Length; d < NumDimensions; d++)
         {
