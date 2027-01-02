@@ -80,7 +80,9 @@ internal random grid checks, and evaluation-cache reuse. Inspect
 rank-space contractions rather than dense tensor contractions. Benchmark latency on the
 target hardware when TT evaluation sits in a Monte Carlo or calibration loop.
 
-**Batch eval:** `EvalBatch` is a convenience. It takes about as long as calling `Eval` in a loop.
+**Several derivatives:** pass all the orders to one `EvalBatch` or `EvalMulti` call. They share most of
+the work. See [Batch evaluation](tensor-train.md#batch-evaluation) for timings. For one order,
+`EvalBatch` takes about as long as calling `Eval` in a loop.
 
 **When to use TT vs. Slider:** If the function is nearly additively separable, `ChebyshevSlider` provides simpler error analysis. If cross-variable coupling is significant (e.g., $S \cdot \sigma$ interactions in Black-Scholes), `ChebyshevTT` captures it through higher TT rank.
 
