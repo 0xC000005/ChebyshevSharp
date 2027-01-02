@@ -271,7 +271,7 @@ double[] rootsAlongX = spline2d.Roots(
 );
 ```
 
-A root at a knot, found by both pieces, is reported once. Two roots on either side of a knot stay separate, however close they are. If the left and right piece limits have opposite signs at a knot, `Roots()` reports the knot as a zero crossing even when neither individual piece has an interior root. This follows the piecewise rootfinding convention used by Chebfun for sign-changing jumps.
+A root at a knot, found by both pieces, is reported once. Two roots on either side of a knot stay separate, however close they are, when the spline has the same sign on both sides of the knot. When the sign changes at the knot, roots within 1e-10 of the domain width count as the knot itself. If the left and right piece limits have opposite signs at a knot, `Roots()` reports the knot as a zero crossing even when neither individual piece has an interior root. This follows the piecewise rootfinding convention used by Chebfun for sign-changing jumps.
 
 ### Minimization and Maximization
 
