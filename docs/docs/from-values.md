@@ -125,6 +125,72 @@ var tt = ChebyshevTT.FromValues(
 For high-dimensional models, prefer `new ChebyshevTT(...).Build(method: "cross")`
 unless the dense tensor is intentionally small enough to materialize.
 
+## Fit Existing Results at Scattered Points
+
+If you already have a file of results and cannot choose the points, use
+`FromSamples()`. It fits a polynomial by least squares and returns an ordinary
+`ChebyshevApproximation`. The file here stands for 500 stored option prices,
+rounded to the cent:
+
+```csharp
+using System.Globalization;
+using ChebyshevSharp;
+using MathNet.Numerics.Distributions;
+
+// Write a file of option prices. Yours already exists.
+static double Price(double spot, double vol)
+{
+    double d1 = (Math.Log(spot / 100) + 0.03 + vol * vol / 2) / vol;
+    return spot * Normal.CDF(0, 1, d1) - 100 * Math.Exp(-0.03) * Normal.CDF(0, 1, d1 - vol);
+}
+var random = new Random(0);
+File.WriteAllLines("results.csv", Enumerable.Range(0, 500).Select(_ =>
+{
+    double spot = 80 + 40 * random.NextDouble(), vol = 0.1 + 0.3 * random.NextDouble();
+    return FormattableString.Invariant($"{spot:F4},{vol:F4},{Price(spot, vol):F2}");
+}));
+
+double[][] rows = File.ReadLines("results.csv")
+    .Select(line => line.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray())
+    .ToArray();
+double[][] points = rows.Select(r => r[..2]).ToArray();
+double[] values = rows.Select(r => r[2]).ToArray();
+double[][] domain = [[80, 120], [0.1, 0.4]];
+
+// Keep the last 100 rows to measure the error.
+var model = ChebyshevApproximation.FromSamples(points[..400], values[..400], domain, degree: 6);
+if (model.BuildWarning != null) Console.WriteLine(model.BuildWarning);
+
+double[] fitted = model.EvalBatch(points[400..]);
+double rms = Math.Sqrt(fitted.Zip(values[400..], (a, b) => (a - b) * (a - b)).Average());
+Console.WriteLine($"{rms:F4}");                             // 0.0140
+Console.WriteLine($"{model.Eval([100, 0.2], [1, 0]):F4}");  // 0.5994, the exact delta is 0.5987
+```
+
+The error figures below are RMS errors for `exp((x + y - z) / 2)` with each input
+between -3 and 3. Each case was run with five sets of random samples.
+
+- **Number of samples.** In `d` dimensions, degree `p` has `(p + d)! / (p! d!)`
+  terms: 28 in the option example. Use at least three times as many samples. With fewer samples
+  than terms you get an error. A fit with about 1,000 terms takes several seconds.
+- **Check with rows you left out.** The error on the rows used for the fit is
+  too low. With 88 uniform samples and the 84 terms of degree 6 it was about 0.002
+  or less, while the true error was 0.18 to 0.35.
+- **Correlated inputs.** The model is only good near the samples. We drew 400
+  samples from normal inputs with correlation 0.99, cut off at -3 and 3. At degree 4
+  the error was 0.002 near the samples and 10 to 16 over the whole domain. Rows you
+  leave out do not show this, because they lie near the other samples. `Integrate()`,
+  `SobolIndices()`, `Minimize()` and `Maximize()` use the whole domain, so do not
+  trust them in this case.
+- **Read `BuildWarning`.** It is set when the condition number of the fit is
+  above 500. No warning does not mean the whole domain is fine. With correlation 0.5
+  and degree 3 there was no warning, and the error was up to 0.07 near the samples
+  and about 2 over the domain. Normal inputs without any correlation gather in the
+  middle too: up to 0.17 and about 2, also without a warning.
+  A `.json` file keeps the warning, a `.pcb` file does not.
+- **If you can choose the points, use `Nodes()` and `FromValues()`.** In the
+  option example a grid of 25 points is about as accurate as the 400 samples.
+
 ## Indexing Convention
 
 The last index varies fastest. With two inputs and `n1` nodes in the second,
@@ -301,6 +367,19 @@ not available on `FromValues()` results.
 | `maxDerivativeOrder` | `int` (default 2) | Maximum derivative order |
 
 **Returns** `ChebyshevApproximation` with `Function = null`.
+
+### `ChebyshevApproximation.FromSamples()`
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `points` | `double[][]` | One row per sample, one coordinate per dimension |
+| `values` | `double[]` | One result per row |
+| `domain` | `double[][]` | Bounds per dimension. All samples must be inside |
+| `degree` | `int` | Highest total degree |
+| `maxDerivativeOrder` | `int` (default 2) | Maximum derivative order |
+
+**Returns** `ChebyshevApproximation` with `Function = null` and `degree + 1` nodes per dimension.
+Throws `ArgumentException` when the samples do not determine every term.
 
 ### `ChebyshevSpline.Nodes()`
 

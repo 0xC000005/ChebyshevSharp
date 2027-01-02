@@ -69,6 +69,10 @@ how-to guides, and API reference.
   `ChebyshevApproximation.Build` with automatic node counts take `checkPoints`. Name a narrow peak
   there, because the built-in checks can miss it. `BuildWarning` is set if the model is still wrong at
   one of the points. See [Name the points that matter](tensor-train.md#name-the-points-that-matter).
+- **Fit results you already have.** `ChebyshevApproximation.FromSamples(points, values, domain, degree)`
+  fits a model to results at scattered points by least squares. It is only reliable near the samples. It
+  sets `BuildWarning` when they are too few or leave parts of the domain empty. See
+  [Fit existing results](from-values.md#fit-existing-results-at-scattered-points).
 
 ### Changed
 
