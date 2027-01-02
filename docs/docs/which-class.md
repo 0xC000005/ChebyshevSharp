@@ -30,6 +30,9 @@ Do you already have values on a Chebyshev grid?
   piecewise full-grid values -> ChebyshevSpline.FromValues
   high-dimensional dense values -> ChebyshevTT.FromValues only if the dense
     tensor is intentionally feasible
+
+Do you have results at scattered points?
+  -> ChebyshevApproximation.FromSamples
 ```
 
 ## Class Comparison

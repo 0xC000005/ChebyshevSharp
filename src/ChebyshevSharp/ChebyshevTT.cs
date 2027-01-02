@@ -1225,7 +1225,7 @@ public class ChebyshevTT
     /// <summary>
     /// Evaluate Chebyshev polynomials T_0(x), T_1(x), ..., T_{n-1}(x) via three-term recurrence.
     /// </summary>
-    private static double[] ChebyshevPolynomials(double x, int n)
+    internal static double[] ChebyshevPolynomials(double x, int n)
     {
         double[] T = new double[n];
         if (n == 0) return T;

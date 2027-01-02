@@ -14,6 +14,14 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Added
+
+- `ChebyshevApproximation.FromSamples(points, values, domain, degree)` fits a model to existing
+  results at scattered points by least squares. It is only reliable near the samples. It sets
+  `BuildWarning` when they are too few or leave parts of the domain empty.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading

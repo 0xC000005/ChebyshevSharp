@@ -10,7 +10,7 @@ pattern.
 ## Build And Update Interpolants
 
 - [Pre-computed Values](from-values.md) builds an approximation from an existing
-  Chebyshev grid.
+  Chebyshev grid, or fits one to results at scattered points.
 - [Error-Driven Construction](error-driven-construction.md) increases node
   counts until a target error is reached.
 - [Adaptive Refinement](adaptive-refinement.md) covers automatic knots, Sobol

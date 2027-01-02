@@ -30,7 +30,7 @@ internal static class Sensitivity
     }
 
     /// <summary>Convert flat row-major index → multi-index (one int per dimension).</summary>
-    private static int[] UnravelIndex(long flat, int[] shape)
+    internal static int[] UnravelIndex(long flat, int[] shape)
     {
         int n = shape.Length;
         var idx = new int[n];
