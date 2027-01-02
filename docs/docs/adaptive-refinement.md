@@ -105,7 +105,8 @@ SobolResult s = model.SobolIndices([input, null, null]);
   Build the model on a domain that covers the values you expect.
 - A domain far in the upper tail, such as 6 or more standard deviations above the mean, raises an
   error, because the cumulative distribution is too close to 1 there. Pass the distribution of the
-  input given that it lies in the domain. The lower tail has no such limit.
+  input given that it lies in the domain. The lower tail has no such limit. A spline piece that far
+  out loses accuracy without an error when the rest of the domain is not in the tail.
 
 Knots do not change the result, because they do not change the input distributions.
 

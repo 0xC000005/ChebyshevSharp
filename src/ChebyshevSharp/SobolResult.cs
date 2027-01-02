@@ -17,9 +17,10 @@ public sealed record SobolResult
     /// <param name="Variance">Variance of the output.</param>
     public SobolResult(double[] FirstOrder, double[] TotalOrder, double Variance)
     {
+        // First, because a variance that overflows makes the indices NaN.
+        this.Variance = Variance;
         this.FirstOrder = FirstOrder;
         this.TotalOrder = TotalOrder;
-        this.Variance = Variance;
     }
 
     /// <summary>First-order index per dimension. Sums to ≤ 1; sums to 1 for purely additive functions.</summary>

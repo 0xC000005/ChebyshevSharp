@@ -597,6 +597,20 @@ public class SobolIndicesTests
     [InlineData("dense")]
     [InlineData("spline")]
     [InlineData("tt")]
+    public void HugeValuesAreNotMistakenForAConstant(string kind)
+    {
+        SobolResult Indices(Func<double[], double> f) =>
+            Model(kind, f, [[-1, 1], [-1, 1]], [4, 4], [[0], []])([null, null]);
+        // The square of the mean overflows, and the variance does not.
+        AssertIndices([0.2, 0.8], [0.2, 0.8], 5e306 / 3, Indices(x => 1e153 * (100 + x[0] + 2 * x[1])));
+        var error = Assert.Throws<ArgumentException>(() => Indices(x => 1e160 * (x[0] + 2 * x[1])));
+        Assert.Contains("Variance must be finite", error.Message);
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
     public void UnusableDistributionsAreRejected(string kind)
     {
         var indices = Model(kind, x => x[0] + x[1], [[-1, 1], [-1, 1]], [4, 4], [[], []]);

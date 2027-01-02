@@ -14,7 +14,7 @@ internal static class Sensitivity
     // DCT and TT contractions can leave tiny nonzero energy for exactly constant
     // functions. Use a scale-relative floor so valid low-amplitude signals are not
     // erased by a fixed absolute cutoff.
-    private const double RelativeVarianceNoiseFloor = 1e-28;
+    private const double RelativeNoiseFloor = 1e-14;
 
     // A Cdf has about 16 digits, so a domain far in the upper tail is a difference of two
     // numbers near 1. Below this share the variance keeps fewer than about six digits.
@@ -206,7 +206,7 @@ internal static class Sensitivity
 
         var firstOrder = new double[nDim];
         var totalOrder = new double[nDim];
-        if (IsNumericalZeroVariance(variance, mean * mean + variance))
+        if (IsNumericallyConstant(mean, variance))
             return new SobolResult(firstOrder, totalOrder, 0.0);
         if (nDim == 1)
             return new SobolResult([1.0], [1.0], variance);
@@ -288,8 +288,9 @@ internal static class Sensitivity
         return padded;
     }
 
-    private static bool IsNumericalZeroVariance(double variance, double totalWeightedSquared) =>
-        variance <= totalWeightedSquared * RelativeVarianceNoiseFloor;
+    // The standard deviation, because the square of a large mean overflows.
+    private static bool IsNumericallyConstant(double mean, double variance) =>
+        Math.Sqrt(variance) <= Math.Abs(mean) * RelativeNoiseFloor;
 
     /// <summary>Convert flat row-major index → multi-index (one int per dimension).</summary>
     private static int[] UnravelIndex(long flat, int[] shape)
@@ -392,7 +393,7 @@ internal static class Sensitivity
         }
 
         double constant = leftConstant[0];
-        if (IsNumericalZeroVariance(variance, constant * constant + variance))
+        if (IsNumericallyConstant(constant, variance))
             return new SobolResult(new double[d], new double[d], 0.0);
         for (int k = 0; k < d; k++)
         {
