@@ -158,8 +158,7 @@ public class ChebyshevApproximation
     /// <summary>
     /// Create a new ChebyshevApproximation.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point) -> double. It can be null if
-    /// <paramref name="deferBuild"/> is true. Then give the values to <see cref="SetOriginalFunctionValues"/>.</param>
+    /// <param name="function">Function to approximate: f(point) -> double.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
@@ -173,15 +172,26 @@ public class ChebyshevApproximation
     /// <c>nWorkers: null</c> (the default).
     /// </remarks>
     public ChebyshevApproximation(
-        Func<double[], double>? function,
+        Func<double[], double> function,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2,
         bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
-        : this(function is null && deferBuild ? null : new SampledFunction(function!, nWorkers),
-            domain, nNodes, maxDerivativeOrder, deferBuild, progress)
+        : this(new SampledFunction(function, nWorkers), domain, nNodes, maxDerivativeOrder, deferBuild, progress)
+    {
+    }
+
+    /// <summary>
+    /// Create a grid without a function. Use it with <see cref="Basis"/>, and give the values to
+    /// <see cref="SetOriginalFunctionValues"/>.
+    /// </summary>
+    /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
+    /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
+    /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
+    public ChebyshevApproximation(double[][] domain, int[] nNodes, int maxDerivativeOrder = 2)
+        : this((SampledFunction?)null, domain, nNodes, maxDerivativeOrder, deferBuild: false, progress: null)
     {
     }
 
@@ -600,8 +610,8 @@ public class ChebyshevApproximation
     /// </summary>
     /// <remarks>
     /// The matrix does not depend on the values, so you can use it to solve for them, as in a Bellman,
-    /// Euler or pricing equation. The model needs a grid but no function: pass a null function and
-    /// <c>deferBuild: true</c> to the constructor. Give the solution to <see cref="SetOriginalFunctionValues"/>.
+    /// Euler or pricing equation. The model needs a grid but no function:
+    /// <c>new ChebyshevApproximation(domain, nNodes)</c>. Give the solution to <see cref="SetOriginalFunctionValues"/>.
     /// The whole matrix is stored, so this is for small grids.
     /// </remarks>
     /// <param name="points">Points inside the declared domain as double[N][numDimensions].</param>

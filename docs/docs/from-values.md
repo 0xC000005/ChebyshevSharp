@@ -313,8 +313,8 @@ for the derivative with respect to the first input.
 You do not need the grid values to get the matrix, so an equation for a function
 becomes a linear system for a few numbers:
 
-1. Make a model with a null function and `deferBuild: true`. It has a grid and no values. The
-   compiler needs the type of the null: `(Func<double[], double>?)null`.
+1. Make a model without a function: `new ChebyshevApproximation(domain, nNodes)`. It has a grid
+   and no values.
 2. Get the grid with `GetEvaluationPoints()`. With two inputs, `.Chunk(2).ToArray()`
    turns the flat array into one row per point.
 3. Write the equation at the grid points, with `Basis()` wherever the unknown function appears.
@@ -338,8 +338,7 @@ using MathNet.Numerics.LinearAlgebra;
 double beta = 0.95, theta = -1.5, mean = 0.0179, rho = -0.139, sigma = 0.0348;
 int n = 12;
 var model = new ChebyshevApproximation(
-    (Func<double[], double>?)null,
-    new[] { new[] { mean - 0.3, mean + 0.3 } }, new[] { n }, deferBuild: true);
+    new[] { new[] { mean - 0.3, mean + 0.3 } }, new[] { n });
 double[] x = model.GetEvaluationPoints();
 
 // The noise is normal. Average over 29 equally spaced shocks, from -7 to 7 standard deviations.

@@ -9,7 +9,7 @@ public class BasisTests
     private static readonly double[][] Points = [[0.3, -0.7], [1, 0], [2, 1], [0, 0.25]];  // y = 0 is a node.
 
     private static ChebyshevApproximation Grid(double[][] domain, int[] nNodes) =>
-        new((Func<double[], double>?)null, domain, nNodes, deferBuild: true);
+        new(domain, nNodes);
 
     private static Matrix<double> Matrix(ChebyshevApproximation model, double[][] points, int[]? order = null) =>
         Matrix<double>.Build.DenseOfArray(model.Basis(points, order));
