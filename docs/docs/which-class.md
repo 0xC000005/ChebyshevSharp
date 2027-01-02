@@ -24,13 +24,10 @@ Can you afford the dense grid prod(n_i)?
   no:
     variables are additive or can be grouped -> ChebyshevSlider
     variables have general cross-coupling -> ChebyshevTT with method: "cross"
-
-Do you already have values on a Chebyshev grid?
-  dense full-grid values -> ChebyshevApproximation.FromValues
-  piecewise full-grid values -> ChebyshevSpline.FromValues
-  high-dimensional dense values -> ChebyshevTT.FromValues only if the dense
-    tensor is intentionally feasible
 ```
+
+If you already have values on a Chebyshev grid, start from
+[Pre-computed Values](from-values.md). It shows the nodes and the order they must be in.
 
 ## Class Comparison
 
@@ -52,6 +49,14 @@ $$
 
 This is why a 4D grid with 15 nodes per dimension is usually manageable
 (`50,625` values), while a 7D grid with 35 nodes per dimension is not.
+
+<figure>
+
+![Numbers stored against the number of inputs. The full grid reaches trillions at 12 inputs, a tensor train of rank 5 needs about 3,000 and a slider with pairs of inputs about 700.](../images/grid-cost-light.svg)
+![Numbers stored against the number of inputs. The full grid reaches trillions at 12 inputs, a tensor train of rank 5 needs about 3,000 and a slider with pairs of inputs about 700.](../images/grid-cost-dark.svg)
+
+<figcaption>Figure 1. Why the full grid stops working. Each extra input multiplies it by 11, but only adds a little to a tensor train or a slider. The line for the tensor train assumes that rank 5 is enough.</figcaption>
+</figure>
 
 Splines multiply that dense-grid cost by the number of pieces:
 
@@ -89,8 +94,6 @@ seeds, and stopping tolerances still affect accuracy and reproducibility.
   too large. Prefer `Build(method: "cross")` for high-dimensional work.
 - Avoid `ToDense()`, TT-SVD, and `ChebyshevTT.FromValues()` unless the full
   tensor is intentionally small enough to materialize.
-- If you need precomputed values, use [Pre-computed Values](from-values.md) and
-  confirm that your node ordering matches ChebyshevSharp's Type-I root nodes.
 
 ## Validation Checklist
 

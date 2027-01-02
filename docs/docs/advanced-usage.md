@@ -4,6 +4,19 @@ title: Evaluation Methods
 
 # Evaluation Methods
 
+## Which Method
+
+All four classes have the same three methods:
+
+| Method | Use case |
+|--------|----------|
+| `Eval` | One point: the value, or one derivative. Recommended for most uses. |
+| `EvalBatch` | Many points: the values, or the same derivative at each. |
+| `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
+
+Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to
+`maxDerivativeOrder` per dimension, 2 by default.
+
 ## Batch Evaluation
 
 `EvalBatch` evaluates a model at many points in one call:
@@ -23,19 +36,6 @@ double[] deltas = cheb.EvalBatch(points, new[] { 1, 0, 0 });
 `EvalBatch` loops over the points. For a derivative at many points, dense models and splines
 differentiate the grid once and reuse it. That is much faster than your own loop in one dimension and can
 help in two. In three or more dimensions it takes about as long as your own loop.
-
-## Which Method
-
-All four classes have the same three methods:
-
-| Method | Use case |
-|--------|----------|
-| `Eval` | One point: the value, or one derivative. Recommended for most uses. |
-| `EvalBatch` | Many points: the values, or the same derivative at each. |
-| `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
-
-Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to
-`maxDerivativeOrder` per dimension, 2 by default.
 
 ## Multi-Output Evaluation
 

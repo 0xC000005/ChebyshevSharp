@@ -4,7 +4,7 @@ title: Citations
 
 # Citations
 
-This page lists the references used by ChebyshevSharp documentation and algorithms.
+The main sources behind ChebyshevSharp, by topic.
 
 ## Chebyshev Interpolation
 
@@ -31,6 +31,7 @@ This page lists the references used by ChebyshevSharp documentation and algorith
 - Goreinov, S. A., Zamarashkin, N. L., and Tyrtyshnikov, E. E. (1997). "Pseudo-skeleton Approximations by Matrices of Maximal Volume." *Mathematical Notes*, 62(4), 515-519. DOI: [10.1007/BF02358985](https://doi.org/10.1007/BF02358985).
 - Savostyanov, D. V. and Oseledets, I. V. (2011). "Fast Adaptive Interpolation of Multi-dimensional Arrays in Tensor Train Format." *7th International Workshop on Multidimensional Systems*, 1-8. DOI: [10.1109/nDS.2011.6076873](https://doi.org/10.1109/nDS.2011.6076873).
 - Goreinov, S. A., Oseledets, I. V., Savostyanov, D. V., Tyrtyshnikov, E. E., and Zamarashkin, N. L. (2010). "How to Find a Good Submatrix." In *Matrix Methods: Theory, Algorithms and Applications*, World Scientific, 247-256. DOI: [10.1142/9789812836021_0015](https://doi.org/10.1142/9789812836021_0015). (The practical maxvol algorithm; the 1997/2001 Goreinov et al. papers above give the maximal-volume *concept*.)
+- Rudell, R. (1993). "Dynamic Variable Ordering for Ordered Binary Decision Diagrams." *ICCAD*, 42-47. DOI: [10.1109/ICCAD.1993.580029](https://doi.org/10.1109/ICCAD.1993.580029). (The sifting search used by `WithAutoOrder`.)
 
 ## Sensitivity Analysis
 
@@ -128,4 +129,4 @@ This page lists the references used by ChebyshevSharp documentation and algorith
 
 - ChebyshevSharp uses Type I roots with `n` nodes and no endpoints. This is the same point set documented by NumPy [`chebpts1`](https://numpy.org/doc/stable/reference/generated/numpy.polynomial.chebyshev.chebpts1.html), and the C# implementation converts values to coefficients with a DCT-II convention.
 - MoCaX source-package checks and Ruiz--Zeron examples use Chebyshev--Lobatto/extrema nodes: `N+1` nodes including endpoints, typically paired with DCT-I / Clenshaw--Curtis conventions.
-- Do not mix value tensors sampled on these grids. Resample or rebuild when moving data between conventions.
+- Do not mix value tensors sampled on these grids. Resample or rebuild when moving data between conventions. [Pre-computed Values](from-values.md#indexing-convention) shows the order that `FromValues()` expects.

@@ -39,8 +39,8 @@ double g = approx.Eval(point, gamma);
 An id is a position in the registry, not a derivative order: `approx.Eval(point, 1)` is the
 second derivative you registered.
 
-The registry is per-instance and **does** persist across Save/Load on all
-supported interpolant classes.
+Each model has its own registry. JSON files keep it. A model loaded from a `.pcb` file starts
+with an empty one, so call `GetDerivativeId` again.
 
 ## Introspection
 

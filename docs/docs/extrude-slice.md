@@ -19,6 +19,11 @@ they can be combined with the standard `+`, `-`, `*`, `/` operators:
 var portfolio = tradeA3d + tradeB3d;
 ```
 
+| Trade | Its inputs | Axis to insert | Common order |
+| --- | --- | --- | --- |
+| A | spot, rate | vol at index 2 | spot, rate, vol |
+| B | spot, vol | rate at index 1 | spot, rate, vol |
+
 **Slicing** is the inverse: it fixes a dimension at a specific value, reducing
 dimensionality via barycentric interpolation. Together, extrusion and slicing
 form the bridge between Chebyshev proxies on heterogeneous risk-factor sets.
@@ -41,35 +46,25 @@ $$
 
 for all $x$ in the domain. This is because any polynomial interpolation scheme
 reproduces constant functions exactly -- the constant $1$ is interpolated by
-$\sum_j 1 \cdot \ell_j(x) = 1$.
-
-> **Reference:** Berrut & Trefethen (2004), "Barycentric Lagrange Interpolation",
-> *SIAM Review* 46(3):501--517, Section 2.
+$\sum_j 1 \cdot \ell_j(x) = 1$ [1, Sec. 2].
 
 ### Extrusion Proof
 
 Given a $d$-dimensional CT with values $v_{i_1,\ldots,i_d}$, the extruded
 $(d+1)$-dimensional CT inserts a new axis at position $k$ with $M$ Chebyshev
-nodes, replicating values:
+nodes and copies the values $v_{i_1,\ldots,i_d}$ to each of them. Write $z$ for
+the new coordinate and $L_j$ for the basis functions of the new axis. The
+original axes keep their numbers $1$ to $d$. The values do not depend on $j$,
+so the sum over $j$ factors out:
 
 $$
-\hat{v}_{i_1,\ldots,i_{k-1},\,j,\,i_k,\ldots,i_d} = v_{i_1,\ldots,i_d}
-\quad \forall\; j = 0,\ldots,M-1
-$$
-
-Evaluating at any point $(x_1,\ldots,x_{k-1},x^*,x_k,\ldots,x_d)$:
-
-$$
-p(\mathbf{x}) = \sum_{\text{all indices}} v_{i_1,\ldots,i_d}
-\cdot \ell_j^{(k)}(x^*) \cdot \prod_{m \neq k} \ell_{i_m}^{(m)}(x_m)
-$$
-
-Since the values do not depend on $j$, the $j$-sum factors out:
-
-$$
-= \underbrace{\left(\sum_{j=0}^{M-1} \ell_j^{(k)}(x^*)\right)}_{= 1
-\;\text{(partition of unity)}} \cdot \sum_{i_1,\ldots,i_d} v_{i_1,\ldots,i_d}
-\prod_{m \neq k} \ell_{i_m}^{(m)}(x_m) = p_{\text{orig}}(\mathbf{x}_{\text{orig}})
+\begin{aligned}
+\hat{p}(\mathbf{x}, z)
+&= \underbrace{\sum_{j=0}^{M-1} L_j(z)}_{=\,1} \\
+&\quad \cdot \sum_{i_1,\ldots,i_d} v_{i_1,\ldots,i_d}
+\prod_{m=1}^{d} \ell_{i_m}^{(m)}(x_m) \\
+&= p(\mathbf{x})
+\end{aligned}
 $$
 
 **Result**: The extruded CT evaluates to the same represented interpolant as the
@@ -78,20 +73,19 @@ error to the represented model.
 
 ### Slicing Proof
 
-Given a $d$-dimensional CT, fixing dimension $k$ at value $x^*$:
+Given a $d$-dimensional CT, fix dimension $k$ at $x_k = x^*$ and do the sum over
+$i_k$ first:
 
 $$
-p(x_1,\ldots,x_{k-1},x^*,x_{k+1},\ldots,x_d) = \sum_{i_1,\ldots,i_d}
-v_{i_1,\ldots,i_d} \prod_{m=1}^{d} \ell_{i_m}^{(m)}(x_m) \bigg|_{x_k = x^*}
-$$
-
-Factoring out the $k$-th dimension:
-
-$$
-= \sum_{i_1,\ldots,i_{k-1},i_{k+1},\ldots,i_d}
-\underbrace{\left(\sum_{i_k} v_{i_1,\ldots,i_d}
-\cdot \ell_{i_k}^{(k)}(x^*)\right)}_{\hat{v}_{i_1,\ldots,i_{k-1},i_{k+1},\ldots,i_d}}
-\prod_{m \neq k} \ell_{i_m}^{(m)}(x_m)
+\begin{aligned}
+p(\mathbf{x})
+&= \sum_{i_1,\ldots,i_d} v_{i_1,\ldots,i_d}
+\prod_{m=1}^{d} \ell_{i_m}^{(m)}(x_m) \\
+&= \sum_{i_m,\; m \neq k}
+\underbrace{\left(\sum_{i_k} v_{i_1,\ldots,i_d}\,
+\ell_{i_k}^{(k)}(x^*)\right)}_{\hat{v}} \\
+&\quad \cdot \prod_{m \neq k} \ell_{i_m}^{(m)}(x_m)
+\end{aligned}
 $$
 
 The contracted values $\hat{v}$ define a valid $(d-1)$-dimensional CT.
@@ -122,17 +116,14 @@ $\sum_j v \cdot \ell_j(x^*) = v \cdot 1 = v$.
 ### Error Bounds
 
 - **Extrusion**: No additional approximation error is introduced in the
-  represented interpolant, following directly from the partition of unity
-  (Berrut & Trefethen 2004).
+  represented interpolant, following directly from the partition of unity.
 - **Slicing**: The sliced CT evaluates the polynomial interpolant at $x_k = x^*$.
   No additional modeling error is introduced beyond the original approximation
-  error and floating-point contraction error (Trefethen 2013, Ch. 8):
+  error and floating-point contraction error:
   if $\|f - p\|_\infty \leq \epsilon$, then
   $\|f(\cdot, x^*) - p(\cdot, x^*)\|_\infty \leq \epsilon$.
 
-> **Book reference:** Extrusion and slicing of Chebyshev Tensors is described
-> in Section 24.2.1, Listing 24.15 (slice) and Listing 24.16 (extrude) of
-> Ruiz & Zeron (2022), *Machine Learning for Risk Calculations: A Practitioner's View*, Wiley Finance.
+Ruiz and Zeron describe both operations [2, Sec. 24.2.1, Listings 24.15 and 24.16].
 
 ## Quick Start
 
@@ -398,9 +389,7 @@ See [Tensor Train Interpolation](tensor-train.md) for details.
 
 ## References
 
-- Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
-  *SIAM Review* 46(3):501--517.
-- Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.*
-  Wiley Finance. Section 24.2.1.
-- Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.*
-  SIAM. Chapter 8.
+1. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
+   *SIAM Review* 46(3):501--517.
+2. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.*
+   Wiley Finance.
