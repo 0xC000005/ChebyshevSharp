@@ -39,8 +39,9 @@ double delta = deltas[1 * vols.Length + 3];  // spot 100, volatility 0.25
 
 The result is a flat array and the last input changes fastest, as in `GetEvaluationPoints()`.
 
-On `ChebyshevApproximation` this is much faster than `EvalBatch`, because it works along one input at
-a time. Times on one machine, for models with 15 nodes per input:
+On `ChebyshevApproximation` with two or more inputs this is much faster than `EvalBatch` for many
+points, because it works along one input at a time. For one input or one point, use `EvalBatch`.
+Times on one machine, for models with 15 nodes per input:
 
 | Ladder | Points | `EvalBatch` | `EvalGrid` |
 |---|---|---|---|

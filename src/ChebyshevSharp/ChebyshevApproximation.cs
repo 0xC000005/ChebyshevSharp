@@ -447,7 +447,8 @@ public class ChebyshevApproximation
 
     /// <summary>
     /// Evaluate every combination of one list of coordinates per dimension, such as a spot and volatility ladder.
-    /// This is faster than <see cref="EvalBatch"/>, and much faster for many points.
+    /// With two or more inputs this is much faster than <see cref="EvalBatch"/> for many points.
+    /// For one input or one point, use <see cref="EvalBatch"/>.
     /// </summary>
     /// <param name="axes">One list of coordinates per dimension, in any order. Use one number to hold an input fixed.</param>
     /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
@@ -1387,28 +1388,10 @@ public class ChebyshevApproximation
         if (_evaluationPointsCache != null) return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
 
         int num = GetNumEvaluationPoints();
-        int ndim = NumDimensions;
-        int coordinateCount = TensorShape.Length([num, ndim], nameof(GetEvaluationPoints));
+        _ = TensorShape.Length([num, NumDimensions], nameof(GetEvaluationPoints));
         EnsureGridNodes();
-        var points = new double[coordinateCount];
-        var indices = new int[ndim];
-
-        for (int flat = 0; flat < num; flat++)
-        {
-            int rem = flat;
-            for (int d = ndim - 1; d >= 0; d--)
-            {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
-            }
-            for (int d = 0; d < ndim; d++)
-            {
-                points[flat * ndim + d] = _nodeArrays[d][indices[d]];
-            }
-        }
-
-        _evaluationPointsCache = points;
-        return CloneHelpers.DeepCopy(points)!;
+        _evaluationPointsCache = EvaluationArguments.GridPoints(_nodeArrays, num).SelectMany(point => point).ToArray();
+        return CloneHelpers.DeepCopy(_evaluationPointsCache)!;
     }
 
     /// <summary>
