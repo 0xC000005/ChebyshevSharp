@@ -38,7 +38,10 @@ public class ChebyshevTT
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
-    /// <summary>Warning if TT-Cross missed tolerance, or if the rank limit kept TT-SVD or <see cref="Reorder"/> from meeting it.</summary>
+    /// <summary>
+    /// Warning if TT-Cross missed tolerance, if the rank limit kept TT-SVD or <see cref="Reorder"/>
+    /// from meeting it, or if the model is wrong at one of the <c>checkPoints</c> of the build.
+    /// </summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -248,17 +251,26 @@ public class ChebyshevTT
     /// </summary>
     /// <param name="seed">Random seed for TT-Cross. The default, 0, makes builds repeatable. Null starts at random. Ignored for method="svd".</param>
     /// <param name="method">"cross" (default) or "svd".</param>
-    /// <exception cref="ArgumentException">If method is not "cross" or "svd", or if the function returns NaN or Infinity at a sampled grid point.</exception>
+    /// <param name="checkPoints">
+    /// Points inside the domain where something happens that a few random samples can miss, such as
+    /// a narrow peak. TT-Cross must fit the grid node nearest to each one. The finished model is then
+    /// compared with the function at the points themselves. <see cref="BuildWarning"/> is set if the
+    /// error there is larger than the tolerance times the root mean square of the model on its grid.
+    /// </param>
+    /// <exception cref="ArgumentException">If method is not "cross" or "svd", if a check point is not inside the domain, or if the function returns NaN or Infinity at a sampled point.</exception>
     /// <exception cref="InvalidOperationException">If this TT was loaded or created from values without the original function.</exception>
-    public void Build(int? seed = 0, string method = "cross")
+    public void Build(int? seed = 0, string method = "cross", double[][]? checkPoints = null)
     {
         if (method != "cross" && method != "svd")
             throw new ArgumentException($"method must be 'cross' or 'svd', got '{method}'");
         var function = GetRequiredFunction(nameof(Build));
+        checkPoints ??= [];
+        EvaluationArguments.ValidatePointsInDomain(checkPoints, _numDimensions, ToCallerOrder(_domain), nameof(checkPoints));
         string? warning = null;
         CrossDiagnostics? diagnostics = null;
 
         var sw = Stopwatch.StartNew();
+        double[] checkValues = function.Evaluate(checkPoints, null);
 
         // Step 1: Generate Chebyshev Type I nodes per dimension
         double[][] grids = new double[_numDimensions][];
@@ -284,8 +296,10 @@ public class ChebyshevTT
 
         if (method == "cross")
         {
+            int[][] checkNodes = Array.ConvertAll(checkPoints, point =>
+                ToStorageOrder(point).Zip(grids, NearestNode).ToArray());
             (valueCores, nEvals, diagnostics) = TensorTrainKernel.TtCross(
-                Sample, grids, _maxRank, _tolerance, _maxSweeps, seed, _progress);
+                Sample, grids, _maxRank, _tolerance, _maxSweeps, seed, _progress, checkNodes);
             if (diagnostics.StopReason != "tolerance")
                 warning = $"TT-Cross stopped ({diagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
@@ -307,15 +321,29 @@ public class ChebyshevTT
 
         _coeffCores = coeffCores;
         _ttRanks = ttRanks;
-        _totalBuildEvals = nEvals;
+        _totalBuildEvals = checked(nEvals + checkPoints.Length);
         Method = method;
         CrossDiagnostics = diagnostics;
-        BuildWarning = warning;
         _cachedErrorEstimate = null;
+        Built = true;
+        BuildWarning = warning ?? CheckPointWarning(checkPoints, checkValues, valueCores);
 
         sw.Stop();
         _buildTime = sw.Elapsed.TotalSeconds;
-        Built = true;
+    }
+
+    private static int NearestNode(double x, double[] grid) =>
+        Enumerable.Range(0, grid.Length).MinBy(i => Math.Abs(grid[i] - x));
+
+    /// <summary>A good average over the nodes can hide one bad node, and says nothing between them.</summary>
+    private string? CheckPointWarning(double[][] points, double[] expected, TensorTrainKernel.TtCore[] valueCores)
+    {
+        if (points.Length == 0) return null;
+        var (error, worst) = EvalBatch(points)
+            .Select((value, i) => (Error: Math.Abs(value - expected[i]), Index: i)).MaxBy(check => check.Error);
+        if (error <= _tolerance * TensorTrainKernel.RootMeanSquare(valueCores)) return null;
+        return $"The model meets tolerance {_tolerance:e2} on average over its nodes but is off by {error:e2} " +
+            $"at check point {SampledFunction.Describe(points[worst])}. Use more nodes or a smaller tolerance.";
     }
 
     private double FullGridSizeAsDouble()
@@ -1712,6 +1740,7 @@ public class ChebyshevTT
     /// <param name="nTrials">Maximum passes over the dimensions. The search stops earlier when a pass finds nothing better. 0 keeps the given order. Default 5.</param>
     /// <param name="seed">Seed for the builds. The default, 0, makes results repeatable.</param>
     /// <param name="progress">Optional progress reporter; receives the number of TT-Cross sweeps made so far, over all builds.</param>
+    /// <param name="checkPoints">Points that every build must fit, in original-dim order. See <see cref="Build"/>.</param>
     /// <returns>
     /// The build that met <paramref name="tolerance"/> with the smaller ranks, with <c>DimOrder</c>
     /// set. If neither met it, the one with the smaller residual, with <c>BuildWarning</c> set.
@@ -1731,15 +1760,16 @@ public class ChebyshevTT
         int maxSweeps = 10,
         int nTrials = 5,
         int? seed = 0,
-        IProgress<int>? progress = null) =>
-        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress);
+        IProgress<int>? progress = null,
+        double[][]? checkPoints = null) =>
+        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress, checkPoints);
 
     /// <summary>
     /// Build a TT from a function that takes many points per call, looking for a dimension order
     /// that needs smaller ranks.
     /// The function gets a matrix with one point per row and returns one value per row.
     /// </summary>
-    /// <inheritdoc cref="WithAutoOrder(Func{double[], double}, double[][], int[], int, double, int, int, int?, IProgress{int})" path="/param[@name!='function'] | /returns | /remarks"/>
+    /// <inheritdoc cref="WithAutoOrder(Func{double[], double}, double[][], int[], int, double, int, int, int?, IProgress{int}, double[][])" path="/param[@name!='function'] | /returns | /remarks"/>
     public static ChebyshevTT WithAutoOrder(
         Func<double[,], double[]> function,
         double[][] domain,
@@ -1749,8 +1779,9 @@ public class ChebyshevTT
         int maxSweeps = 10,
         int nTrials = 5,
         int? seed = 0,
-        IProgress<int>? progress = null) =>
-        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress);
+        IProgress<int>? progress = null,
+        double[][]? checkPoints = null) =>
+        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress, checkPoints);
 
     private static ChebyshevTT WithAutoOrder(
         SampledFunction source,
@@ -1761,7 +1792,8 @@ public class ChebyshevTT
         int maxSweeps,
         int nTrials,
         int? seed,
-        IProgress<int>? progress)
+        IProgress<int>? progress,
+        double[][]? checkPoints)
     {
         ValidateFixedGridArguments(domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
@@ -1778,7 +1810,7 @@ public class ChebyshevTT
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
                 rank, tolerance, maxSweeps, maxDerivativeOrder: 2, total)
             { _dimOrder = (int[])order.Clone() };
-            tt.Build(seed: seed);
+            tt.Build(seed, checkPoints: checkPoints);
             calls += tt._totalBuildEvals;
             return tt;
         }
@@ -1796,21 +1828,24 @@ public class ChebyshevTT
 
         // The ranks of a fit that missed tolerance are not reliable, so search a coarser
         // model with more room instead.
-        var model = first.BuildWarning == null ? first
+        var model = MetTolerance(first) ? first
             : BuildWith(given, nNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
         int[] found = Sift(model, nTrials);
         if (found.SequenceEqual(given)) return Chosen(first);
 
         var second = BuildWith(found, nNodes, maxRank);
-        bool better = (first.BuildWarning, second.BuildWarning) switch
+        bool better = (MetTolerance(first), MetTolerance(second)) switch
         {
-            (null, null) => second.TtRanks.Sum() < first.TtRanks.Sum(),
-            (null, _) => false,
-            (_, null) => true,
+            (true, true) => second.TtRanks.Sum() < first.TtRanks.Sum(),
+            (true, false) => false,
+            (false, true) => true,
             _ => Residual(second) < Residual(first),
         };
         return Chosen(better ? second : first);
     }
+
+    // A warning about a check point does not make the ranks less reliable.
+    private static bool MetTolerance(ChebyshevTT tt) => tt.CrossDiagnostics!.StopReason == "tolerance";
 
     private static double Residual(ChebyshevTT tt) =>
         Math.Max(tt.CrossDiagnostics!.SelectionError, tt.CrossDiagnostics.VerificationError ?? 0);
