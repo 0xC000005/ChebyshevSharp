@@ -88,7 +88,7 @@ public class FactorizationTests
         // On the two-point grid the constant and xy modes are orthogonal,
         // with singular values 2 * scale and 0.0002 * scale.
         var (cores, _, _) = TensorTrainKernel.TtSvd(
-            p => scale * (1 + 1e-4 * p[0] * p[1]), [[-1, 1], [-1, 1]], 2, 1e-3);
+            p => Enumerable.Range(0, 4).Select(i => scale * (1 + 1e-4 * p[i, 0] * p[i, 1])).ToArray(), [[-1, 1], [-1, 1]], 2, 1e-3);
         Assert.Equal(1, cores[0].RRight);
         foreach (double v in TensorTrainKernel.ReconstructDense(cores, [2, 2]))
             Assert.Equal(1, v / scale, 12);

@@ -14,6 +14,17 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Added
+
+- **Functions that take many points per call.** All four model classes, `AutoKnots`,
+  `WithSpecialPoints` and `WithAutoOrder` also accept a `Func<double[,], double[]>`, with one point
+  per row. This lets a tensor train use several threads, a GPU or a batch pricer. See
+  [Take many points per call](parallel-build.md#take-many-points-per-call). Existing functions work
+  as before, but a lambda that only throws, or a plain `null`, may now need a cast to
+  `Func<double[], double>`.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading

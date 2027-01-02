@@ -28,10 +28,13 @@ public class ChebyshevSlider
     private double[] _pivotPoint = Array.Empty<double>();
 
     /// <summary>
-    /// Function used by <see cref="Build"/>. Null for objects restored from saved
-    /// numerical state or created by transformation APIs.
+    /// Function of one point used by <see cref="Build"/>. Null if the function takes many points
+    /// per call, and for objects restored from saved numerical state or created by
+    /// transformation APIs.
     /// </summary>
-    public Func<double[], double>? Function { get; internal set; }
+    public Func<double[], double>? Function => Source?.Pointwise;
+
+    internal SampledFunction? Source { get; private set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -114,7 +117,6 @@ public class ChebyshevSlider
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
     private readonly List<int[]> _registeredDerivativeOrders = new();
-    private int? _nWorkers;
     private IProgress<int>? _progress;
 
     /// <summary>
@@ -138,17 +140,44 @@ public class ChebyshevSlider
         int maxDerivativeOrder = 2,
         int? nWorkers = null,
         IProgress<int>? progress = null)
+        : this(new SampledFunction(function, nWorkers), domain, nNodes, partition, pivotPoint, maxDerivativeOrder, progress)
     {
-        ArgumentNullException.ThrowIfNull(function);
+    }
+
+    /// <summary>
+    /// Create a new ChebyshevSlider from a function that takes many points per call.
+    /// The function gets a matrix with one point per row and returns one value per row.
+    /// </summary>
+    /// <inheritdoc cref="ChebyshevSlider(Func{double[], double}, double[][], int[], int[][], double[], int, int?, IProgress{int})" path="/param[@name!='function' and @name!='nWorkers']"/>
+    public ChebyshevSlider(
+        Func<double[,], double[]> function,
+        double[][] domain,
+        int[] nNodes,
+        int[][] partition,
+        double[] pivotPoint,
+        int maxDerivativeOrder = 2,
+        IProgress<int>? progress = null)
+        : this(new SampledFunction(function), domain, nNodes, partition, pivotPoint, maxDerivativeOrder, progress)
+    {
+    }
+
+    private ChebyshevSlider(
+        SampledFunction source,
+        double[][] domain,
+        int[] nNodes,
+        int[][] partition,
+        double[] pivotPoint,
+        int maxDerivativeOrder,
+        IProgress<int>? progress)
+    {
         ValidateConstructionArguments(domain, nNodes, partition, pivotPoint);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
-        Function = function;
+        Source = source;
         NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
         _partition = partition.Select(g => (int[])g.Clone()).ToArray();
         _pivotPoint = (double[])pivotPoint.Clone();
@@ -270,50 +299,40 @@ public class ChebyshevSlider
     /// Build all slides by evaluating the function at slide-specific grids.
     /// For each slide, dimensions outside the group are fixed at pivot values.
     /// </summary>
-    /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
+    /// <exception cref="InvalidOperationException">If this object has no function.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at the pivot or a slide grid point.</exception>
     public void Build()
     {
-        if (Function == null)
+        if (Source == null)
             throw new InvalidOperationException("Function is null. Cannot build.");
 
         var sw = Stopwatch.StartNew();
 
-        // Evaluate pivot value
-        double pivotValue = ParallelBuild.FiniteValue(Function, (double[])_pivotPoint.Clone());
+        var source = Source;
+        double pivotValue = source.Evaluate(_pivotPoint, null);
 
         var builtSlides = new ChebyshevApproximation[_partition.Length];
         var progress = RunningTotal.Of(_progress);
         for (int slideIdx = 0; slideIdx < _partition.Length; slideIdx++)
         {
-            var group = _partition[slideIdx];
-            int slideDim = group.Length;
-            var slideDomain = new double[slideDim][];
-            var slideNNodes = new int[slideDim];
-            for (int i = 0; i < slideDim; i++)
+            int[] group = _partition[slideIdx];
+
+            // A slide varies its own inputs and keeps the others at the pivot.
+            double[] EvaluateSlide(double[,] slidePoints)
             {
-                slideDomain[i] = (double[])_domain[group[i]].Clone();
-                slideNNodes[i] = _nNodes[group[i]];
+                double[,] points = SampledFunction.NewPoints(slidePoints.GetLength(0), NumDimensions);
+                for (int row = 0; row < points.GetLength(0); row++)
+                {
+                    for (int d = 0; d < NumDimensions; d++) points[row, d] = _pivotPoint[d];
+                    for (int i = 0; i < group.Length; i++) points[row, group[i]] = slidePoints[row, i];
+                }
+                return source.Evaluate(points, progress);
             }
 
-            // Create closure that fixes non-group dims at pivot
-            var grp = group;
-            var pvt = _pivotPoint;
-            var func = Function;
-            int ndim = NumDimensions;
-            Func<double[], double> slideFunc = subPoint =>
-            {
-                var fullPoint = new double[ndim];
-                Array.Copy(pvt, fullPoint, ndim);
-                for (int i = 0; i < grp.Length; i++)
-                    fullPoint[grp[i]] = subPoint[i];
-                return ParallelBuild.FiniteValue(func, fullPoint);
-            };
-
             var slide = new ChebyshevApproximation(
-                slideFunc, slideDomain, slideNNodes,
-                maxDerivativeOrder: MaxDerivativeOrder,
-                nWorkers: _nWorkers, progress: progress);
+                new SampledFunction(EvaluateSlide),
+                Array.ConvertAll(group, d => _domain[d]), Array.ConvertAll(group, d => _nNodes[d]),
+                MaxDerivativeOrder, deferBuild: false, progress: null);
             slide.Build();
             builtSlides[slideIdx] = slide;
         }
@@ -582,7 +601,6 @@ public class ChebyshevSlider
         var newPartitionArr = newPartition.ToArray();
 
         var result = new ChebyshevSlider();
-        result.Function = null;
         result.NumDimensions = survive.Length;
         result.DomainStorage = newDomain;
         result.NNodesStorage = newNNodes;
@@ -723,7 +741,6 @@ public class ChebyshevSlider
     {
         return new ChebyshevSlider
         {
-            Function = null,
             NumDimensions = source.NumDimensions,
             DomainStorage = source._domain.Select(d => (double[])d.Clone()).ToArray(),
             NNodesStorage = (int[])source._nNodes.Clone(),
@@ -800,7 +817,6 @@ public class ChebyshevSlider
 
         return new ChebyshevSlider
         {
-            Function = null,
             NumDimensions = newNdim,
             DomainStorage = domain.ToArray(),
             NNodesStorage = nNodes.ToArray(),
@@ -908,7 +924,6 @@ public class ChebyshevSlider
 
         return new ChebyshevSlider
         {
-            Function = null,
             NumDimensions = newNdim,
             DomainStorage = domain.ToArray(),
             NNodesStorage = nNodes.ToArray(),

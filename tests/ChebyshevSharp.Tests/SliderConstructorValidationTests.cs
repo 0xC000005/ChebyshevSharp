@@ -20,7 +20,7 @@ public class SliderConstructorValidationTests
     public void Constructor_rejects_null_function()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new ChebyshevSlider(null!, Domain, NNodes, Partition, PivotPoint));
+            new ChebyshevSlider((Func<double[], double>)null!, Domain, NNodes, Partition, PivotPoint));
     }
 
     [Fact]

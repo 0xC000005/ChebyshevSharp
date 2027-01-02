@@ -37,9 +37,54 @@ double F2(double[] p)
 An exception from your function or progress callback stops the build and reaches you unchanged,
 with or without `nWorkers`. If several workers fail, you get one of their exceptions.
 
+## Take many points per call
+
+Your function can also take all the points the build needs at that moment. It gets a `double[,]`
+with one point per row, and returns a `double[]` with one value per row. Use this when your pricer
+works on batches, runs on a GPU or sits behind a network call, or to choose yourself how the work is
+spread over threads:
+
+```csharp
+// SlowPrice takes one point: spot, strike, time, volatility, rate.
+double[] PriceAll(double[,] x)
+{
+    var values = new double[x.GetLength(0)];
+    Parallel.For(0, values.Length, i =>
+        values[i] = SlowPrice(x[i, 0], x[i, 1], x[i, 2], x[i, 3], x[i, 4]));
+    return values;
+}
+
+double[][] domain = [[80, 120], [90, 110], [0.25, 1], [0.15, 0.35], [0.01, 0.08]];
+var tt = new ChebyshevTT(PriceAll, domain, [9, 9, 9, 9, 9], maxRank: 20, tolerance: 1e-3);
+tt.Build();
+```
+
+With a 200-step binomial tree for an American put as `SlowPrice`, this build took 38 ms on six cores.
+One point per call took 195 ms. Both used the same 5,959 prices and gave the same model. The batch
+version got them in 19 calls.
+
+All four classes accept such a function, and so do `ChebyshevSpline.AutoKnots`,
+`ChebyshevSpline.WithSpecialPoints` and `ChebyshevTT.WithAutoOrder`. The compiler picks the right
+version from your function.
+
+| Build | Calls |
+|---|---|
+| Dense grid or TT-SVD | 1 |
+| Spline with fixed node counts | 1 per piece |
+| Slider | 1 for the pivot and 1 per slide |
+| TT-Cross | 1 per step, with only the points it has not seen |
+| Automatic node counts | 1 per grid, and up to 2 single points per accuracy check |
+
+- A dense grid arrives in one call. Split it inside your function if memory is short.
+- A cheap formula gains little or nothing. Calling a C# function once per point costs almost no time.
+- There is no `nWorkers` here, because your function decides.
+- The `Function` property is null on such a model.
+- A lambda that only throws, or a plain `null`, fits both kinds of function. Cast it to
+  `Func<double[], double>` if the compiler reports an ambiguous call.
+
 ## Progress reporting
 
-Each report is the number of function evaluations made so far in the build. It goes up by one each time, also with `nWorkers`.
+Each report is the number of function evaluations made so far in the build. It goes up by one each time, also with `nWorkers`. If your function takes many points per call, there is one report per call, and the number goes up by the points in that call.
 
 With fixed node counts you know the total in advance:
 
@@ -70,4 +115,4 @@ With `nWorkers`, reports are made one at a time, so a slow callback slows the bu
 
 ## Tensor trains
 
-`ChebyshevTT` has no `nWorkers`. TT-Cross chooses each batch of points from the previous one, so it does not evaluate a whole grid at once. It reports progress after each sweep and may stop before `maxSweeps`.
+`ChebyshevTT` has no `nWorkers`. TT-Cross chooses each batch of points from the previous one, so it does not evaluate a whole grid at once. To use several threads, pass a function that [takes many points per call](#take-many-points-per-call). TT-Cross reports progress after each sweep and may stop before `maxSweeps`.

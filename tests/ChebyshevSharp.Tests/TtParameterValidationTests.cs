@@ -173,7 +173,7 @@ public class TtParameterValidationTests
     public void WithAutoOrder_rejects_malformed_public_arguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            ChebyshevTT.WithAutoOrder(null!, Domain, NNodes));
+            ChebyshevTT.WithAutoOrder((Func<double[], double>)null!, Domain, NNodes));
 
         Assert.Throws<ArgumentNullException>(() =>
             ChebyshevTT.WithAutoOrder(p => p[0] + p[1], null!, NNodes));

@@ -144,7 +144,7 @@ public class TtFactoryValidationTests
     {
         var ex = Assert.Throws<ArgumentNullException>(() =>
             new ChebyshevTT(
-                null!,
+                (Func<double[], double>)null!,
                 new[] { new[] { -1.0, 1.0 } },
                 new[] { 5 }));
         Assert.Contains("function", ex.Message);

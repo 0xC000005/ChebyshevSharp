@@ -320,7 +320,7 @@ public class TensorTrainCorrectnessTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSharp.Internal.TensorTrainKernel.TtSvd(
-                _ => 0.0,
+                p => new double[p.GetLength(0)],
                 new[] { Array.Empty<double>() },
                 maxRank: 1,
                 tol: 1e-6));
@@ -333,7 +333,7 @@ public class TensorTrainCorrectnessTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSharp.Internal.TensorTrainKernel.TtCross(
-                _ => 0.0,
+                p => new double[p.GetLength(0)],
                 new[] { Array.Empty<double>(), new[] { 0.0 } },
                 maxRank: 1,
                 tol: 1e-6,
