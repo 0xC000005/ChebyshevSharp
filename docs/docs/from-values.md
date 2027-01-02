@@ -300,6 +300,80 @@ cheb.Save("my_proxy.json");
 var loaded = ChebyshevApproximation.Load("my_proxy.json");
 ```
 
+## Solve for a Function You Do Not Have
+
+Sometimes the function is the answer: a value function, a policy, or a price that
+depends on its own future price.
+
+The value of a model at any point is a weighted sum of its values on the grid.
+`Basis(points)` returns those weights, one row per point. Multiply it by the grid
+values to get the values at the points. `Basis(points, new[] { 1, 0 })` does the same
+for the derivative with respect to the first input.
+
+You do not need the grid values to get the matrix, so an equation for a function
+becomes a linear system for a few numbers:
+
+1. Make a model without a function: `new ChebyshevApproximation(domain, nNodes)`. It has a grid
+   and no values.
+2. Get the grid with `GetEvaluationPoints()`. With two inputs, `.Chunk(2).ToArray()`
+   turns the flat array into one row per point.
+3. Write the equation at the grid points, with `Basis()` wherever the unknown function appears.
+4. Solve, and give the result to `SetOriginalFunctionValues()`. You now have an ordinary model.
+
+### A price from one linear solve
+
+A stock pays a dividend that grows at a random rate x. The next rate is
+x' = mean + rho (x - mean) + noise. The ratio of price to dividend, v, solves
+
+v(x) = E[ beta exp(theta x') (1 + v(x')) ].
+
+The unknown v is on both sides. On the grid the equation reads v = P (1 + v), so one
+solve gives the answer. The solver comes from MathNet.Numerics, which is installed with
+ChebyshevSharp:
+
+```csharp
+using ChebyshevSharp;
+using MathNet.Numerics.LinearAlgebra;
+
+double beta = 0.95, theta = -1.5, mean = 0.0179, rho = -0.139, sigma = 0.0348;
+int n = 12;
+var model = new ChebyshevApproximation(
+    new[] { new[] { mean - 0.3, mean + 0.3 } }, new[] { n });
+double[] x = model.GetEvaluationPoints();
+
+// The noise is normal. Average over 29 equally spaced shocks, from -7 to 7 standard deviations.
+double[] shocks = Enumerable.Range(-14, 29).Select(k => k / 2.0).ToArray();
+double total = shocks.Sum(z => Math.Exp(-z * z / 2));
+
+var P = Matrix<double>.Build.Dense(n, n);
+foreach (double z in shocks)
+{
+    double[][] next = x.Select(g => new[] { mean + rho * (g - mean) + sigma * z }).ToArray();
+    var basis = Matrix<double>.Build.DenseOfArray(model.Basis(next));
+    double weight = Math.Exp(-z * z / 2) / total;
+    P += Matrix<double>.Build.Dense(n, n,
+        (i, j) => weight * beta * Math.Exp(theta * next[i][0]) * basis[i, j]);
+}
+
+// v = P (1 + v), so (I - P) v = P 1. The row sums of P are P 1.
+var v = (Matrix<double>.Build.DenseIdentity(n) - P).Solve(P.RowSums());
+model.SetOriginalFunctionValues(v.ToArray());
+Console.WriteLine($"{model.Eval(new[] { mean }):F10}");  // 12.4812365818
+```
+
+Burnside [2] gives the exact answer as a series. At 101 points across the domain, the
+largest relative error of this model is 2e-13.
+
+### Good to know
+
+- All points must be inside the domain. Choose it so that next period's state stays
+  inside, or clip the state and accept an error near the edge.
+- The matrix stores one number per point and grid node. 10,000 points on a 30 x 30 grid
+  take 72 MB. To evaluate a model you already have, use `EvalBatch()`.
+- If the points do not change between passes of a loop, compute the matrix once, before the loop.
+- `Basis()` is only on `ChebyshevApproximation`, so you cannot use knots. A kink in the unknown
+  function, such as a borrowing limit, makes the fit converge slowly.
+
 ## Error Handling
 
 | Error | Raised when |
@@ -322,7 +396,7 @@ var loaded = ChebyshevApproximation.Load("my_proxy.json");
 Objects created via `FromValues()` support the stored-interpolant operations for
 their class:
 
-- **Evaluation & derivatives** -- `Eval()`, `EvalBatch()`, `EvalMulti()`
+- **Evaluation & derivatives** -- `Eval()`, `EvalBatch()`, `EvalGrid()`, `EvalMulti()`
 - **Calculus** -- `Integrate()`, `IntegrateOut()`, `Roots()`, `Minimize()`, `Maximize()`
 - **Algebra** -- `+`, `-`, `*`, `/` (including with `Build()`-based objects)
 - **Extrusion & slicing** -- `Extrude()`, `Slice()`
@@ -451,3 +525,4 @@ Each `SplinePieceNodeInfo` contains:
 ## References
 
 1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
+2. Burnside, C. (1998). "Solving asset pricing models with Gaussian shocks." *Journal of Economic Dynamics and Control* 22(3):329--340. DOI: [10.1016/S0165-1889(97)00075-4](https://doi.org/10.1016/S0165-1889%2897%2900075-4)

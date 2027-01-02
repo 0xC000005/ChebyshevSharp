@@ -72,10 +72,8 @@ per point in the same order.
 
 ```csharp
 var deferred = new ChebyshevApproximation(
-    _ => throw new InvalidOperationException("not used"),
     domain: new[] { new[] { -1.0, 1.0 }, new[] { -1.0, 1.0 } },
-    nNodes: new[] { 5, 5 },
-    deferBuild: true);
+    nNodes: new[] { 5, 5 });
 // deferred.Built == false; Eval/Save throw.
 
 double[] precomputed = new double[25];
@@ -83,7 +81,7 @@ deferred.SetOriginalFunctionValues(precomputed);
 // deferred.Built == true; constructor type is "from_values".
 ```
 
-`ChebyshevSpline` works the same way and needs no `deferBuild`. Its node counts must be fixed.
+`ChebyshevSpline` needs a function in its constructor, but the rest is the same. Its node counts must be fixed.
 `Build()` throws once you have supplied values, so it cannot replace them.
 
 ## Typed Domain/Ns/SpecialPoints Records

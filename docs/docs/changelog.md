@@ -73,6 +73,13 @@ how-to guides, and API reference.
   fits a model to results at scattered points by least squares. It is only reliable near the samples. It
   sets `BuildWarning` when they are too few or leave parts of the domain empty. See
   [Fit existing results](from-values.md#fit-existing-results-at-scattered-points).
+- **Solve for a function you do not have.** `ChebyshevApproximation.Basis(points)` returns the matrix
+  that turns values on the grid into values or derivatives at any points. A model can now be
+  made without a function: `new ChebyshevApproximation(domain, nNodes)`. See
+  [Solve for a function](from-values.md#solve-for-a-function-you-do-not-have).
+- **Ladders.** `EvalGrid(axes)` on all four classes evaluates every combination of one list of
+  coordinates per input, such as spot and volatility. It is fast on `ChebyshevApproximation`. See
+  [Ladders](advanced-usage.md#ladders).
 
 ### Changed
 
