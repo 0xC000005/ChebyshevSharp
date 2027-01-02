@@ -165,26 +165,15 @@ internal static class AdaptiveBuild
                 if (axis.Length == 0)
                     throw new ArgumentException("No distinct interior validation points at double precision.");
             }
-            var shape = (int[])current.Clone();
-            shape[dim] = axis.Length;
-            int count = TensorShape.Length(shape, nameof(ValidationErrorPerAutoDim));
-            var points = new double[count][];
-            for (int flat = 0; flat < count; flat++)
-            {
-                var point = new double[current.Length];
-                int rem = flat;
-                for (int d = current.Length - 1; d >= 0; d--)
-                {
-                    rem = Math.DivRem(rem, shape[d], out int index);
-                    point[d] = (d == dim ? axis : approx.NodeArraysStorage[d])[index];
-                }
-                points[flat] = point;
-            }
-
-            var values = approx.EvaluateGrid(points, progress);
+            var axes = (double[][])approx.NodeArraysStorage.Clone();
+            axes[dim] = axis;
+            var points = SampledFunction.GridPoints(axes);
+            int count = points.GetLength(0);
+            // The function may overwrite the points it gets.
+            var values = approx.Source!.Evaluate((double[,])points.Clone(), progress);
             evaluations = checked(evaluations + count);
             for (int i = 0; i < count; i++)
-                perDim[dim] = Math.Max(perDim[dim], Residual(points[i], values[i]));
+                perDim[dim] = Math.Max(perDim[dim], Residual(SampledFunction.Row(points, i), values[i]));
             if (!capped && perDim[dim] > worst)
             {
                 worst = perDim[dim];
@@ -205,7 +194,7 @@ internal static class AdaptiveBuild
                 double t = shares[index * current.Length + d];
                 return Math.Clamp((1 - t) * b[0] + t * b[1], Math.BitIncrement(b[0]), Math.BitDecrement(b[1]));
             }).ToArray();
-            double diff = Residual(probe, approx.EvaluateGrid([probe], progress)[0]);
+            double diff = Residual(probe, approx.Source!.Evaluate(probe, progress));
             evaluations = checked(evaluations + 1);
             if (diff > approx.ErrorThreshold)
             {

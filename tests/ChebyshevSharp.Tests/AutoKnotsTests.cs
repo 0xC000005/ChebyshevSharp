@@ -109,7 +109,7 @@ public class TestAutoKnots
     [Fact]
     public void Test_null_function_throws_argument_null()
     {
-        Assert.Throws<ArgumentNullException>(() => ChebyshevSpline.AutoKnots(null!,
+        Assert.Throws<ArgumentNullException>(() => ChebyshevSpline.AutoKnots((Func<double[], double>)null!,
             new[] { new[] { 0.0, 1.0 } }, new[] { 5 }));
     }
 

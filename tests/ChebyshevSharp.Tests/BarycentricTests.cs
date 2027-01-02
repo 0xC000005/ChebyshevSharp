@@ -597,9 +597,9 @@ public class TestCoverageGaps
     [Fact]
     public void AModelNeedsAFunction()
     {
-        Assert.Throws<ArgumentNullException>(() => new ChebyshevApproximation(null!, [[-1, 1]], [5]));
+        Assert.Throws<ArgumentNullException>(() => new ChebyshevApproximation((Func<double[], double>)null!, [[-1, 1]], [5]));
         Assert.Throws<ArgumentNullException>(() =>
-            new ChebyshevApproximation(null!, [[-1, 1]], nNodes: (int?[]?)null, errorThreshold: 1e-3));
+            new ChebyshevApproximation((Func<double[], double>)null!, [[-1, 1]], nNodes: (int?[]?)null, errorThreshold: 1e-3));
     }
 
     [Fact]

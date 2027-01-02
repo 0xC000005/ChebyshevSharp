@@ -42,7 +42,7 @@ public class ConvergenceTests
         double F(double[] x) => kind switch
         {
             "product" => T24(x[0]) * T24(x[1]),
-            "zero at first probe" => (x[0] + 0.357998918959666) * (T24(x[0]) - 1),
+            "zero at first probe" => (x[0] + 0.171572875253810) * (T24(x[0]) - 1),
             _ => T24(x[0]),
         };
         var fit = new ChebyshevApproximation(p => F(p.Select(a => (a - 4) / 2).ToArray()),

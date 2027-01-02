@@ -11,7 +11,7 @@ public class SplineConstructorValidationTests
     {
         Assert.Throws<ArgumentNullException>(() =>
             new ChebyshevSpline(
-                null!, new[] { new[] { -1.0, 1.0 } },
+                (Func<double[], double>)null!, new[] { new[] { -1.0, 1.0 } },
                 new[] { 5 }, new[] { Array.Empty<double>() }));
     }
 
