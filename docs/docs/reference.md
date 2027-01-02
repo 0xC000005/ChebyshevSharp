@@ -23,10 +23,6 @@ technical details.
 - [Performance](performance.md) explains how evaluation works and how long it takes.
 - [Citations](citations.md) records the mathematical, numerical-analysis, and
   finance references used by the documentation.
-- [Project Links](project.md) collects repository, package, issue, and
-  documentation links.
-- [Support & Reporting](support.md) explains how to report bugs and ask for
-  help.
-- [Contributing](contributing.md) describes contributor workflow and review
-  expectations.
+- [Project Links](project.md) has the repository, packages, support and contributing
+  guides.
 - [Release Notes](changelog.md) tracks published changes by version.

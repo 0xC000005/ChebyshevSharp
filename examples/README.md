@@ -9,6 +9,9 @@ dotnet run --project examples/SliderPartitionValidation/SliderPartitionValidatio
 dotnet run --project examples/TensorTrainHighDim/TensorTrainHighDim.csproj
 ```
 
+The [examples page](https://0xc000005.github.io/ChebyshevSharp/docs/examples.html) describes all
+seven, including the bond, American option and dynamic programming examples.
+
 ## QuickStart
 
 `QuickStart` replaces a slow pricer, a knock-out call checked every day, with a

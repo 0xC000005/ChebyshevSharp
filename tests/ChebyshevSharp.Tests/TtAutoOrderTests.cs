@@ -47,8 +47,8 @@ public class TestTtSwapAdjacent
     {
         var cores = Build3DCores();
         // Swap (0,1) twice — result should equal original.
-        var once = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10);
-        var twice = TensorTrainAlgebra.TtSwapAdjacent(once, 0, maxRank: 10);
+        var once = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10).Cores;
+        var twice = TensorTrainAlgebra.TtSwapAdjacent(once, 0, maxRank: 10).Cores;
 
         // Compare via inner product: <cores, cores> ~ <twice, twice>; <cores, twice> ~ <cores, cores>.
         double a = TensorTrainAlgebra.InnerProductCores(cores, cores);
@@ -76,7 +76,7 @@ public class TestTtSwapAdjacent
         // so they're equal — the test verifies shapes are valid post-swap).
         var cores = Build3DCores();
         int origN0 = cores[0].NNodes, origN1 = cores[1].NNodes;
-        var swapped = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10);
+        var swapped = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10).Cores;
         Assert.Equal(origN1, swapped[0].NNodes);
         Assert.Equal(origN0, swapped[1].NNodes);
     }

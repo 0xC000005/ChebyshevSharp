@@ -35,7 +35,7 @@ public class TestFejerMomentWeights
         const double lo = -0.4;
         const double hi = 0.65;
         double[] nodes = TypeINodes(n);
-        double[] weights = ChebyshevSharp.Internal.Calculus.ComputeSubIntervalWeights(n, lo, hi);
+        double[] weights = ChebyshevSharp.Internal.Calculus.IntegrationWeights(n, [-1, 1], (lo, hi));
 
         for (int k = 0; k < n; k++)
         {

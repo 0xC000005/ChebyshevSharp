@@ -37,7 +37,8 @@ pattern.
 
 - [Computing Greeks](greeks.md) evaluates derivatives for sensitivity analysis.
 - [Calculus](calculus.md) covers integration, roots, minima and maxima.
-- [Chebyshev Algebra](algebra.md) composes, adds, and multiplies approximations.
+- [Chebyshev Algebra](algebra.md) adds and subtracts models on the same grid
+  and scales them by a number.
 - [Extrusion & Slicing](extrude-slice.md) fixes or adds coordinates to reshape a
   model.
 - [Evaluation Methods](advanced-usage.md) covers evaluating many points or

@@ -16,6 +16,9 @@ Integrate the interpolant over one or more dimensions using **Fejer-1
 quadrature** -- a Chebyshev-node quadrature rule that integrates polynomials of
 degree $n-1$ exactly using $n$ nodes [1, Ch. 19].
 
+`Integrate` returns a number. `IntegrateOut` returns a model of the same class over the
+remaining dimensions, so at least one dimension must stay. All four classes have both methods.
+
 ```csharp
 // Integrate over every dimension
 double integral = cheb.Integrate();
@@ -30,12 +33,15 @@ ChebyshevApproximation marginal = cheb.IntegrateOut(2);
 ChebyshevApproximation partial = cheb.IntegrateOut((0, 90.0, 110.0), (1, 0.15, 0.35));
 ```
 
-`Integrate` returns a number. `IntegrateOut` returns a model of the same class over the
-remaining dimensions, so at least one dimension must stay. All four classes have both methods.
+<figure>
 
-**How it works:** Integration is performed as a tensor contraction — the tensor of function values is contracted along the integrated dimensions with the Fejer-1 quadrature weight vector. The weights are computed from the Chebyshev coefficients via DCT-III. For sub-interval integration, modified weights are computed that account for the restricted bounds.
+![Left: the model against y for x = 0.5 and x = 1.5, with the area under the second line shaded. Right: that area as a curve in x, with the points 2.5 and 6.5 marked.](../images/integrate-out-light.svg)
+![Left: the model against y for x = 0.5 and x = 1.5, with the area under the second line shaded. Right: that area as a curve in x, with the points 2.5 and 6.5 marked.](../images/integrate-out-dark.svg)
 
-On the reference interval, the implementation uses Chebyshev moments
+<figcaption>Figure 1. Integrating y out of x² + y. Each line on the left becomes one point on the right.</figcaption>
+</figure>
+
+**How it works:** The tensor of function values is contracted with a vector of quadrature weights along each integrated dimension. The weights depend only on the nodes and the integration limits. They start from the integrals of the Chebyshev polynomials, called moments:
 
 $$
 m_k = \int_{-1}^{1} T_k(t)\,dt =
@@ -45,27 +51,17 @@ m_k = \int_{-1}^{1} T_k(t)\,dt =
 \end{cases}
 $$
 
-Fejer-1 weights are then the DCT-III of these moments, reversed into ChebyshevSharp's ascending node order. For sub-intervals $[t_{\mathrm{lo}}, t_{\mathrm{hi}}]$, the moments become
+The unnormalized DCT-III of the moments, divided by $n$ and reversed into ascending node order, gives the weights $w_j$ [2]. A factor $(b-a)/2$ scales them to a domain $[a, b]$.
+
+Over part of the domain, $[x_{\mathrm{lo}}, x_{\mathrm{hi}}]$, the same rule is applied to $n$ nodes $y_j$ inside that part. With $\ell_i$ the Lagrange polynomial of grid node $i$, the weight of its value is
 
 $$
-m_0 = t_{\mathrm{hi}} - t_{\mathrm{lo}}, \qquad
-m_1 = \frac{t_{\mathrm{hi}}^2 - t_{\mathrm{lo}}^2}{2},
-$$
-
-and for $k \ge 2$:
-
-$$
-m_k = \frac{1}{2}\left[
-\frac{T_{k+1}(t_{\mathrm{hi}})-T_{k+1}(t_{\mathrm{lo}})}{k+1}
--
-\frac{T_{k-1}(t_{\mathrm{hi}})-T_{k-1}(t_{\mathrm{lo}})}{k-1}
-\right].
+\frac{x_{\mathrm{hi}} - x_{\mathrm{lo}}}{2} \sum_{j} w_j\, \ell_i(y_j).
 $$
 
 **Accuracy:** Since Fejer-1 weights integrate degree $n-1$ polynomials exactly,
-the quadrature is exact for the represented dense interpolant on full-domain
-intervals, up to floating-point rounding. Sub-interval integration uses modified
-Chebyshev moments for the requested interval. For splines, each piece is clipped
+the quadrature is exact for the represented dense interpolant over the whole
+domain or part of it, up to floating-point rounding. For splines, each piece is clipped
 and integrated separately. For sliders and TT objects, integration is exact for
 the represented slider or TT approximation, not for any coupling or rank error
 that the approximation did not capture.
@@ -74,7 +70,7 @@ For `ChebyshevSpline`, integration sums across pieces with automatic bound clipp
 
 ## Root-Finding
 
-Find the roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [2]:
+Find the roots (zero crossings) of the interpolant along a single dimension using the **colleague matrix** eigenvalue method [3]:
 
 ```csharp
 // For a 1D interpolant
@@ -91,7 +87,7 @@ The `dim` parameter specifies which dimension to search along. All other dimensi
 
 Roots are returned as an array of values within the domain bounds, sorted in ascending order.
 
-**How it works:** The colleague matrix is the Chebyshev analogue of the companion matrix for monomial polynomials [2]. Its eigenvalues are the roots of the Chebyshev expansion. The method:
+**How it works:** The colleague matrix is the Chebyshev analogue of the companion matrix for monomial polynomials [3]. Its eigenvalues are the roots of the Chebyshev expansion. The method:
 
 1. Extracts Chebyshev coefficients via DCT-II and drops the trailing ones that are only rounding noise
 2. Constructs the colleague matrix (a tridiagonal-plus-rank-1 matrix)
@@ -106,14 +102,15 @@ polynomial root problem, so difficult high-degree or ill-conditioned examples
 should still be validated against residuals or independent checks.
 
 Results do not depend on the size of the function values. `Slice()` and `IntegrateOut()` store
-exact zeros when everything cancels up to rounding, so the result has no roots. This cannot
-be detected for the difference of two nearly equal models, or for a function that cancels
-by itself, where only noise is left. Check the size before you look for roots.
+exact zeros when everything cancels up to rounding. The result is then zero everywhere, and
+`Roots()` returns an empty array because no root is isolated. This cannot be detected for
+the difference of two nearly equal models, or for a function that cancels by itself, where
+only noise is left. Check the size before you look for roots.
 
-For `ChebyshevSpline`, roots are found per-piece and merged with deduplication
-near knot boundaries. A knot where adjacent pieces have opposite signs is also
-reported as a zero crossing, matching the piecewise rootfinding convention used
-by Chebfun. See [Piecewise Chebyshev Interpolation](spline.md) for details.
+For `ChebyshevSpline`, roots are found per piece. A root at a knot, found by both
+pieces, is reported once. A knot where adjacent pieces have opposite signs is also
+reported as a zero crossing, even when neither side is zero. Chebfun uses the
+same convention [4]. See [Piecewise Chebyshev Interpolation](spline.md) for details.
 
 ## Minimization and Maximization
 
@@ -225,6 +222,6 @@ double partial = tt.Integrate(new[] { (-0.5, 0.5), (0.0, 1.0) });
 ## References
 
 1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
-2. Good, I. J. (1961). "The Colleague Matrix, a Chebyshev Analogue of the Companion Matrix." *The Quarterly Journal of Mathematics* 12(1):61-68.
-3. Waldvogel, J. (2006). "Fast Construction of the Fejer and Clenshaw-Curtis Quadrature Rules." *BIT Numerical Mathematics* 46(1):195-202.
-4. Trefethen, L. N. (2009, revised 2019). "Rootfinding and Minima and Maxima." *Chebfun Guide*. https://www.chebfun.org/docs/guide/guide03.html
+2. Waldvogel, J. (2006). "Fast Construction of the Fejer and Clenshaw-Curtis Quadrature Rules." *BIT Numerical Mathematics* 46(1):195-202.
+3. Good, I. J. (1961). "The Colleague Matrix, a Chebyshev Analogue of the Companion Matrix." *The Quarterly Journal of Mathematics* 12(1):61-68.
+4. Trefethen, L. N. (2009, revised 2019). "Rootfinding and Minima and Maxima." [*Chebfun Guide*, chapter 3](https://www.chebfun.org/docs/guide/guide03.html).

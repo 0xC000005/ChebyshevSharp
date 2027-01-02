@@ -273,8 +273,9 @@ internal static class TensorTrainAlgebra
     /// <param name="i">Position of the leftmost core in the swap pair (0 ≤ i &lt; cores.Length - 1).</param>
     /// <param name="maxRank">Maximum rank for the SVD truncation between the swapped cores.</param>
     /// <param name="tolerance">Relative singular-value cutoff (s_max × tolerance). Default 1e-12.</param>
-    /// <returns>New cores list with axes <c>i</c> and <c>i+1</c> swapped.</returns>
-    internal static TensorTrainKernel.TtCore[] TtSwapAdjacent(
+    /// <returns>New cores list with axes <c>i</c> and <c>i+1</c> swapped, and whether
+    /// <paramref name="maxRank"/> dropped singular values above the cutoff.</returns>
+    internal static (TensorTrainKernel.TtCore[] Cores, bool Capped) TtSwapAdjacent(
         TensorTrainKernel.TtCore[] cores, int i, int maxRank, double tolerance = 1e-12)
     {
         if (i < 0 || i >= cores.Length - 1)
@@ -330,19 +331,9 @@ internal static class TensorTrainAlgebra
         var S = svd.S;
         var Vh = svd.VT;
 
-        double sMax = S.Count > 0 ? S[0] : 0.0;
-        int keep = Math.Min(maxRank, S.Count);
-        if (sMax > 0 && tolerance > 0)
-        {
-            double cutoff = sMax * tolerance;
-            int keepByTol = 0;
-            for (int k = 0; k < S.Count; k++) if (S[k] > cutoff) keepByTol++;
-            keep = Math.Max(1, Math.Min(keep, keepByTol));
-        }
-        else
-        {
-            keep = Math.Max(1, keep);
-        }
+        int keep = Math.Clamp(S.Count(s => s > tolerance * S[0]), 1, maxRank);
+        // Singular values below 1e-14 are rounding noise.
+        bool capped = S.Count(s => s > Math.Max(tolerance, 1e-14) * S[0]) > maxRank;
 
         // Repack: A' = U * S, shape (rL, nB, keep); B' = Vh, shape (keep, nA, rR).
         int aNewLength = TensorShape.Length([rL, nB, keep], nameof(TtSwapAdjacent));
@@ -359,6 +350,6 @@ internal static class TensorTrainAlgebra
 
         newCores[i] = new TensorTrainKernel.TtCore(rL, nB, keep, aNewData);
         newCores[i + 1] = new TensorTrainKernel.TtCore(keep, nA, rR, bNewData);
-        return newCores;
+        return (newCores, capped);
     }
 }

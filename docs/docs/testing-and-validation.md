@@ -16,7 +16,8 @@ dotnet run --project examples/ContinuousStateDynamicProgramming/ContinuousStateD
 The [Examples](examples.md) page explains what each project is meant to validate
 and how the output should be interpreted.
 
-CI runs the examples in the validation job. The xUnit suite runs on .NET 10 and
+CI runs these five examples in the validation job. The test suite covers the other two,
+the callable bond and the American option. The xUnit suite runs on .NET 10 and
 .NET 11. VSTest parallelization is disabled for the xUnit suite because some
 tests capture `Console.Out`, and output from tests running at the same time
 would end up in the captured text.

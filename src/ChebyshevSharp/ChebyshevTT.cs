@@ -38,7 +38,7 @@ public class ChebyshevTT
     /// <summary>Residuals for the latest TT-Cross build, before coefficient conversion.</summary>
     public CrossDiagnostics? CrossDiagnostics { get; private set; }
 
-    /// <summary>Warning if TT-Cross missed tolerance, or if <see cref="MaxRank"/> kept TT-SVD from meeting it.</summary>
+    /// <summary>Warning if TT-Cross missed tolerance, or if the rank limit kept TT-SVD or <see cref="Reorder"/> from meeting it.</summary>
     public string? BuildWarning { get; private set; }
 
     /// <summary>
@@ -251,7 +251,7 @@ public class ChebyshevTT
         {
             (valueCores, nEvals, bool capped) = TensorTrainKernel.TtSvd(
                 finiteFunction, grids, _maxRank, _tolerance);
-            if (capped) warning = CapWarning(_maxRank, _tolerance);
+            if (capped) warning = CapWarning("TT-SVD", _maxRank, _tolerance);
         }
 
         // Step 3: Convert value cores to coefficient cores via DCT-II
@@ -891,12 +891,12 @@ public class ChebyshevTT
             buildTime: 0.0,
             totalBuildEvals: 0);
         tt.Method = "svd";
-        if (capped) tt.BuildWarning = CapWarning(cap, tolerance);
+        if (capped) tt.BuildWarning = CapWarning("TT-SVD", cap, tolerance);
         return tt;
     }
 
-    private static string CapWarning(int maxRank, double tolerance) =>
-        $"TT-SVD stopped at maxRank={maxRank} without meeting tolerance {tolerance:e2}.";
+    private static string CapWarning(string step, int maxRank, double tolerance) =>
+        $"{step} stopped at maxRank={maxRank} without meeting tolerance {tolerance:e2}.";
 
     /// <summary>
     /// Internal accessor for tests: return (rLeft, nNodes, rRight, flat data) of
@@ -1522,7 +1522,8 @@ public class ChebyshevTT
     /// <param name="newOrder">Target permutation; must be a permutation of [0, NumDimensions-1].</param>
     /// <param name="maxRank">Optional override for swap-time SVD truncation. Default: this TT's maxRank. The result keeps the larger of the two.</param>
     /// <param name="tolerance">Optional relative-tolerance cutoff. Default: this TT's tolerance.</param>
-    /// <returns>A new TT with <c>DimOrder == newOrder</c>.</returns>
+    /// <returns>A new TT with <c>DimOrder == newOrder</c>. <see cref="BuildWarning"/> is set when
+    /// <paramref name="maxRank"/> is too small to keep <paramref name="tolerance"/>.</returns>
     /// <exception cref="ArgumentException">If <paramref name="newOrder"/> is not a valid permutation.</exception>
     public ChebyshevTT Reorder(int[] newOrder, int? maxRank = null, double? tolerance = null)
     {
@@ -1554,6 +1555,7 @@ public class ChebyshevTT
         // Truncating a swap is only accurate when every other core is orthogonal.
         Internal.TensorTrainKernel.OrthRightSweep(cores, 0);
 
+        bool capped = false;
         for (int k = 0; k < _numDimensions; k++)
         {
             int targetOrig = newOrder[k];
@@ -1562,7 +1564,8 @@ public class ChebyshevTT
                 Internal.TensorTrainKernel.OrthLeftSweep(cores, j - 1);
             while (j > k)
             {
-                cores = Internal.TensorTrainAlgebra.TtSwapAdjacent(cores, j - 1, rank, tol);
+                (cores, bool swapCapped) = Internal.TensorTrainAlgebra.TtSwapAdjacent(cores, j - 1, rank, tol);
+                capped |= swapCapped;
                 (currentOrder[j - 1], currentOrder[j]) = (currentOrder[j], currentOrder[j - 1]);
                 (nNodes[j - 1], nNodes[j]) = (nNodes[j], nNodes[j - 1]);
                 (domain[j - 1], domain[j]) = (domain[j], domain[j - 1]);
@@ -1578,6 +1581,7 @@ public class ChebyshevTT
         var result = BuildResultFromCores(cores, domain, nNodes, Math.Max(rank, _maxRank));
         result.Descriptor = Descriptor;
         result._dimOrder = (int[])newOrder.Clone();
+        if (capped) result.BuildWarning = CapWarning(nameof(Reorder), rank, tol);
         return result;
     }
 
@@ -1673,7 +1677,8 @@ public class ChebyshevTT
     /// <remarks>
     /// The search does not call <paramref name="function"/>. There are two full builds at most.
     /// When the given order misses <paramref name="tolerance"/>, there is also one with at most
-    /// four nodes per dimension and a higher rank limit.
+    /// four nodes per dimension and a higher rank limit. <see cref="TotalBuildEvals"/> counts the
+    /// calls of all these builds.
     /// </remarks>
     public static ChebyshevTT WithAutoOrder(
         Func<double[], double> function,
@@ -1694,6 +1699,7 @@ public class ChebyshevTT
         if (nTrials < 0)
             throw new ArgumentOutOfRangeException(nameof(nTrials), nTrials, "nTrials must be non-negative.");
 
+        int calls = 0;
         var total = RunningTotal.Of(progress);
         ChebyshevTT BuildWith(int[] order, int[] counts, int rank)
         {
@@ -1710,19 +1716,27 @@ public class ChebyshevTT
                 progress: total);
             tt.Build(seed: seed);
             tt._dimOrder = (int[])order.Clone();
+            calls += tt._totalBuildEvals;
+            return tt;
+        }
+
+        // Report the calls of every build, not only of the one that is returned.
+        ChebyshevTT Chosen(ChebyshevTT tt)
+        {
+            tt._totalBuildEvals = calls;
             return tt;
         }
 
         int[] given = Enumerable.Range(0, domain.Length).ToArray();
         var first = BuildWith(given, nNodes, maxRank);
-        if (nTrials == 0 || domain.Length <= 2) return first;
+        if (nTrials == 0 || domain.Length <= 2) return Chosen(first);
 
         // The ranks of a fit that missed tolerance are not reliable, so search a coarser
         // model with more room instead.
         var model = first.BuildWarning == null ? first
             : BuildWith(given, nNodes.Select(n => Math.Min(n, 4)).ToArray(), checked(4 * maxRank));
         int[] found = Sift(model, nTrials);
-        if (found.SequenceEqual(given)) return first;
+        if (found.SequenceEqual(given)) return Chosen(first);
 
         var second = BuildWith(found, nNodes, maxRank);
         bool better = (first.BuildWarning, second.BuildWarning) switch
@@ -1732,7 +1746,7 @@ public class ChebyshevTT
             (_, null) => true,
             _ => Residual(second) < Residual(first),
         };
-        return better ? second : first;
+        return Chosen(better ? second : first);
     }
 
     private static double Residual(ChebyshevTT tt) =>
@@ -1759,7 +1773,7 @@ public class ChebyshevTT
                 (cores[k], cores[k + 1]) = TensorTrainKernel.OrthLeftCore(cores[k], cores[k + 1]);
             for (int k = state.Center; k > left + 1; k--)
                 (cores[k - 1], cores[k]) = TensorTrainKernel.OrthRightCore(cores[k - 1], cores[k]);
-            var pair = TensorTrainAlgebra.TtSwapAdjacent(cores[left..(left + 2)], 0, cap, precision);
+            var pair = TensorTrainAlgebra.TtSwapAdjacent(cores[left..(left + 2)], 0, cap, precision).Cores;
             (cores[left], cores[left + 1]) = (pair[0], pair[1]);
             (order[left], order[left + 1]) = (order[left + 1], order[left]);
             return new SiftState(cores, order, left, cores.Sum(core => core.RRight));

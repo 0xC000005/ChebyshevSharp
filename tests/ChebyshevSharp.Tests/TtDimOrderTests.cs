@@ -172,7 +172,7 @@ public class TtDimOrderTests
         var cores = tt.GetCoeffCoresForTest();
 
         // tolerance=0 → no relative-tolerance pruning → branch at line 354 hit.
-        var swapped = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10, tolerance: 0.0);
+        var swapped = TensorTrainAlgebra.TtSwapAdjacent(cores, 0, maxRank: 10, tolerance: 0.0).Cores;
         Assert.Equal(3, swapped.Length);
         // Swap should be near-lossless when no truncation applied.
         double a = TensorTrainAlgebra.InnerProductCores(cores, cores);

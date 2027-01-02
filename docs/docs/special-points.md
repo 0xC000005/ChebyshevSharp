@@ -14,27 +14,20 @@ other non-smooth locations.
 
 Without a kink declaration, spectral methods converge slowly on non-smooth
 functions. Declaring the kink as a sub-interval boundary restores spectral
-convergence on each smooth piece.
+convergence on each smooth piece. The [spline guide](spline.md) explains why.
 
 ```csharp
 using ChebyshevSharp;
 
-// Without kink declaration: one global polynomial must approximate the kink.
-var bad = new ChebyshevApproximation(
-    x => Math.Abs(x[0]),
-    new[] { new[] { -1.0, 1.0 } }, new[] { 31 });
-bad.Build();
-
-// With kink declaration: this piecewise-linear example reaches machine precision
-// with 11 nodes per piece in the regression tests.
-var good = ChebyshevSpline.WithSpecialPoints(
+// |x| is a straight line on each side of 0, so the fit is exact up to rounding.
+var model = ChebyshevSpline.WithSpecialPoints(
     function: x => Math.Abs(x[0]),
     domain: new[] { new[] { -1.0, 1.0 } },
     specialPoints: new[] { new[] { 0.0 } },
     nNodesNested: new[] { new[] { 11, 11 } });
-good.Build();
+model.Build();
 
-double value = good.Eval(new[] { -0.25 });  // approximately 0.25
+double value = model.Eval(new[] { -0.25 });  // 0.25
 ```
 
 ## Factory vs Constructor

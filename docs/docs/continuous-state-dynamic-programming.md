@@ -13,7 +13,7 @@ finite-horizon Bellman problems. The current API is deliberately bounded:
 - Chebyshev collocation for each action-value branch;
 - online evaluation of value, selected action, and derivatives.
 
-This is not a full clone of QuantEcon `ContinuousDPs.jl`. It is the reusable
+This is not a full clone of QuantEcon `ContinuousDPs.jl` [1]. It is the reusable
 core pattern behind the American-option case study, plus general examples for
 dynamic asset allocation and stochastic growth.
 
@@ -24,18 +24,21 @@ smooth between decision boundaries. The expensive step is repeatedly applying
 the Bellman operator:
 
 $$
-V_i(x)=\max_a
-\left\{
-r_i(x,a)+\beta\mathbb{E}[V_{i+1}(X_{i+1})\mid x,a]
-\right\}.
+\begin{aligned}
+V_i(x)&=\max_a\bigl\{r_i(x,a)\\
+&\quad+\beta\mathbb{E}[V_{i+1}(X_{i+1})\mid x,a]\bigr\}.
+\end{aligned}
 $$
 
-Chebyshev collocation gives a compact way to represent the action-value
-functions:
+[Part 3 of the primer](from-mdps-to-chebyshev-collocation.md#part-3--finite-horizon-continuous-state-why-the-table-dies)
+explains this recursion. Chebyshev collocation [2] gives a compact way to represent the
+action-value functions:
 
 $$
-Q_i(x,a)\approx \sum_{j=0}^{n-1} c_{i,a,j}T_j(x).
+Q_i(x,a)\approx \sum_{k=0}^{n-1} c_{i,a,k}T_k(t),
 $$
+
+where $t$ is the state $x$ scaled from its range to $[-1,1]$.
 
 The policy is then the action whose fitted branch is largest:
 
@@ -66,6 +69,8 @@ The action-value callback is the important user-supplied piece:
 `nextValue` is the already-solved value function for the next time step. The
 solver fits one Chebyshev approximation for each action at each step, then
 chooses the largest branch during evaluation.
+[Program.cs](https://github.com/0xC000005/ChebyshevSharp/blob/main/examples/ContinuousStateDynamicProgramming/Program.cs)
+has the full callbacks for Examples 1 and 2 below.
 
 Because `BellmanEvaluation` always reports first and second derivatives of the
 active action-value branch, `FiniteHorizonBellmanProblem` requires
@@ -85,17 +90,15 @@ BellmanAction[] allocations =
 ];
 ```
 
-The terminal utility is \(U(W)=\sqrt{W}\). At each step, the action value is the
+The terminal utility is $U(W)=\sqrt{W}$. At each step, the action value is the
 expected next-step value under a two-state return model:
 
 $$
-Q_i(W,w)
-=
-\mathbb{E}\left[
-V_{i+1}\left(
-W\left((1-w)(1+r_f)+w(1+R)\right)
-\right)
-\right].
+\begin{aligned}
+Q_i(W,w)&=\mathbb{E}\left[V_{i+1}(W')\right],\\
+W'&=W\bigl((1-w)(1+r_f)\\
+&\qquad+w(1+R)\bigr).
+\end{aligned}
 $$
 
 The runnable code is:
@@ -125,7 +128,7 @@ action grid or continuous optimizer.
 ## Example 2: Stochastic Growth
 
 This example follows the computational-economics pattern used in QuantEcon-style
-dynamic-programming tutorials. Capital is the state, the action is a savings
+dynamic-programming tutorials [3]. Capital is the state, the action is a savings
 rate, and productivity has two shocks.
 
 ```csharp
@@ -137,14 +140,14 @@ BellmanAction[] savingsRates =
 ];
 ```
 
-With production \(y=k^\alpha\), consumption \(c=(1-s)y\), and next capital
-\(k'=\epsilon sy\), the action-value function is:
+With production $y=k^\alpha$, consumption $c=(1-s)y$, and next capital
+$k'=\epsilon sy$, the action-value function is:
 
 $$
-Q_i(k,s)
-=
-\log((1-s)k^\alpha)
-+\beta\mathbb{E}[V_{i+1}(\epsilon s k^\alpha)].
+\begin{aligned}
+Q_i(k,s)&=\log((1-s)k^\alpha)\\
+&\quad+\beta\mathbb{E}[V_{i+1}(\epsilon s k^\alpha)].
+\end{aligned}
 $$
 
 The same example command prints:
@@ -166,11 +169,11 @@ same Chebyshev Bellman API is not tied to option exercise.
 ## Choose the State Range
 
 The range must cover the states your transitions can reach, not only the states you want
-to query. Outside the range, `nextValue` returns the value at the nearest edge. Every
+to query. Outside the range, `nextValue` returns the value at the nearest edge. Only at the
+last step is it your terminal function, which receives the state unchanged. Every
 state beyond that edge then looks equally good. `model.ClampedLookups` counts how often
 this happened while solving. A count above zero is a reason to check the answers, not
-proof that they are wrong. The last step is the exception: there `nextValue` is your own
-`TerminalValue`, which is called with the state as it is, and nothing is counted.
+proof that they are wrong.
 
 The growth example shows how much this matters. From capital 1, the next capital is
 between 0.18 and 0.66. If the range starts at 0.5 instead of 0.05, the solver returns
@@ -183,7 +186,7 @@ function, and a single polynomial spreads that error over the whole range. This 
 fourth decimal, even at wealth 50.
 
 Derivatives suffer more. These are the largest errors for wealth between 50 and 200, against
-the exact \(V(W)=c\sqrt{W}\):
+the exact $V(W)=c\sqrt{W}$:
 
 | Nodes | Value | First derivative | Second derivative |
 | ---: | ---: | ---: | ---: |
@@ -196,7 +199,7 @@ model for more than a rough check. The growth example has no lookups outside its
 capital between 1 and 6, its second derivative is within 0.15%.
 
 If you know how the value behaves beyond the range, continue it there inside
-`ActionValue`. In the allocation example, continuing it in proportion to \(\sqrt{W}\)
+`ActionValue`. In the allocation example, continuing it in proportion to $\sqrt{W}$
 makes the same 61 nodes accurate to about `2e-8`, and the second derivative to 0.0004%.
 The [American option example](american-option-dynamic-chebyshev.md#continue-the-curve-past-the-edge)
 continues its value in a straight line for the same reason. Otherwise, extend the range well beyond
@@ -219,12 +222,10 @@ continue -> receive discounted expected future value
 The Bellman recursion is:
 
 $$
-C_i(S)
-=
-e^{-r\Delta t}
-\mathbb{E}[V_{i+1}(S_{i+1})\mid S_i=S],
-\qquad
-V_i(S)=\max(h(S), C_i(S)).
+\begin{aligned}
+C_i(S)&=e^{-r\Delta t}\,\mathbb{E}[V_{i+1}(S_{i+1})\mid S_i=S],\\
+V_i(S)&=\max(h(S), C_i(S)).
+\end{aligned}
 $$
 
 The case study keeps the stopping decision exact and applies Chebyshev
@@ -271,5 +272,8 @@ action grid.
 
 ## Sources
 
-See [Citations](citations.md) for QuantEcon, `ContinuousDPs.jl`, collocation,
-CVXPortfolio, PyPortfolioOpt, and American-option references.
+1. QuantEcon. [`ContinuousDPs.jl`](https://github.com/QuantEcon/ContinuousDPs.jl).
+2. Miranda, M. J. and Fackler, P. L. (2002). *Applied Computational Economics and Finance*. MIT Press.
+3. Perla, J., Sargent, T. J., and Stachurski, J. ["Optimal Growth I: The Stochastic Optimal Growth Model."](https://julia.quantecon.org/dynamic_programming/optgrowth.html)
+
+[Citations](citations.md) lists more, including portfolio libraries.

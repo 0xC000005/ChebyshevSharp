@@ -68,17 +68,20 @@ On exercise date $t_i$ the holder compares the payoff $h(S)=\max(K-S,0)$ with th
 of waiting:
 
 $$
-C_i(S)=e^{-r\Delta t}\,\mathbb{E}\!\left[V_{i+1}(S_{i+1})\mid S_i=S\right],
-\qquad
-V_i(S)=\max\left(h(S),C_i(S)\right),
-\qquad
-V_N(S)=h(S).
+\begin{aligned}
+C_i(S)&=e^{-r\Delta t}\,\mathbb{E}\!\left[V_{i+1}(S_{i+1})\mid S_i=S\right],\\
+V_i(S)&=\max\left(h(S),C_i(S)\right),\\
+V_N(S)&=h(S).
+\end{aligned}
 $$
 
 Under Black-Scholes the next spot is known up to one normal variable $Z$:
 
 $$
-S_{i+1}=S\exp\left((r-q-\tfrac12\sigma^2)\Delta t+\sigma\sqrt{\Delta t}\,Z\right).
+\begin{aligned}
+S_{i+1}&=S\,e^{m+\sigma\sqrt{\Delta t}\,Z},\\
+m&=(r-q-\tfrac12\sigma^2)\Delta t.
+\end{aligned}
 $$
 
 So $C_i$ is an ordinary integral that can be computed directly, with no simulated paths.
@@ -102,7 +105,7 @@ var valueAndGreeks = model.Evaluate(100.0);
 double? boundary = model.ExerciseBoundary;
 ```
 
-The name follows Glau, Mahlstedt and Pötz (2019). Their method computes the expectations
+The name follows Glau, Mahlstedt and Pötz [1]. Their method computes the expectations
 of the Chebyshev polynomials once and reuses them. This example computes a new integral
 at each step.
 
@@ -182,7 +185,13 @@ and by `0.061` at 250. With 401 nodes both errors are below `0.0001`, and the bu
 
 ## The Exercise Boundary
 
-![American put payoff and continuation boundary](../images/american-option-payoff-continuation.svg)
+<figure>
+
+![Payoff and value of waiting for spots 70 to 110. They cross at spot 81.97: exercise below it, wait above it.](../images/american-boundary-light.svg)
+![Payoff and value of waiting for spots 70 to 110. They cross at spot 81.97: exercise below it, wait above it.](../images/american-boundary-dark.svg)
+
+<figcaption>Figure 1. The put today. Exercise where the payoff is above the value of waiting. The value of waiting is smooth; the larger of the two bends at the boundary.</figcaption>
+</figure>
 
 | Spot | Payoff | Value of waiting | Difference | Decision |
 | ---: | ---: | ---: | ---: | --- |
@@ -229,10 +238,10 @@ is refined. The example instead takes a second difference of QLNet's value of wa
 
 Both use 12,000 paths and estimate the value of waiting from simulated prices.
 
-- **Longstaff-Schwartz** regresses later cashflows on $1$, $S/K$ and $(S/K)^2$, using only
+- **Longstaff-Schwartz** [2] regresses later cashflows on $1$, $S/K$ and $(S/K)^2$, using only
   paths that are in the money. The result is never allowed below today's payoff, because
   the holder can exercise immediately.
-- **LSPI** (least-squares policy iteration) is a reinforcement-learning method. It fits
+- **LSPI** (least-squares policy iteration) [3] is a reinforcement-learning method. It fits
   one set of seven weights for all dates and improves the exercise rule until it stops
   changing. The rule exercises only when the payoff is positive and above the fitted
   value. It then prices that rule on new paths.
@@ -256,7 +265,7 @@ dedicated estimators, which this example does not include.
 ### Check against published values
 
 `-- --thesis-benchmark` runs Longstaff-Schwartz on the two-asset max-call from Table 2.1 of
-the Kan thesis: strike 100, rate 5%, dividend yield 10%, volatility 20%, three years, nine
+the Kan thesis [4]: strike 100, rate 5%, dividend yield 10%, volatility 20%, three years, nine
 exercise dates and 200,000 paths.
 
 | Initial spot | Thesis | Thesis standard error | This example | Difference |
@@ -282,5 +291,9 @@ how the method behaves for other products.
 
 ## Sources
 
-See [Citations](citations.md) for the American-option, dynamic-programming,
-reinforcement-learning, QLNet and Dynamic Chebyshev references.
+1. Glau, K., Mahlstedt, M., and Pötz, C. (2019). ["A New Approach for American Option Pricing: The Dynamic Chebyshev Method."](https://doi.org/10.1137/18M1193001)
+2. Longstaff, F. A. and Schwartz, E. S. (2001). ["Valuing American Options by Simulation: A Simple Least-Squares Approach."](https://doi.org/10.1093/rfs/14.1.113)
+3. Lagoudakis, M. G. and Parr, R. (2003). ["Least-Squares Policy Iteration."](https://jmlr.org/papers/v4/lagoudakis03a.html)
+4. Kan, K. H. (2010). [*Simulation-based Valuation and Counterparty Exposure Estimation of American Options*](https://ir.lib.uwo.ca/etd/52/). PhD thesis.
+
+[Citations](citations.md) lists more, including the QLNet source files.
