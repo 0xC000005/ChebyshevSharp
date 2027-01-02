@@ -43,7 +43,7 @@ cheb.Build();
 
 `Build()` evaluates the function at all 11 x 11 = 121 Chebyshev node combinations and pre-computes the barycentric weights and differentiation matrices. This is a one-time cost.
 
-**Choosing node counts:** 10-15 nodes per dimension is typical for smooth functions. The interpolation error decreases exponentially with node count (spectral convergence), so adding a few nodes can gain several digits of accuracy. Use `ErrorEstimate()` (below) to verify.
+**Choosing node counts:** 10-15 nodes per dimension is typical for smooth functions. The interpolation error decreases exponentially with node count (spectral convergence), so adding a few nodes can gain several digits of accuracy. Step 4 shows how to check the result.
 
 ### 3. Evaluate
 
@@ -62,16 +62,30 @@ Without a second argument, `Eval` returns the function value. The second argumen
 
 Evaluation points must be inside the declared domain. For the example above, both coordinates must be between `-1.0` and `1.0`; out-of-domain points throw `ArgumentOutOfRangeException` rather than extrapolating silently.
 
-Derivatives are computed analytically using spectral differentiation matrices — they converge at the same rate as the function values, unlike finite differences which lose accuracy.
+Derivatives are exact derivatives of the fitted polynomial, not finite differences. Their errors are usually larger than the error in the value, most of all near the edges of the domain.
 
 ### 4. Check accuracy
 
+Compare the model with the function between the grid points and at a corner:
+
 ```csharp
-double error = cheb.ErrorEstimate();
-Console.WriteLine($"Estimated max error: {error:E2}");
+foreach (double[] p in new[] { new[] { 0.5, 0.3 }, new[] { 1.0, 1.0 } })
+{
+    double valueError = Math.Abs(cheb.Eval(p) - MyFunction(p));
+    double slopeError = Math.Abs(cheb.Eval(p, new[] { 1, 0 }) - Math.Cos(p[0]) * Math.Cos(p[1]));
+    Console.WriteLine($"value {valueError:E1}, slope {slopeError:E1}");
+}
+// value 1.1E-011, slope 2.5E-010
+// value 1.1E-011, slope 1.6E-009
 ```
 
-`ErrorEstimate()` extracts Chebyshev coefficients via DCT-II and uses the larger magnitude of the last two coefficients as a proxy for interpolation error. It is usually larger than the actual error once a smooth function is well resolved, but it is not a bound; see [Error Estimation](error-estimation.md). If the error is too large, increase the node counts.
+If the errors are too large, increase the node counts. When you have no values to compare with, use the built-in estimate:
+
+```csharp
+Console.WriteLine($"{cheb.ErrorEstimate():E1}");  // 1.1E-008
+```
+
+`ErrorEstimate()` looks at the size of the last two Chebyshev coefficients in each dimension. It is a diagnostic, not a bound. See [Error Estimation](error-estimation.md).
 
 ### 5. Save for later
 
@@ -83,7 +97,7 @@ var restored = ChebyshevApproximation.Load("my_interpolant.json");
 double val = restored.Eval(new[] { 0.5, 0.3 });
 ```
 
-See [Serialization & Construction](serialization.md) for details on `Save`, `Load`, `FromValues`, and `Nodes`.
+See [Serialization & Construction](serialization.md) for the file formats.
 
 The same workflow is available as a runnable console project:
 
@@ -111,7 +125,8 @@ See [Which Class Should I Use?](which-class.md) for the other cases.
 - [Calculus](calculus.md) — integration, root-finding, minimization, maximization
 - [Evaluation Methods](advanced-usage.md) — evaluating many points or several derivatives
 - [Error Estimation](error-estimation.md) — measuring interpolation accuracy via DCT-II
-- [Serialization & Construction](serialization.md) — `Save`, `Load`, `FromValues`, `Nodes`
+- [Serialization & Construction](serialization.md) — `Save` and `Load`
+- [Pre-computed Values](from-values.md) — building from values computed elsewhere, with `Nodes` and `FromValues`
 - [Performance](performance.md) — how evaluation works and how long it takes
 - [Testing & Validation](testing-and-validation.md) — local quality gates, property tests, and mutation testing
 - [Citations](citations.md) — references used by the algorithms and documentation

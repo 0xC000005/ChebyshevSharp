@@ -24,6 +24,6 @@ study end to end.
   not to use a surrogate: the exact cashflow formula beats every fit.
 - [Callable Bond Case Study](callable-bond-surrogate.md) interpolates the value of
   not calling the bond, and shows how far a coarse pricing tree can be off.
-- [American Option Case Study](american-option-dynamic-chebyshev.md) compares
-  regression, reinforcement-learning-style simulation, and dynamic Chebyshev
-  continuation approximation for American options.
+- [American Option Case Study](american-option-dynamic-chebyshev.md) prices early
+  exercise with regression, reinforcement learning and Chebyshev interpolation,
+  and compares their errors.

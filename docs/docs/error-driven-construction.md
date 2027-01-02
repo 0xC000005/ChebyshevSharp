@@ -29,6 +29,7 @@ var cheb = new ChebyshevApproximation(
     errorThreshold: 1e-8);
 cheb.Build();  // starts at [3, 3] and stops at [12, 12]
 Console.WriteLine(string.Join(", ", cheb.NNodes));  // 12, 12
+Console.WriteLine(cheb.BuildWarning ?? "target met");  // target met
 
 // Mixed: fix dim 1 at 15, auto-size dim 0 against the threshold.
 var mixed = new ChebyshevApproximation(

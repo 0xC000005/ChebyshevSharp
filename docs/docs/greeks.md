@@ -26,7 +26,7 @@ For a 5D function $V(S, K, T, \sigma, r)$:
 
 For dense approximations and splines, any combination is valid up to
 `MaxDerivativeOrder`. For example, vanna
-$\partial^2 V / \partial S \, \partial \sigma$ would be `[1, 0, 0, 1, 0]`:
+$\frac{\partial^2 V}{\partial S \, \partial \sigma}$ would be `[1, 0, 0, 1, 0]`:
 
 ```csharp
 // Vanna: d²V / dS dsigma
@@ -37,12 +37,17 @@ double vanna = cheb.Eval(point, new[] { 1, 0, 0, 1, 0 });
 
 ```csharp
 using ChebyshevSharp;
+using MathNet.Numerics;  // installed with ChebyshevSharp
+
+double NormalCdf(double z) => SpecialFunctions.Erfc(-z / Math.Sqrt(2)) / 2;
 
 double BlackScholesCall(double[] x)
 {
     double S = x[0], K = x[1], T = x[2], sigma = x[3], r = x[4];
-    // ... your pricing function here
-    return price;
+    const double q = 0.02;  // dividend yield
+    double sd = sigma * Math.Sqrt(T);
+    double d1 = (Math.Log(S / K) + (r - q) * T) / sd + sd / 2;
+    return S * Math.Exp(-q * T) * NormalCdf(d1) - K * Math.Exp(-r * T) * NormalCdf(d1 - sd);
 }
 
 var cheb = new ChebyshevApproximation(
@@ -61,7 +66,7 @@ cheb.Build();
 
 double[] point = { 100.0, 100.0, 1.0, 0.25, 0.05 };
 
-// All Greeks at once (most efficient)
+// Price and four Greeks at the same point
 double[] results = cheb.EvalMulti(point, new[]
 {
     new[] { 0, 0, 0, 0, 0 },  // Price
@@ -71,11 +76,11 @@ double[] results = cheb.EvalMulti(point, new[]
     new[] { 0, 0, 0, 0, 1 },  // Rho
 });
 
-double price = results[0];
-double delta = results[1];
-double gamma = results[2];
-double vega  = results[3];
-double rho   = results[4];
+double price = results[0];  // 11.1238
+double delta = results[1];  //  0.5850
+double gamma = results[2];  //  0.0152
+double vega  = results[3];  // 37.9481
+double rho   = results[4];  // 47.3717
 ```
 
 `EvalMulti` computes the interpolation weights once for all requested orders. On
@@ -93,19 +98,17 @@ small grids that saves some time. On this 5-D grid it takes as long as five sepa
 3. **Contract** the tensor with these weights, exactly as for a value. The tensor itself is
    never multiplied by $D$, so a derivative costs about the same as a value.
 
-This provides **exact derivatives of the interpolating polynomial**. Because the
-differentiation matrix computes derivatives of the degree-$n$ polynomial $p(x)$
-exactly (within machine precision), and $p(x)$ converges spectrally to $f(x)$,
-the derivative $p'(x)$ also converges spectrally to $f'(x)$
-(Trefethen 2013, Ch. 21).
-
-Mathematically, the spectral differentiation matrix $D$ satisfies:
+This gives the **exact derivative of the interpolating polynomial**. Through $n$ nodes that
+polynomial $p$ has degree at most $n-1$. If $\mathbf{v}$ holds the function values at the nodes,
+$D$ returns the slopes of $p$ at the same nodes:
 
 $$
-(D \mathbf{v})_i = p'(x_i), \quad \text{where } p \text{ interpolates } \mathbf{v} \text{ at nodes } x_0, \ldots, x_{n-1}
+(D \mathbf{v})_i = p'(x_i)
 $$
 
-For the barycentric differentiation matrix formulas, see Berrut & Trefethen (2004), Section 9.
+For a smooth function, $p'$ converges exponentially to $f'$ as $n$ grows [1, Ch. 21]. Its error is
+usually larger than the error in the value, most of all near the edges of the domain. Berrut and
+Trefethen give the formulas for $D$ [2, Section 9].
 
 ## MaxDerivativeOrder
 
@@ -138,9 +141,9 @@ an independent finite-difference check.
 
 ## Accuracy
 
-For the 5-D Black-Scholes call above, with a 2% dividend yield, compared with the closed
-formulas on nine evenly spaced points per dimension, edges included. Each entry is the
-largest error divided by the largest value of that Greek:
+For the 5-D Black-Scholes call above, compared with the closed formulas on nine evenly spaced
+points per dimension, edges included. Each entry is the largest error divided by the largest
+value of that Greek:
 
 | Nodes per dimension | Price | Delta | Gamma | Vega | Rho |
 |---:|---:|---:|---:|---:|---:|
@@ -163,14 +166,13 @@ can be very large.
 > **Slider cross-group derivatives.** In `ChebyshevSlider`, the additive decomposition
 > means that derivatives with respect to variables in **different groups** are exactly
 > zero. For example, if dimensions 0--1 form one group and dimensions 2--4 form another,
-> then $\partial^2 V / \partial x_0 \, \partial x_2 = 0$ identically. Only derivatives
+> then $\frac{\partial^2 V}{\partial x_0 \, \partial x_2} = 0$ identically. Only derivatives
 > within the same group are non-trivial. `EvalMulti` is available on sliders for
 > convenience, but it evaluates each order separately.
 > See [Sliding Technique](slider.md#derivatives).
 
 ## References
 
-- Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
-  *SIAM Review* 46(3):501--517.
-- Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.*
-  SIAM. Chapter 21.
+1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
+2. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
+   *SIAM Review* 46(3):501--517.

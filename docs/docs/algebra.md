@@ -39,8 +39,8 @@ $$
 p_n(\mathbf{x}) = \sum_{i_1, \ldots, i_d} v_{i_1, \ldots, i_d} \prod_{k=1}^{d} \ell^{(k)}_{i_k}(x_k)
 $$
 
-where $\ell^{(k)}_{i_k}$ are the barycentric basis functions (Berrut &
-Trefethen 2004). This is **linear in the values** $v_{i_1, \ldots, i_d}$.
+where $\ell^{(k)}_{i_k}$ are the barycentric basis functions [1]. This is
+**linear in the values** $v_{i_1, \ldots, i_d}$.
 
 **Theorem (Linearity of CT operations).** Let $T_f$ and $T_g$ be two dense CTs
 on the same grid. Then:
@@ -58,7 +58,7 @@ result is rounded back to the configured rank cap, so TT `+` and `-` should be
 treated as rank-rounded linear combinations.
 
 **Corollary (Derivatives).** Since the spectral differentiation matrix
-$\mathcal{D}_k$ depends only on grid points (Berrut & Trefethen 2004, Section 9):
+$\mathcal{D}_k$ depends only on grid points [1, Section 9]:
 
 $$
 \mathcal{D}_k (\mathbf{v}_f + \mathbf{v}_g) = \mathcal{D}_k \mathbf{v}_f + \mathcal{D}_k \mathbf{v}_g
@@ -74,9 +74,7 @@ $$
 
 For scalar multiplication: $\|cf - cp_f\|_\infty = |c| \cdot \epsilon_f$.
 
-The linearity of Chebyshev Tensor operations is described in Section 3.9 of Ruiz
-& Zeron (2022), *Machine Learning for Risk Calculations: A Practitioner's View*,
-Wiley Finance.
+Ruiz and Zeron describe the linearity of Chebyshev Tensor operations [2, Section 3.9].
 
 ## Quick Start
 
@@ -139,7 +137,7 @@ Both operands must share:
 
 - **Same type** -- both `ChebyshevApproximation`, both `ChebyshevSpline`, etc.
 - **Same `NumDimensions`** -- number of interpolation dimensions
-- **Same `Domain`** -- matching bounds in every dimension (see below)
+- **Same `Domain`** -- [matching bounds](#matching-domains) in every dimension
 - **Same `NNodes`** -- same node counts in every dimension
 - **Same `MaxDerivativeOrder`** -- required for dense, spline, and slider operands
 - **Both must be built** -- `Build()` must have been called on each operand
@@ -174,6 +172,18 @@ b.Build();
 
 var c = a + b;  // throws ArgumentException: domain mismatch
 ```
+
+### Matching domains
+
+Arithmetic pairs samples by index. Even a small shift in an endpoint can
+pair different physical points. Use identical domains when possible.
+All four model types and TT inner products compare each pair of endpoints
+using the same absolute tolerance, `min(8 * eps * scale, sqrt(eps) * width)`.
+Here `eps` is 2 to the power −52, `scale` is the largest absolute endpoint
+of the two intervals, and `width` is the smaller interval length.
+The width limit protects narrow intervals far from zero. For example,
+changing 200 by one floating-point step in [100, 200] is accepted.
+Changing it to 200.001 requires rebuilding on a common grid.
 
 ## Derivatives
 
@@ -305,6 +315,8 @@ var combined = ttA + ttB;
 var aligned = ttA + ttB.Reorder(ttA.DimOrder);
 ```
 
+<a id="limitations"></a>
+
 ## Why Pointwise Products are NOT Supported
 
 The product $f \cdot g$ is **not** $\mathbf{v}_f \odot \mathbf{v}_g$ (element-wise product of grid
@@ -322,34 +334,9 @@ arithmetic operators.
 > for the product function directly: define `h(x) => f(x) * g(x)`, build
 > it on the desired domain and node grid, and then evaluate that interpolant.
 
-## Limitations
-
-- **TT binary operators are rank-rounded** -- `ChebyshevTT` supports scalar
-  arithmetic and pointwise `+` / `-` on compatible TT grids. Pointwise products
-  are still not supported.
-- **No cross-type operations** -- you cannot add a `ChebyshevApproximation` to a
-  `ChebyshevSpline` or a `ChebyshevSlider`.
-- **Operands must share compatible grid parameters** -- domain and node counts
-  must match, with derivative order, knots, partition, pivot point, or `DimOrder`
-  checked according to the class.
-- **Result has `Function = null`** -- the combined interpolant cannot call `Build()`
-  again, since it has no underlying function reference.
-
 ## References
 
-- Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
-  *SIAM Review* 46(3):501--517.
-- Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.*
-  Wiley Finance. Section 3.9.
-
-## Matching domains
-
-Arithmetic pairs samples by index. Even a small shift in an endpoint can
-pair different physical points. Use identical domains when possible.
-All four model types and TT inner products compare each pair of endpoints
-using the same absolute tolerance, `min(8 * eps * scale, sqrt(eps) * width)`.
-Here `eps` is 2 to the power −52, `scale` is the largest absolute endpoint
-of the two intervals, and `width` is the smaller interval length.
-The width limit protects narrow intervals far from zero. For example,
-changing 200 by one floating-point step in [100, 200] is accepted.
-Changing it to 200.001 requires rebuilding on a common grid.
+1. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation."
+   *SIAM Review* 46(3):501--517.
+2. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.*
+   Wiley Finance.

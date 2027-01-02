@@ -1,18 +1,18 @@
 # Introduction
 
-ChebyshevSharp provides multi-dimensional Chebyshev tensor interpolation with analytical derivatives for .NET applications. It replaces expensive function evaluations with fast polynomial lookups while preserving derivatives to arbitrary order.
+ChebyshevSharp provides multi-dimensional Chebyshev tensor interpolation with analytical derivatives for .NET applications. It replaces expensive function evaluations with fast polynomial lookups. You can differentiate the polynomial too, but check those derivatives against your own function.
 
 ## Why Chebyshev Interpolation?
 
 Polynomial interpolation with equally-spaced points suffers from **Runge's phenomenon** — oscillations near interval endpoints that grow exponentially with degree. Chebyshev nodes solve this by clustering near boundaries, achieving **spectral convergence**: for smooth functions, the interpolation error decreases exponentially with the number of nodes.
 
-Specifically, if a function f is analytic inside the Bernstein ellipse with parameter rho > 1, then the Chebyshev interpolant of degree n satisfies:
+Specifically, if a function $f$ is analytic and bounded inside the Bernstein ellipse with parameter $\rho > 1$, then the interpolant $p_n$ through $n$ Chebyshev nodes satisfies [1, Ch. 8]:
 
 $$
 \| f - p_n \|_\infty \leq C \, \rho^{-n}
 $$
 
-where $C$ depends on $f$ but not on $n$. This exponential convergence means that 10-20 nodes per dimension typically suffice for 10-12 digit accuracy on smooth functions [1, Ch. 8].
+where $C$ depends on $f$ and $\rho$ but not on $n$. For smooth pricing functions, 10 to 20 nodes per dimension are often enough.
 
 ## How It Works
 
@@ -40,13 +40,8 @@ For multi-dimensional problems, the function values are stored as an N-dimension
 A common application is replacing slow pricing models with fast Chebyshev interpolants. For example, a 3D Black-Scholes pricer (spot, volatility, maturity) with 15 x 12 x 10 = 1,800 nodes:
 
 ```csharp
-double BsPrice(double[] x)
-{
-    // Your Black-Scholes pricing model
-    double S = x[0], sigma = x[1], T = x[2];
-    // ... compute call price ...
-    return price;
-}
+// MyPricer stands for your own pricing function
+double BsPrice(double[] x) => MyPricer(spot: x[0], volatility: x[1], maturity: x[2]);
 
 var cheb = new ChebyshevApproximation(
     function: BsPrice,
@@ -89,9 +84,5 @@ quality gates and [Performance](performance.md) for evaluation times.
 
 ## References
 
-See [Citations](citations.md) for the references used by this page.
-
 1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
 2. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501-517.
-3. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance.
-4. Good, I. J. (1961). "The Colleague Matrix, a Chebyshev Analogue of the Companion Matrix." *The Quarterly Journal of Mathematics* 12(1):61-68.

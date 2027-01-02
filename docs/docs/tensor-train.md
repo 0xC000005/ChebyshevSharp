@@ -6,6 +6,8 @@ title: Tensor Train Interpolation
 
 The **Tensor Train (TT)** format represents a high-dimensional Chebyshev tensor as a chain of small 3-index cores. When the sampled tensor has low numerical rank, storage drops from $O(n^d)$ to about $O(d \cdot n \cdot r^2)$, where $r$ is a typical TT rank. The default `Build(method: "cross")` path samples adaptively so it can avoid the full $n^d$ grid; `svd`, `FromValues`, and `ToDense()` are dense-grid paths for intentionally small tensors.
 
+Jump to [Quick Start](#quick-start), [Choosing Parameters](#choosing-parameters) or [Troubleshooting](#troubleshooting).
+
 ## Motivation
 
 Consider a 5D Black-Scholes pricer $V(S, K, T, \sigma, r)$ with 11 nodes per dimension. A full tensor grid requires $11^5 = 161{,}051$ function evaluations and stores the same number of coefficients. With 7 dimensions the grid has about 19 million values, and with 9 more than 2 billion.
@@ -13,11 +15,12 @@ Consider a 5D Black-Scholes pricer $V(S, K, T, \sigma, r)$ with 11 nodes per dim
 The TT decomposition represents the sampled tensor as a chain of 3-index cores:
 
 $$
-A[i_1, \ldots, i_d] =
-\sum_{\alpha_0, \ldots, \alpha_d}
-G_1[\alpha_0, i_1, \alpha_1] \cdot
-G_2[\alpha_1, i_2, \alpha_2] \cdots
-G_d[\alpha_{d-1}, i_d, \alpha_d]
+\begin{aligned}
+A[i_1, \ldots, i_d] = \sum_{\alpha_0, \ldots, \alpha_d}
+& G_1[\alpha_0, i_1, \alpha_1] \\
+& \cdot G_2[\alpha_1, i_2, \alpha_2] \cdots \\
+& \cdot G_d[\alpha_{d-1}, i_d, \alpha_d]
+\end{aligned}
 $$
 
 where each core $G_k$ has shape $(r_{k-1}, n_k, r_k)$ with $r_0 = r_d = 1$. The integers $r_1, \ldots, r_{d-1}$ are the **TT ranks**, which control both approximation quality and cost. Smooth finance examples often work with moderate ranks, but rank is a property of the sampled function and node grid, not a guarantee from the API. Validate held-out points before relying on a rank choice.
@@ -39,6 +42,14 @@ Evaluation builds the Chebyshev basis vector for each physical coordinate,
 contracts it into the matching core, then multiplies the resulting small matrices
 from left to right. Low rank means that the function's cross-variable structure
 can pass through those rank links without materializing the full tensor grid.
+
+<figure>
+
+![Two chains of four inputs. In the order x, y, z, w the ranks are 2, 1, 2 and the model stores 64 numbers. In the order x, z, y, w the ranks are 2, 4, 2 and it stores 160.](../images/tt-order-light.svg)
+![Two chains of four inputs. In the order x, y, z, w the ranks are 2, 1, 2 and the model stores 64 numbers. In the order x, z, y, w the ranks are 2, 4, 2 and it stores 160.](../images/tt-order-dark.svg)
+
+<figcaption>Figure 1. The function is (1 + xy)(1 + zw), with 8 nodes per input. The lines between two inputs show the rank. Keep partners together and little has to pass through the middle.</figcaption>
+</figure>
 
 ### Additive 3D example
 
@@ -123,7 +134,7 @@ See [Which Class Should I Use?](which-class.md) for the full comparison.
 
 ### TT-Cross (default)
 
-TT-Cross builds the TT decomposition from a subset of function evaluations using alternating left-to-right and right-to-left sweeps with **maxvol pivoting** (Oseledets & Tyrtyshnikov 2010). At each sweep, it:
+TT-Cross builds the TT decomposition from a subset of function evaluations using alternating left-to-right and right-to-left sweeps with **maxvol pivoting** [1]. At each sweep, it:
 
 1. Assembles a cross-section matrix from the function at selected grid index combinations
 2. Computes a truncated SVD to determine the adaptive rank
@@ -174,7 +185,7 @@ Check the fit on separate physical inputs before relying on it off the grid.
 ### TT-SVD
 
 TT-SVD evaluates the function on the full tensor grid, then decomposes it via
-sequential truncated SVD (Oseledets 2011). This is deterministic and gives a
+sequential truncated SVD [2]. This is deterministic and gives a
 Frobenius-controlled low-rank approximation to the sampled tensor, but it
 requires $\prod_i n_i$ function evaluations and dense storage during the build.
 Use TT-SVD only when the full grid is feasible and you need a deterministic
@@ -538,17 +549,19 @@ The random seed for TT-Cross initialization. The default, 0, makes builds repeat
 
 ### TT decomposition
 
-The Tensor Train format (Oseledets 2011) represents a $d$-dimensional tensor $A[i_1, \ldots, i_d]$ as a chain of matrix products:
+The Tensor Train format [2] represents a $d$-dimensional tensor $A[i_1, \ldots, i_d]$ as a chain of matrix products:
 
-$$A[i_1, \ldots, i_d] = G_1[i_1] \cdot G_2[i_2] \cdots G_d[i_d]$$
+$$
+A[i_1, \ldots, i_d] = G_1[i_1] \cdot G_2[i_2] \cdots G_d[i_d]
+$$
 
 where each $G_k[i_k]$ is an $r_{k-1} \times r_k$ matrix (a slice of the 3-index core along the node axis). The boundary conditions $r_0 = r_d = 1$ ensure the product yields a scalar.
 
-The TT ranks $r_k$ measure the coupling between the first $k$ and the remaining $d - k$ dimensions in the sampled tensor. For a function that factors as $f(x_1, \ldots, x_d) = g(x_1, \ldots, x_k) \cdot h(x_{k+1}, \ldots, x_d)$, the rank across that split is 1. Additive or weakly coupled structure usually gives low rank; general functions can require higher rank.
+The TT ranks $r_k$ measure the coupling between the first $k$ and the remaining $d - k$ dimensions in the sampled tensor. For a function that factors as $f = g(x_1, \ldots, x_k) \cdot h(x_{k+1}, \ldots, x_d)$, the rank across that split is 1. Additive or weakly coupled structure usually gives low rank; general functions can require higher rank.
 
 ### Maxvol algorithm
 
-The maxvol algorithm (Goreinov, Oseledets, Savostyanov, Tyrtyshnikov & Zamarashkin 2010) finds $r$ rows of an $m \times r$ tall matrix $A$ such that the $r \times r$ submatrix has approximately maximal determinant (the maximal-volume *concept* is due to Goreinov, Tyrtyshnikov & Zamarashkin 1997). Finding the exact maximum-volume submatrix is NP-hard, so maxvol is a greedy iterative swap that converges to a quasi-maximal-volume submatrix. This is used within TT-Cross to select the most informative grid index combinations for function evaluation.
+The maxvol algorithm [3] finds $r$ rows of an $m \times r$ tall matrix $A$ such that the $r \times r$ submatrix has approximately maximal determinant (the maximal-volume *concept* is from [4]). Finding the exact maximum-volume submatrix is NP-hard, so maxvol is a greedy iterative swap that converges to a quasi-maximal-volume submatrix. This is used within TT-Cross to select the most informative grid index combinations for function evaluation.
 
 The implementation uses:
 1. **Column-pivoted QR** on $A^T$ for initialization (selects the $r$ most linearly independent rows)
@@ -562,14 +575,9 @@ Evaluation then contracts the Chebyshev polynomial vectors $[T_0(x), T_1(x), \ld
 
 ## References
 
-See [Citations](citations.md) for the references used by this page.
+1. Oseledets, I. V. & Tyrtyshnikov, E. E. (2010). "TT-cross approximation for multidimensional arrays." *Linear Algebra and its Applications* 432(1):70--88.
+2. Oseledets, I. V. (2011). "Tensor-Train Decomposition." *SIAM Journal on Scientific Computing* 33(5):2295--2317.
+3. Goreinov, S. A., Oseledets, I. V., Savostyanov, D. V., Tyrtyshnikov, E. E. & Zamarashkin, N. L. (2010). "How to Find a Good Submatrix." In *Matrix Methods: Theory, Algorithms and Applications*, World Scientific, pp. 247--256. (the maxvol algorithm)
+4. Goreinov, S. A., Tyrtyshnikov, E. E. & Zamarashkin, N. L. (1997). "A theory of pseudoskeleton approximations." *Linear Algebra and its Applications* 261:1--21. (maximal-volume concept)
 
-1. Oseledets, I. V. (2011). "Tensor-Train Decomposition." *SIAM Journal on Scientific Computing* 33(5):2295--2317.
-2. Oseledets, I. V. & Tyrtyshnikov, E. E. (2010). "TT-cross approximation for multidimensional arrays." *Linear Algebra and its Applications* 432(1):70--88.
-3. Goreinov, S. A., Tyrtyshnikov, E. E. & Zamarashkin, N. L. (1997). "A theory of pseudoskeleton approximations." *Linear Algebra and its Applications* 261:1--21. (maximal-volume concept)
-4. Goreinov, S. A., Oseledets, I. V., Savostyanov, D. V., Tyrtyshnikov, E. E. & Zamarashkin, N. L. (2010). "How to Find a Good Submatrix." In *Matrix Methods: Theory, Algorithms and Applications*, World Scientific, pp. 247--256. (the maxvol algorithm)
-5. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance. Chapter 6.
-6. Savostyanov, D. V. & Oseledets, I. V. (2011). "Fast adaptive interpolation of multi-dimensional arrays in tensor train format." *7th International Workshop on Multidimensional Systems*, pp. 1--8.
-7. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
-8. Bigoni, D., Engsig-Karup, A. P. & Marzouk, Y. M. (2016). "Spectral Tensor-Train Decomposition." *SIAM Journal on Scientific Computing* 38(4):A2405--A2439.
-9. Glau, K., Kressner, D. & Statti, F. (2019). "Low-Rank Tensor Approximation for Chebyshev Interpolation in Parametric Option Pricing." arXiv:1902.04367.
+[Citations](citations.md#tensor-train-algorithms) lists further reading.

@@ -127,18 +127,36 @@ unless the dense tensor is intentionally small enough to materialize.
 
 ## Indexing Convention
 
-The tensor entries must satisfy:
-
-$$
-\texttt{values}[i_0 \cdot n_1 \cdots n_{d-1} + i_1 \cdot n_2 \cdots n_{d-1} + \cdots + i_{d-1}]
-= f\!\bigl(\texttt{NodesPerDim}[0][i_0],\; \texttt{NodesPerDim}[1][i_1],\; \ldots\bigr)
-$$
+The last index varies fastest. With two inputs and `n1` nodes in the second,
+`values[i * n1 + j]` is the function value at `(NodesPerDim[0][i], NodesPerDim[1][j])`.
 
 For `ChebyshevApproximation.Nodes()`, the rows of `FullGrid` follow row-major
 (C-order) enumeration, so iterating over `FullGrid` in order and storing the
 results in a flat `double[]` produces the correct tensor layout automatically.
 For `ChebyshevTT.Nodes()`, construct the same row-major order explicitly by
 making the last index vary fastest, as shown in the TT example above.
+
+On a 2 × 3 grid the order is (0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2).
+
+<figure>
+
+![A grid of two rows and three columns. The numbers 0, 1, 2 run along the first row and 3, 4, 5 along the second.](../images/grid-order-light.svg)
+![A grid of two rows and three columns. The numbers 0, 1, 2 run along the first row and 3, 4, 5 along the second.](../images/grid-order-dark.svg)
+
+<figcaption>Figure 1. The order of the values for two nodes in x and three in y. Go along y first, then move to the next x.</figcaption>
+</figure>
+
+Nodes run from low to high. On $[a, b]$ with $n$ nodes they are
+
+$$
+\begin{aligned}
+x_i &= \frac{a+b}{2} - \frac{b-a}{2}\cos\frac{(2i+1)\pi}{2n},\\
+i &= 0, \ldots, n-1
+\end{aligned}
+$$
+
+These are Type I nodes, which leave out both endpoints. If your values are on a
+Chebyshev--Lobatto grid, which includes them, resample onto the Type I nodes first.
 
 > **Warning: Use row-major (C-order) layout.**
 > The flat `double[]` passed to `FromValues()` must be in row-major order
@@ -170,8 +188,7 @@ depends only on the node positions:
 | Fejer quadrature weights | nodes |
 
 The function values appear only in `TensorValues`. The Chebyshev nodes are
-the zeros of $T_n(x)$, mapped to each dimension's domain (Trefethen 2013,
-Ch. 3). Since `FromValues()` computes all numerical pre-computation from the
+the zeros of $T_n(x)$, mapped to each dimension's domain [1, Ch. 3]. Since `FromValues()` computes all numerical pre-computation from the
 same node formula as `Build()`, evaluation and derivative results match a
 `Build()`-based interpolant from the same values. Runtime metadata differs:
 `Function` is `null`, and build timing or evaluation-count metadata may differ.
@@ -194,7 +211,7 @@ var cheb = ChebyshevApproximation.FromValues(values,
 
 // Integral of sin(x) on [0, pi] ~ 2.0
 double integral = cheb.Integrate();
-Console.WriteLine(integral);  // 1.9999999...
+Console.WriteLine(integral);  // 1.9999999999999998
 ```
 
 ### Combine with Algebra
@@ -354,5 +371,4 @@ Each `SplinePieceNodeInfo` contains:
 
 ## References
 
-- Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.*
-  SIAM. Chapter 3.
+1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.

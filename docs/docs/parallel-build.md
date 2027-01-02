@@ -6,7 +6,7 @@ title: Parallel Build & Progress Reporting
 
 ChebyshevSharp has two constructor options for builds:
 
-- `nWorkers` (`int?`), on every class except `ChebyshevTT`: null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size).
+- `nWorkers` (`int?`), on every class except `ChebyshevTT`: null (sequential, default), `-1` (`Environment.ProcessorCount`), or positive int (`Parallel.For` pool size). Your function must then be safe to call from several threads at once.
 - `progress` (`IProgress<int>?`): the number of evaluations so far for Approx/Spline/Slider, or of sweeps for TT-Cross.
 
 ## Thread-safety contract

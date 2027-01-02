@@ -8,13 +8,13 @@ The **Sliding Technique** enables Chebyshev approximation of high-dimensional fu
 
 ## Motivation
 
-A full tensor Chebyshev interpolant on $n$ dimensions with $m$ nodes per dimension requires $m^n$ function evaluations. For $n = 10$ and $m = 11$, that is over 25 billion evaluations — clearly infeasible.
+A full tensor Chebyshev interpolant on $d$ dimensions with $n$ nodes per dimension requires $n^d$ function evaluations. For $d = 10$ and $n = 11$, that is over 25 billion evaluations — clearly infeasible.
 
 The sliding technique partitions the dimensions into small groups and builds a separate Chebyshev interpolant (a **slide**) for each group, with all other dimensions fixed at a **pivot point**. The source-function call count becomes one pivot evaluation plus the *sum* of the group grid sizes, rather than the full tensor *product*.
 
 ## Algorithm
 
-Given a function $f: \mathbb{R}^n \to \mathbb{R}$, a pivot point $\mathbf{z} = (z_1, \ldots, z_n)$, and a partition of dimensions into $k$ groups [3, Ch. 7]:
+Given a function $f: \mathbb{R}^d \to \mathbb{R}$, a pivot point $\mathbf{z} = (z_1, \ldots, z_d)$, and a partition of dimensions into $k$ groups [1, Ch. 7]:
 
 1. Evaluate the **pivot value** $v = f(\mathbf{z})$.
 2. For each group $i$, build a **slide** $s_i$ — a `ChebyshevApproximation` on the group's dimensions, with all other dimensions fixed at their pivot values.
@@ -29,22 +29,21 @@ Equivalently, this is $\sum_i s_i(\mathbf{x}_{G_i}) - (k-1)v$.
 
 This is a first-order anchored decomposition over the chosen groups. It is
 related to, but not the same as, the Orthogonal Chebyshev Sliding Technique of
-Zeron-Medina Laris & Ruiz [5], which couples Chebyshev sliders with a PCA
+Zeron-Medina Laris & Ruiz [2], which couples Chebyshev sliders with a PCA
 pre-rotation of the risk factors; `ChebyshevSlider` performs the anchored
 additive decomposition without that orthogonalization. Related anchored-ANOVA
-work shows that the anchor point can strongly affect accuracy [4], so treat
+work shows that the anchor point can strongly affect accuracy [3], so treat
 `pivotPoint` as a modelling choice and validate points away from that pivot.
 
 ### Mental model
 
-```text
-full point x = [x0 x1 | x2 x3 | x4 x5]
-                 slide 0   slide 1   slide 2
+<figure>
 
-pivot z fixes every coordinate outside the active slide.
-Each slide learns how its own group changes the pivot value.
-The final value adds those group effects together.
-```
+![The slider knows the function along two lines through the pivot. At the point (0.75, 0.5) it adds 1, 0.75 and 0.5 to get 2.25. The exact value is 2.625. The missing 0.375 is the product of x and y.](../images/slider-gap-light.svg)
+![The slider knows the function along two lines through the pivot. At the point (0.75, 0.5) it adds 1, 0.75 and 0.5 to get 2.25. The exact value is 2.625. The missing 0.375 is the product of x and y.](../images/slider-gap-dark.svg)
+
+<figcaption>Figure 1. A slider on (1 + x)(1 + y) with the pivot in the middle. It knows what x does alone and what y does alone. It never sees what they do together.</figcaption>
+</figure>
 
 This is why Slider is fast: the build cost is a sum of group grids. It is also
 why Slider is a modelling approximation: interactions between two different
@@ -78,7 +77,10 @@ $$
 After fitting, evaluating at $(a, b, c)$ means:
 
 $$
-f(a,b,c) \approx v + [s_1(a)-v] + [s_2(b)-v] + [s_3(c)-v]
+\begin{aligned}
+f(a,b,c) &\approx v + [s_1(a)-v]\\
+&\quad + [s_2(b)-v] + [s_3(c)-v]
+\end{aligned}
 $$
 
 or equivalently:
@@ -107,7 +109,7 @@ Sliding works well when:
 
 - The function is **additively separable** or nearly so (e.g., $\sin(x_1) + \sin(x_2) + \sin(x_3)$).
 - Cross-group interactions are **weak** relative to within-group effects.
-- The number of dimensions is **too large** for full tensor interpolation (say, $n > 6$).
+- The number of dimensions is **too large** for full tensor interpolation (say, $d > 6$).
 
 Sliding does **not** work well when:
 
@@ -224,9 +226,9 @@ Console.WriteLine($"held-out max abs error = {maxAbs:E2}");
 Console.WriteLine($"slide interpolation diagnostic = {slider.ErrorEstimate():E2}");
 ```
 
-The runnable `examples/SliderPartitionValidation` project compares a good
-pairwise partition with an intentionally weak singleton partition. It is the
-best starting point for adapting this validation pattern.
+The runnable [SliderPartitionValidation](examples.md#sliderpartitionvalidation) example
+compares a good pairwise partition with an intentionally weak singleton partition. Start
+from it when you adapt this check.
 
 ### Multi-output evaluation
 
@@ -342,8 +344,6 @@ See [Which Class Should I Use?](which-class.md) for a comparison of the four cla
 
 ## References
 
-1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
-2. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501-517.
-3. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance.
-4. Zhang, Z., Choi, M. & Karniadakis, G. E. (2011). "Anchor Points Matter in ANOVA Decomposition." In *Spectral and High Order Methods for Partial Differential Equations*, Lecture Notes in Computational Science and Engineering 76, 347-355.
-5. Zeron-Medina Laris, M. & Ruiz, I. (2021). "Denting the FRTB-IMA Computational Challenge via Orthogonal Chebyshev Sliding Technique." *Wilmott Magazine* (January 2021); arXiv:1911.10948.
+1. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance.
+2. Zeron-Medina Laris, M. & Ruiz, I. (2021). "Denting the FRTB-IMA Computational Challenge via Orthogonal Chebyshev Sliding Technique." *Wilmott Magazine* (January 2021); arXiv:1911.10948.
+3. Zhang, Z., Choi, M. & Karniadakis, G. E. (2011). "Anchor Points Matter in ANOVA Decomposition." In *Spectral and High Order Methods for Partial Differential Equations*, Lecture Notes in Computational Science and Engineering 76, 347-355.
