@@ -1,62 +1,104 @@
+using System.Numerics.Tensors;
+using MathNet.Numerics.Distributions;
+using MathNet.Numerics.LinearAlgebra.Double;
+
 namespace ChebyshevSharp.Internal;
 
 /// <summary>
-/// Sobol sensitivity indices computed from Chebyshev spectral coefficients.
-/// Mirrors PyChebyshev <c>_sensitivity.py</c> (v0.20.0).
+/// Sobol indices from Chebyshev coefficients, for independent inputs.
+/// Each axis moves to polynomials that are orthonormal under the distribution of its input.
+/// The first one is constant, so means are first coefficients and energies are sums of squares.
 /// </summary>
 internal static class Sensitivity
 {
     // DCT and TT contractions can leave tiny nonzero energy for exactly constant
     // functions. Use a scale-relative floor so valid low-amplitude signals are not
     // erased by a fixed absolute cutoff.
-    private const double RelativeVarianceNoiseFloor = 1e-28;
+    private const double RelativeNoiseFloor = 1e-14;
 
-    /// <summary>Chebyshev T_n inner product norm² under probability density 1/(π√(1-x²)) on [-1,1].</summary>
-    private static double ChebyshevNormSquared(int n) => n == 0 ? 1.0 : 0.5;
+    // A Cdf has about 16 digits, so a domain far in the upper tail is a difference of two
+    // numbers near 1. Below this share the variance keeps fewer than about six digits.
+    private const double SmallestResolvedShare = 1e-9;
 
-    /// <summary>Multi-D inner product norm² = ∏ per-dim norms.</summary>
-    private static double MultiIndexNormSquared(int[] alpha)
+    private sealed record Piece(int[] Index, double Weight, int[] Shape, double[] Coefficients);
+
+    /// <summary>Check one distribution per dimension. Null means uniform on the domain.</summary>
+    internal static void ValidateDistributions(
+        IReadOnlyList<InputDistribution?> distributions, double[][] domain)
     {
-        double r = 1.0;
-        for (int i = 0; i < alpha.Length; i++) r *= ChebyshevNormSquared(alpha[i]);
-        return r;
-    }
-
-    private static bool IsNumericalZeroVariance(double variance, double totalWeightedSquared)
-    {
-        if (variance <= 0.0) return true;
-        double scale = Math.Abs(totalWeightedSquared);
-        return variance <= scale * RelativeVarianceNoiseFloor;
-    }
-
-    /// <summary>Convert flat row-major index → multi-index (one int per dimension).</summary>
-    private static int[] UnravelIndex(long flat, int[] shape)
-    {
-        int n = shape.Length;
-        var idx = new int[n];
-        long rem = flat;
-        for (int d = n - 1; d >= 0; d--)
+        ArgumentNullException.ThrowIfNull(distributions);
+        if (distributions.Count != domain.Length)
+            throw new ArgumentException(
+                $"distributions has {distributions.Count} entries, expected {domain.Length}.", nameof(distributions));
+        for (int d = 0; d < domain.Length; d++)
         {
-            idx[d] = (int)(rem % shape[d]);
-            rem /= shape[d];
+            if (distributions[d] is not { } law) continue;
+            double lo = domain[d][0], hi = domain[d][1];
+            double below = law.Cdf(lo), probability = law.Cdf(hi) - below;
+            if (!(probability > SmallestResolvedShare * below))
+                throw new ArgumentException(
+                    $"distributions[{d}] has no probability in [{lo}, {hi}], or too little for the digits of its Cdf. " +
+                    "In the second case, pass the distribution of the input given that it lies in the domain.",
+                    nameof(distributions));
         }
-        return idx;
     }
 
-    private static long RavelIndex(int[] idx, int[] shape)
-    {
-        long flat = 0;
-        for (int d = 0; d < shape.Length; d++)
-            flat = checked(flat * shape[d] + idx[d]);
-        return flat;
-    }
+    private static double Probability(InputDistribution? law, double lo, double hi) =>
+        law is null ? hi - lo : law.Cdf(hi) - law.Cdf(lo);
 
-    private static int[] RemoveDimension(int[] values, int dim)
+    /// <summary>
+    /// The matrix that takes n Chebyshev coefficients on [lo, hi] to polynomials that are
+    /// orthonormal under the distribution within [lo, hi].
+    /// </summary>
+    private static double[,] OrthonormalTransform(InputDistribution? law, double lo, double hi, int n)
     {
-        var result = new int[values.Length - 1];
-        for (int src = 0, dst = 0; src < values.Length; src++)
-            if (src != dim) result[dst++] = values[src];
-        return result;
+        double[] t, weights;
+        if (law is null)
+        {
+            // With 2n nodes, products of two modes are integrated exactly.
+            t = BarycentricKernel.MakeNodesForDim(-1, 1, 2 * n);
+            weights = Array.ConvertAll(Calculus.ComputeFejer1Weights(2 * n), w => w / 2);
+        }
+        else
+        {
+            // Trapezoid rule in a standard normal z, mapped through the quantile function.
+            // It needs no density, and narrow distributions and long tails keep their accuracy.
+            int count = checked(20 * n + 200);
+            (t, weights) = (new double[count], new double[count]);
+            double below = law.Cdf(lo), probability = law.Cdf(hi) - below;
+            for (int i = 0; i < count; i++)
+            {
+                double z = -8 + 16.0 * i / (count - 1);
+                weights[i] = Math.Exp(-z * z / 2);
+                // The quantile of a probability that rounds to 1 can be infinite.
+                double p = Math.Min(below + probability * Normal.CDF(0, 1, z), Math.BitDecrement(1.0));
+                double x = Math.Clamp(law.Quantile(p), lo, hi);
+                t[i] = ((x - lo) - (hi - x)) / (hi - lo);
+            }
+            TensorPrimitives.Divide(weights, TensorPrimitives.Sum<double>(weights), weights);
+        }
+
+        TensorShape.Length([t.Length, n], nameof(OrthonormalTransform));
+        var basis = new DenseMatrix(t.Length, n);
+        for (int i = 0; i < t.Length; i++)
+        {
+            double previous = 0, current = Math.Sqrt(weights[i]);
+            for (int k = 0; k < n; k++)
+            {
+                basis.At(i, k, current);
+                (previous, current) = (current, (k == 0 ? 1 : 2) * t[i] * current - previous);
+            }
+        }
+
+        var r = MatrixFactorization.ReducedQr(basis).R;
+        var transform = new double[n, n];
+        for (int i = 0; i < n; i++)
+        {
+            // Pieces with different degrees share a basis only if its signs are fixed.
+            double sign = double.CopySign(1.0, r.At(i, i));
+            for (int k = i; k < n; k++) transform[i, k] = sign * r.At(i, k);
+        }
+        return transform;
     }
 
     /// <summary>
@@ -105,323 +147,202 @@ internal static class Sensitivity
     }
 
     /// <summary>
-    /// Compute Sobol indices for piecewise Chebyshev coefficients on a tensor-product
-    /// interval partition. This includes both local polynomial variance within each
-    /// piece and variance from different piece means.
+    /// Sobol indices of a grid of pieces. A dense model is one piece.
     /// </summary>
-    internal static SobolResult ComputeSobolFromPiecewiseCoeffs(
-        double[][] pieceCoeffs,
-        int[][] pieceCoeffShapes,
-        int[] pieceShape,
-        double[][] intervalLengths)
+    /// <param name="values">Per piece, its values at the Chebyshev nodes.</param>
+    /// <param name="shapes">Per piece, its node counts.</param>
+    /// <param name="intervals">Per dimension, the intervals of the grid.</param>
+    /// <param name="distributions">Per dimension, a validated distribution or null for uniform.</param>
+    internal static SobolResult ComputeSobolFromPieces(
+        double[][] values,
+        int[][] shapes,
+        (double lo, double hi)[][] intervals,
+        IReadOnlyList<InputDistribution?> distributions)
     {
-        int nDim = pieceShape.Length;
-        int totalPieces = TensorShape.Length(pieceShape, nameof(ComputeSobolFromPiecewiseCoeffs));
-
-        if (pieceCoeffs.Length != totalPieces)
-            throw new ArgumentException(
-                $"pieceCoeffs.Length={pieceCoeffs.Length} does not match prod(pieceShape)={totalPieces}.");
-        if (pieceCoeffShapes.Length != totalPieces)
-            throw new ArgumentException(
-                $"pieceCoeffShapes.Length={pieceCoeffShapes.Length} does not match prod(pieceShape)={totalPieces}.");
-        if (intervalLengths.Length != nDim)
-            throw new ArgumentException(
-                $"intervalLengths.Length={intervalLengths.Length} != pieceShape.Length={nDim}.");
-
+        int nDim = intervals.Length;
+        int[] grid = Array.ConvertAll(intervals, axis => axis.Length);
         var probabilities = new double[nDim][];
         for (int d = 0; d < nDim; d++)
         {
-            if (intervalLengths[d].Length != pieceShape[d])
-                throw new ArgumentException(
-                    $"intervalLengths[{d}].Length={intervalLengths[d].Length} != pieceShape[{d}]={pieceShape[d]}.");
-            double total = 0;
-            for (int i = 0; i < intervalLengths[d].Length; i++)
-            {
-                double length = intervalLengths[d][i];
-                if (!double.IsFinite(length) || length <= 0.0)
-                    throw new ArgumentException("interval lengths must be finite and positive.");
-                total += length;
-            }
-            probabilities[d] = Array.ConvertAll(intervalLengths[d], length => length / total);
+            double inDomain = Probability(distributions[d], intervals[d][0].lo, intervals[d][^1].hi);
+            probabilities[d] = Array.ConvertAll(
+                intervals[d], interval => Probability(distributions[d], interval.lo, interval.hi) / inDomain);
         }
 
-        var pieceIndices = new int[totalPieces][];
-        double weightedMeanSum = 0.0;
-        double totalWeightedSquared = 0.0;
-        double withinPieceEnergy = 0.0;
-        var pieceWeights = new double[totalPieces];
-        for (int flatPiece = 0; flatPiece < totalPieces; flatPiece++)
+        var transforms = new Dictionary<(int Dim, int Interval, int Nodes), double[,]>();
+        var pieces = new List<Piece>();
+        for (int flat = 0; flat < values.Length; flat++)
         {
-            int[] pieceIndex = UnravelIndex(flatPiece, pieceShape);
-            pieceIndices[flatPiece] = pieceIndex;
+            int[] index = UnravelIndex(flat, grid), shape = shapes[flat];
+            double weight = 1.0;
+            for (int d = 0; d < nDim; d++) weight *= probabilities[d][index[d]];
+            // No input lands here, so the values must not touch the result, however large.
+            if (weight <= 0) continue;
 
-            double pieceWeight = 1.0;
+            double[] coeffs = ChebyshevCoefficientsND(values[flat], shape);
+            if (!TensorPrimitives.IsFiniteAll<double>(coeffs))
+                throw new ArgumentException(
+                    "coefficients contain NaN or Inf; SobolIndices() requires finite spectral coefficients");
             for (int d = 0; d < nDim; d++)
-                pieceWeight *= probabilities[d][pieceIndex[d]];
-
-            int[] coeffShape = pieceCoeffShapes[flatPiece];
-            double[] coeffs = pieceCoeffs[flatPiece];
-            int expectedCoeffLength = TensorShape.Length(coeffShape, nameof(ComputeSobolFromPiecewiseCoeffs));
-            if (coeffs.Length != expectedCoeffLength)
-                throw new ArgumentException(
-                    $"pieceCoeffs[{flatPiece}].Length={coeffs.Length} does not match prod(pieceCoeffShapes[{flatPiece}])={expectedCoeffLength}.");
-
-            pieceWeights[flatPiece] = pieceWeight;
-            weightedMeanSum += pieceWeight * coeffs[0];
-            for (long flatCoeff = 0; flatCoeff < coeffs.Length; flatCoeff++)
             {
-                double coeff = coeffs[flatCoeff];
-                if (!double.IsFinite(coeff))
-                    throw new ArgumentException(
-                        "coefficients contain NaN or Inf; SobolIndices() requires finite spectral coefficients");
-
-                if (coeff == 0.0) continue;
-                int[] alpha = UnravelIndex(flatCoeff, coeffShape);
-                double energy = pieceWeight * coeff * coeff * MultiIndexNormSquared(alpha);
-                totalWeightedSquared += energy;
-                if (flatCoeff != 0) withinPieceEnergy += energy;
+                // The uniform transform is the same for every interval.
+                var key = (d, distributions[d] is null ? 0 : index[d], shape[d]);
+                if (!transforms.TryGetValue(key, out var transform))
+                {
+                    var (lo, hi) = intervals[d][index[d]];
+                    transforms[key] = transform = OrthonormalTransform(distributions[d], lo, hi, shape[d]);
+                }
+                coeffs = BarycentricKernel.Differentiate(coeffs, Trail(shape, d), transform, 1);
             }
+            pieces.Add(new Piece(index, weight, shape, coeffs));
         }
 
-        // Variance = energy within each piece (non-constant coefficients) plus the spread
-        // of the piece means around the global mean. Both terms are sums of non-negative
-        // numbers; the algebraically equal form totalWeightedSquared - measure * mean^2
-        // cancels catastrophically for functions with a large constant offset.
-        double globalMean = weightedMeanSum;
-        double betweenPieceEnergy = 0.0;
-        for (int flatPiece = 0; flatPiece < totalPieces; flatPiece++)
-        {
-            double deviation = pieceCoeffs[flatPiece][0] - globalMean;
-            betweenPieceEnergy += pieceWeights[flatPiece] * deviation * deviation;
-        }
-        double variance = withinPieceEnergy + betweenPieceEnergy;
-        if (IsNumericalZeroVariance(variance, totalWeightedSquared))
-            return new SobolResult(new double[nDim], new double[nDim], 0.0);
+        double mass = pieces.Sum(piece => piece.Weight);
+        double mean = pieces.Sum(piece => piece.Weight * piece.Coefficients[0]) / mass;
+        // Centering only the constant mode keeps the energy within and between the pieces.
+        foreach (var piece in pieces) piece.Coefficients[0] -= mean;
+        double energy = pieces.Sum(piece => piece.Weight * TensorPrimitives.SumOfSquares<double>(piece.Coefficients));
+        double variance = energy / mass;
 
         var firstOrder = new double[nDim];
         var totalOrder = new double[nDim];
-
+        if (IsNumericallyConstant(mean, variance))
+            return new SobolResult(firstOrder, totalOrder, 0.0);
+        if (nDim == 1)
+            return new SobolResult([1.0], [1.0], variance);
         for (int d = 0; d < nDim; d++)
         {
-            firstOrder[d] = FirstProjectionEnergy(
-                d,
-                globalMean,
-                pieceCoeffs,
-                pieceCoeffShapes,
-                pieceShape,
-                pieceIndices,
-                probabilities);
-
-            double totalEnergy = nDim == 1
-                ? variance
-                : RemovedByAveraging(
-                    d, pieceCoeffs, pieceCoeffShapes, pieceShape, pieceIndices, pieceWeights, probabilities);
-            // Rounding can break first <= total <= variance by one unit in the last place.
-            totalEnergy = Math.Min(variance, totalEnergy);
-            firstOrder[d] = Math.Min(totalEnergy, firstOrder[d]);
-            totalOrder[d] = totalEnergy;
+            // Rounding can break first <= total <= 1 by one unit in the last place.
+            totalOrder[d] = Math.Min(1.0, RemovedByAveraging(pieces, d) / energy);
+            firstOrder[d] = Math.Min(totalOrder[d], MainEffect(pieces, d) / energy);
         }
-
-        for (int d = 0; d < nDim; d++)
-        {
-            firstOrder[d] /= variance;
-            totalOrder[d] /= variance;
-        }
-
         return new SobolResult(firstOrder, totalOrder, variance);
     }
 
-    private static double FirstProjectionEnergy(
-        int dim,
-        double globalMean,
-        double[][] pieceCoeffs,
-        int[][] pieceCoeffShapes,
-        int[] pieceShape,
-        int[][] pieceIndices,
-        double[][] probabilities)
+    // Energy left after averaging over every other axis.
+    private static double MainEffect(List<Piece> pieces, int dim)
     {
-        var projectedCoeffs = new double[pieceShape[dim]][];
-        for (int interval = 0; interval < projectedCoeffs.Length; interval++)
-            projectedCoeffs[interval] = Array.Empty<double>();
-
-        for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
+        double result = 0.0;
+        foreach (var interval in pieces.GroupBy(piece => piece.Index[dim]))
         {
-            int[] pieceIndex = pieceIndices[flatPiece];
-            int interval = pieceIndex[dim];
-            int[] coeffShape = pieceCoeffShapes[flatPiece];
-            double[] coeffs = pieceCoeffs[flatPiece];
-
-            if (projectedCoeffs[interval].Length < coeffShape[dim])
-                Array.Resize(ref projectedCoeffs[interval], coeffShape[dim]);
-
-            double weight = 1.0;
-            for (int d = 0; d < pieceShape.Length; d++)
+            var average = new double[interval.Max(piece => piece.Shape[dim])];
+            foreach (var piece in interval)
             {
-                if (d == dim) continue;
-                weight *= probabilities[d][pieceIndex[d]];
+                int trail = Trail(piece.Shape, dim);
+                for (int mode = 0; mode < piece.Shape[dim]; mode++)
+                    average[mode] += piece.Weight * piece.Coefficients[mode * trail];
             }
-
-            var alpha = new int[coeffShape.Length];
-            for (int mode = 0; mode < coeffShape[dim]; mode++)
-            {
-                alpha[dim] = mode;
-                projectedCoeffs[interval][mode] += weight * coeffs[RavelIndex(alpha, coeffShape)];
-            }
+            result += TensorPrimitives.SumOfSquares<double>(average) / interval.Sum(piece => piece.Weight);
         }
-
-        double univariateEnergy = 0.0;
-        for (int interval = 0; interval < projectedCoeffs.Length; interval++)
-        {
-            double probability = probabilities[dim][interval];
-            var coeffs = projectedCoeffs[interval];
-            if (coeffs.Length == 0)
-                continue;
-
-            double meanDelta = coeffs[0] - globalMean;
-            univariateEnergy += probability * meanDelta * meanDelta;
-            for (int mode = 1; mode < coeffs.Length; mode++)
-                univariateEnergy += probability * coeffs[mode] * coeffs[mode] * ChebyshevNormSquared(mode);
-        }
-
-        return univariateEnergy;
+        return result;
     }
 
     // Energy that averaging over one axis removes: its nonconstant modes and the differences
     // between its intervals. Subtracting two large energies instead would lose weak inputs.
-    private static double RemovedByAveraging(
-        int dim,
-        double[][] pieceCoeffs,
-        int[][] pieceCoeffShapes,
-        int[] pieceShape,
-        int[][] pieceIndices,
-        double[] pieceWeights,
-        double[][] probabilities)
+    private static double RemovedByAveraging(List<Piece> pieces, int dim)
     {
-        int nDim = pieceShape.Length;
-        int[] complementPieceShape = RemoveDimension(pieceShape, dim);
-        int complementPieceCount = TensorShape.Length(complementPieceShape, nameof(RemovedByAveraging));
-        var complementCoeffShapes = new int[complementPieceCount][];
-        for (int i = 0; i < complementPieceCount; i++)
-            complementCoeffShapes[i] = new int[nDim - 1];
-
-        for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
+        double result = 0.0;
+        foreach (var piece in pieces)
         {
-            int compFlat = RavelComplementPiece(pieceIndices[flatPiece], dim, complementPieceShape);
-            int[] coeffShape = pieceCoeffShapes[flatPiece];
-            for (int src = 0, dst = 0; src < nDim; src++)
-            {
-                if (src == dim) continue;
-                complementCoeffShapes[compFlat][dst] = Math.Max(
-                    complementCoeffShapes[compFlat][dst],
-                    coeffShape[src]);
-                dst++;
-            }
+            int trail = Trail(piece.Shape, dim), block = piece.Shape[dim] * trail;
+            for (int start = 0; start < piece.Coefficients.Length; start += block)
+                result += piece.Weight * TensorPrimitives.SumOfSquares<double>(
+                    piece.Coefficients.AsSpan(start + trail, block - trail));
         }
 
-        var projected = new Dictionary<long, double>[complementPieceCount];
-        for (int i = 0; i < projected.Length; i++)
-            projected[i] = new Dictionary<long, double>();
-
-        double removed = 0.0;
-        for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
+        foreach (var row in pieces.GroupBy(piece => string.Join(',', WithoutAxis(piece.Index, dim))))
         {
-            int[] pieceIndex = pieceIndices[flatPiece];
-            int compFlat = RavelComplementPiece(pieceIndex, dim, complementPieceShape);
-            int[] coeffShape = pieceCoeffShapes[flatPiece];
-            double[] coeffs = pieceCoeffs[flatPiece];
-            int[] compCoeffShape = complementCoeffShapes[compFlat];
-            double weight = probabilities[dim][pieceIndex[dim]];
-            double removedModes = 0.0;
+            if (row.Count() == 1) continue;
+            // Adaptive pieces can have different degrees on a shared interval.
+            int[] shape = WithoutAxis(row.First().Shape, dim);
+            foreach (var piece in row)
+                shape = [.. shape.Zip(WithoutAxis(piece.Shape, dim), Math.Max)];
+            var slices = row.Select(piece => (piece.Weight, Values: Pad(
+                BarycentricKernel.TakeAlongAxis(piece.Coefficients, piece.Shape, dim, 0),
+                WithoutAxis(piece.Shape, dim), shape))).ToArray();
 
-            for (long flatCoeff = 0; flatCoeff < coeffs.Length; flatCoeff++)
+            var average = new double[slices[0].Values.Length];
+            foreach (var (weight, slice) in slices)
+                TensorPrimitives.MultiplyAdd(slice, weight, average, average);
+            TensorPrimitives.Divide(average, slices.Sum(slice => slice.Weight), average);
+            foreach (var (weight, slice) in slices)
             {
-                double coeff = coeffs[flatCoeff];
-                if (coeff == 0.0) continue;
-
-                int[] alpha = UnravelIndex(flatCoeff, coeffShape);
-                if (alpha[dim] != 0)
-                {
-                    removedModes += coeff * coeff * MultiIndexNormSquared(alpha);
-                    continue;
-                }
-
-                int[] compAlpha = RemoveDimension(alpha, dim);
-                long compKey = RavelIndex(compAlpha, compCoeffShape);
-                projected[compFlat].TryGetValue(compKey, out double current);
-                projected[compFlat][compKey] = current + weight * coeff;
+                double distance = TensorPrimitives.Distance<double>(slice, average);
+                result += weight * distance * distance;
             }
-
-            removed += pieceWeights[flatPiece] * removedModes;
         }
-
-        for (int flatPiece = 0; flatPiece < pieceCoeffs.Length; flatPiece++)
-        {
-            int compFlat = RavelComplementPiece(pieceIndices[flatPiece], dim, complementPieceShape);
-            int[] coeffShape = pieceCoeffShapes[flatPiece];
-            double betweenIntervals = 0.0;
-            foreach (var (compKey, mean) in projected[compFlat])
-            {
-                int[] compAlpha = UnravelIndex(compKey, complementCoeffShapes[compFlat]);
-                var alpha = new int[nDim];
-                bool inPiece = true;
-                for (int src = 0, dst = 0; src < nDim; src++)
-                {
-                    if (src == dim) continue;
-                    alpha[src] = compAlpha[dst++];
-                    inPiece &= alpha[src] < coeffShape[src];
-                }
-
-                double coeff = inPiece ? pieceCoeffs[flatPiece][RavelIndex(alpha, coeffShape)] : 0.0;
-                double change = coeff - mean;
-                betweenIntervals += change * change * MultiIndexNormSquared(alpha);
-            }
-
-            removed += pieceWeights[flatPiece] * betweenIntervals;
-        }
-
-        return removed;
+        return result;
     }
 
-    private static int RavelComplementPiece(int[] pieceIndex, int removedDim, int[] complementPieceShape)
+    private static int Trail(int[] shape, int dim) =>
+        TensorShape.Length(shape[(dim + 1)..], nameof(Sensitivity));
+
+    private static int[] WithoutAxis(int[] values, int dim) => [.. values[..dim], .. values[(dim + 1)..]];
+
+    private static double[] Pad(double[] values, int[] shape, int[] target)
     {
-        if (complementPieceShape.Length == 0) return 0;
+        if (shape.SequenceEqual(target)) return values;
+        var padded = new double[TensorShape.Length(target, nameof(Pad))];
+        for (int i = 0; i < values.Length; i++)
+            padded[RavelIndex(UnravelIndex(i, shape), target)] = values[i];
+        return padded;
+    }
 
-        var compIndex = new int[complementPieceShape.Length];
-        for (int src = 0, dst = 0; src < pieceIndex.Length; src++)
-            if (src != removedDim) compIndex[dst++] = pieceIndex[src];
+    // The standard deviation, because the square of a large mean overflows.
+    private static bool IsNumericallyConstant(double mean, double variance) =>
+        Math.Sqrt(variance) <= Math.Abs(mean) * RelativeNoiseFloor;
 
-        return checked((int)RavelIndex(compIndex, complementPieceShape));
+    /// <summary>Convert flat row-major index → multi-index (one int per dimension).</summary>
+    private static int[] UnravelIndex(long flat, int[] shape)
+    {
+        int n = shape.Length;
+        var idx = new int[n];
+        long rem = flat;
+        for (int d = n - 1; d >= 0; d--)
+        {
+            idx[d] = (int)(rem % shape[d]);
+            rem /= shape[d];
+        }
+        return idx;
+    }
+
+    private static long RavelIndex(int[] idx, int[] shape)
+    {
+        long flat = 0;
+        for (int d = 0; d < shape.Length; d++)
+            flat = checked(flat * shape[d] + idx[d]);
+        return flat;
     }
 
     /// <summary>
     /// Compute first-order and total-order Sobol sensitivity indices directly from
     /// TT coefficient cores. O(d · n · r³), with no dense materialization.
-    /// Same quantities as PyChebyshev <c>_sensitivity.py:_compute_sobol_from_tt_cores</c>, computed
-    /// from orthogonal cores so a large constant does not cancel the variance.
+    /// Orthogonal cores keep a large constant from cancelling the variance.
     /// </summary>
     /// <param name="cores">
     /// TT coefficient cores in storage order. Each core has shape
     /// (r_left, n_k, r_right). cores[0] has r_left=1; cores[d-1] has r_right=1.
     /// </param>
+    /// <param name="domain">Bounds of the input of each core.</param>
+    /// <param name="distributions">Validated distribution of the input of each core, or null for uniform.</param>
     /// <returns>
     /// <see cref="SobolResult"/> with arrays keyed by storage-frame indices (0..d-1).
     /// The caller is responsible for translating storage-frame → user-frame if
     /// a non-identity dim-order is in effect.
     /// </returns>
-    internal static SobolResult ComputeSobolFromTtCores(TensorTrainKernel.TtCore[] cores)
+    internal static SobolResult ComputeSobolFromTtCores(
+        TensorTrainKernel.TtCore[] cores,
+        double[][] domain,
+        InputDistribution?[] distributions)
     {
         int d = cores.Length;
-        // Fold the square root of each Chebyshev norm into the cores, so energies are
-        // plain sums of squares.
         var right = new TensorTrainKernel.TtCore[d];
         for (int k = 0; k < d; k++)
         {
-            var core = cores[k];
-            right[k] = new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, core.RRight);
-            for (int i = 0; i < core.RLeft; i++)
-                for (int p = 0; p < core.NNodes; p++)
-                    for (int a = 0; a < core.RRight; a++)
-                        right[k][i, p, a] = core[i, p, a] * Math.Sqrt(ChebyshevNormSquared(p));
+            var (core, lo, hi) = (cores[k], domain[k][0], domain[k][1]);
+            var transform = OrthonormalTransform(distributions[k], lo, hi, core.NNodes);
+            right[k] = new TensorTrainKernel.TtCore(core.RLeft, core.NNodes, core.RRight,
+                BarycentricKernel.Differentiate(core.Data, core.RRight, transform, 1));
         }
         // Orthonormal cores on the right keep the energy in the remaining core. Summing
         // squares there never cancels a large constant, unlike products of Gram matrices.
@@ -472,7 +393,7 @@ internal static class Sensitivity
         }
 
         double constant = leftConstant[0];
-        if (IsNumericalZeroVariance(variance, constant * constant + variance))
+        if (IsNumericallyConstant(constant, variance))
             return new SobolResult(new double[d], new double[d], 0.0);
         for (int k = 0; k < d; k++)
         {
@@ -480,53 +401,6 @@ internal static class Sensitivity
             totalOrder[k] /= variance;
         }
 
-        return new SobolResult(firstOrder, totalOrder, variance);
-    }
-
-    /// <summary>
-    /// Compute first- and total-order Sobol sensitivity indices from a Chebyshev
-    /// coefficient tensor. Throws on NaN/Inf in input. Returns zero-filled
-    /// <see cref="SobolResult"/> for constant functions (Variance == 0).
-    /// </summary>
-    internal static SobolResult ComputeSobolFromCoeffs(double[] coeffs, int[] shape)
-    {
-        for (int i = 0; i < coeffs.Length; i++)
-            if (!double.IsFinite(coeffs[i]))
-                throw new ArgumentException(
-                    "coefficients contain NaN or Inf; SobolIndices() requires finite spectral coefficients");
-
-        int nDim = shape.Length;
-        var firstOrder = new double[nDim];
-        var totalOrder = new double[nDim];
-        double variance = 0;
-        double totalWeightedSquared = 0;
-
-        for (long flat = 0; flat < coeffs.Length; flat++)
-        {
-            var alpha = UnravelIndex(flat, shape);
-            int nonzeroCount = 0;
-            int firstNonzeroDim = -1;
-            for (int d = 0; d < nDim; d++)
-                if (alpha[d] > 0) { nonzeroCount++; if (firstNonzeroDim == -1) firstNonzeroDim = d; }
-
-            double c = coeffs[flat];
-            if (c == 0) continue;
-            double energy = c * c * MultiIndexNormSquared(alpha);
-            totalWeightedSquared += energy;
-            if (nonzeroCount == 0) continue;  // skip α = 0 (mean term).
-            variance += energy;
-            for (int d = 0; d < nDim; d++)
-                if (alpha[d] > 0) totalOrder[d] += energy;
-            if (nonzeroCount == 1) firstOrder[firstNonzeroDim] += energy;
-        }
-
-        if (IsNumericalZeroVariance(variance, totalWeightedSquared))
-            return new SobolResult(new double[nDim], new double[nDim], 0.0);
-        for (int d = 0; d < nDim; d++)
-        {
-            firstOrder[d] /= variance;
-            totalOrder[d] /= variance;
-        }
         return new SobolResult(firstOrder, totalOrder, variance);
     }
 }

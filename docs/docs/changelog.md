@@ -72,6 +72,10 @@ how-to guides, and API reference.
 
 ### Changed
 
+- **Recompute Sobol results.** `SobolIndices()` now treats every input as uniform on its domain, and
+  knots no longer change the result. Indices and variances differ from 0.16.0 **without a compile
+  error**. Pass your own distributions with `SobolIndices([...])` and the new `InputDistribution`. See
+  [Adaptive Refinement](adaptive-refinement.md#use-your-own-input-distributions).
 - **`ChebyshevTT.Reorder()` sets `BuildWarning`** when `maxRank` is too small to keep `tolerance` in
   the new order. The result was inaccurate without a sign.
 - **`TotalBuildEvals` after `ChebyshevTT.WithAutoOrder()`** counts the calls of all its builds. It

@@ -1,5 +1,6 @@
-using ChebyshevSharp.Internal;
 using ChebyshevSharp.Tests.Helpers;
+using MathNet.Numerics;
+using MathNet.Numerics.Distributions;
 
 namespace ChebyshevSharp.Tests;
 
@@ -33,7 +34,7 @@ public class TestApproxSobolIndices
     [InlineData(1e-9, true)]
     public void Total_index_of_a_weak_input_is_accurate(double weight, bool knot)
     {
-        // Both inputs are linear, so each variance is weight^2 / 8 and nothing interacts.
+        // Both inputs are uniform and linear, and nothing interacts. A knot changes nothing.
         // The share of the weak input is weight^2 / (1 + weight^2).
         double F(double[] p) => p[0] + weight * p[1];
         double[][] domain = [[0.0, 1.0], [0.0, 1.0]];
@@ -44,8 +45,6 @@ public class TestApproxSobolIndices
             var spline = new ChebyshevSpline(F, domain, new[] { 5, 5 }, new double[][] { [0.5], [] });
             spline.Build();
             s = spline.SobolIndices();
-            // Splitting the first axis changes its variance from 1/8 to 1/32 + 1/16.
-            expected = weight * weight / 8.0 / (3.0 / 32.0 + weight * weight / 8.0);
         }
         else
         {
@@ -315,22 +314,11 @@ public class TestSplineSobolIndices
 public class SobolIndicesTests
 {
     [Fact]
-    public void Test_compute_sobol_rejects_nan_coefficients()
+    public void CoefficientsThatOverflowAreRejected()
     {
-        // Direct internal call exercises the NaN/Inf guard at Sensitivity.cs:88-91.
-        var coeffs = new double[] { 1.0, 2.0, double.NaN, 4.0 };
-        var ex = Assert.Throws<ArgumentException>(
-            () => Sensitivity.ComputeSobolFromCoeffs(coeffs, new[] { 4 }));
-        Assert.Contains("NaN or Inf", ex.Message);
-    }
-
-    [Fact]
-    public void Test_compute_sobol_rejects_inf_coefficients()
-    {
-        var coeffs = new double[] { 1.0, double.PositiveInfinity, 3.0, 4.0 };
-        var ex = Assert.Throws<ArgumentException>(
-            () => Sensitivity.ComputeSobolFromCoeffs(coeffs, new[] { 4 }));
-        Assert.Contains("NaN or Inf", ex.Message);
+        var model = ChebyshevApproximation.FromValues([1e308, 1e308, 1e308, 1e308], [[-1, 1]], [4]);
+        var error = Assert.Throws<ArgumentException>(() => model.SobolIndices());
+        Assert.Contains("NaN or Inf", error.Message);
     }
 
     [Fact]
@@ -355,8 +343,8 @@ public class SobolIndicesTests
             [[-1, 1], [-1, 1]], [5, 5], [[0], [0]]);
         s.Build();
         var result = s.SobolIndices();
-        // E[X|interval] = ±1/2, Var[X|interval] = 1/8, so E[X²] = 3/8.
-        Assert.Equal(9.0 / 64, result.Variance, tolerance: 1e-7);
+        // E[X²] = 1/3.
+        Assert.Equal(1.0 / 9, result.Variance, tolerance: 1e-7);
         Assert.All(result.FirstOrder, v => Assert.Equal(0, v, 10));
         Assert.All(result.TotalOrder, v => Assert.Equal(1, v, 10));
     }
@@ -381,33 +369,13 @@ public class SobolIndicesTests
     [InlineData("tt")]
     public void ProbabilityVarianceOnRectangularDomain(string kind)
     {
-        // X=3+2cos(U), Y=1+3cos(V) for independent uniform angles on [0,pi].
-        // Var(X+2Y) = 4/2 + 36/2.
-        static double F(double[] x) => x[0] + 2 * x[1];
-        double[][] domain = [[1, 5], [-2, 4]];
-        int[] nodes = [6, 6];
-        SobolResult result;
-        if (kind == "dense")
-        {
-            var dense = new ChebyshevApproximation(F, domain, nodes);
-            dense.Build();
-            result = dense.SobolIndices();
-        }
-        else if (kind == "spline")
-        {
-            var spline = new ChebyshevSpline(F, domain, nodes, [[], []]);
-            spline.Build();
-            result = spline.SobolIndices();
-        }
-        else
-        {
-            var tt = new ChebyshevTT(x => F(x), domain, nodes);
-            tt.Build(method: "svd");
-            result = tt.SobolIndices();
-        }
-        Assert.Equal(20, result.Variance, 10);
-        Assert.Equal(0.1, result.FirstOrder[0], 10);
-        Assert.Equal(0.9, result.FirstOrder[1], 10);
+        // A uniform input has variance width²/12, and an arcsine input has width²/8.
+        var indices = Model(kind, x => x[0] + 2 * x[1], [[1, 5], [-2, 4]], [6, 6], [[], []]);
+        static InputDistribution Arcsine(double lo, double width) => new(
+            x => 2 / Math.PI * Math.Asin(Math.Sqrt((x - lo) / width)),
+            p => lo + width * Math.Pow(Math.Sin(Math.PI * p / 2), 2));
+        AssertIndices([0.1, 0.9], [0.1, 0.9], 40.0 / 3, indices([null, null]));
+        AssertIndices([0.1, 0.9], [0.1, 0.9], 20, indices([Arcsine(1, 4), Arcsine(-2, 6)]));
     }
 
     [Theory]
@@ -450,5 +418,206 @@ public class SobolIndicesTests
         Assert.Equal(0.0, result.FirstOrder[1], 3);
         Assert.Equal(1.0, result.TotalOrder[0], 3);
         Assert.Equal(0.0, result.TotalOrder[1], 3);
+    }
+
+    // ------------------------------------------------------------------
+    // Input distributions
+    // ------------------------------------------------------------------
+
+    private static Func<IReadOnlyList<InputDistribution?>, SobolResult> Model(
+        string kind, Func<double[], double> f, double[][] domain, int[] nodes, double[][] knots)
+    {
+        if (kind == "dense")
+        {
+            var dense = new ChebyshevApproximation(f, domain, nodes);
+            dense.Build();
+            return dense.SobolIndices;
+        }
+        if (kind == "spline")
+        {
+            var spline = new ChebyshevSpline(f, domain, nodes, knots);
+            spline.Build();
+            return spline.SobolIndices;
+        }
+        var tt = new ChebyshevTT(f, domain, nodes);
+        tt.Build(method: "svd");
+        // A cycle, so that confusing a permutation with its inverse shows.
+        return kind == "reordered"
+            ? tt.Reorder(domain.Length == 2 ? [1, 0] : [1, 2, 0]).SobolIndices
+            : tt.SobolIndices;
+    }
+
+    private static void AssertIndices(
+        double[] first, double[] total, double variance, SobolResult actual, double tolerance = 1e-9)
+    {
+        Assert.Equal(1.0, actual.Variance / variance, tolerance);
+        for (int d = 0; d < first.Length; d++)
+        {
+            Assert.Equal(first[d], actual.FirstOrder[d], tolerance);
+            Assert.Equal(total[d], actual.TotalOrder[d], tolerance);
+        }
+    }
+
+    private static InputDistribution Of(Normal law) => new(law.CumulativeDistribution, law.InverseCumulativeDistribution);
+
+    private static InputDistribution Uniform(double lo, double hi)
+    {
+        var law = new ContinuousUniform(lo, hi);
+        return new(law.CumulativeDistribution, law.InverseCumulativeDistribution);
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    [InlineData("reordered")]
+    public void IshigamiMatchesItsClosedForm(string kind)
+    {
+        var indices = Model(kind,
+            x => (1 + 0.1 * Math.Pow(x[2], 4)) * Math.Sin(x[0]) + 7 * Math.Pow(Math.Sin(x[1]), 2),
+            [[-Math.PI, Math.PI], [-Math.PI, Math.PI], [-Math.PI, Math.PI]], [20, 26, 5], [[0.5], [], [-1]]);
+        double first = Math.Pow(1 + Math.Pow(Math.PI, 4) / 50, 2) / 2;
+        double second = 49.0 / 8;
+        double both = 0.01 * Math.Pow(Math.PI, 8) * (1.0 / 18 - 1.0 / 50);
+        double variance = first + second + both;
+        AssertIndices(
+            [first / variance, second / variance, 0],
+            [(first + both) / variance, second / variance, both / variance],
+            variance, indices([null, null, null]), 1e-7);
+    }
+
+    public static TheoryData<double[][]> KnotLayouts => new(
+        [[], []], [[0], []], [[], [0]], [[0.3], [-0.5, 0.2]]);
+
+    [Theory]
+    [MemberData(nameof(KnotLayouts))]
+    public void KnotsDoNotChangeTheRanking(double[][] knots)
+    {
+        // Under the arcsine law of 0.16.0 a knot at zero in the first input made the second rank first.
+        var indices = Model("spline",
+            x => x[0] + 1.05 * (0.3 * x[1] + 0.7 * Math.Pow(x[1], 3)), [[-1, 1], [-1, 1]], [5, 5], knots);
+        double second = 1.05 * 1.05 * (0.3 * 0.3 / 3 + 2 * 0.3 * 0.7 / 5 + 0.7 * 0.7 / 7);
+        double share = 1 / (1 + 3 * second);
+        AssertIndices([share, 1 - share], [share, 1 - share], 1.0 / 3 + second, indices([null, null]));
+    }
+
+    [Theory]
+    [InlineData("dense", 8)]
+    [InlineData("dense", 40)]
+    [InlineData("spline", 8)]
+    [InlineData("spline", 40)]
+    [InlineData("reordered", 8)]
+    [InlineData("reordered", 40)]
+    public void NormalInputsDoNotDependOnTheBox(string kind, double width)
+    {
+        // The energies of XY are E[Y]²Var(X), E[X]²Var(Y) and Var(X)Var(Y).
+        var indices = Model(kind, x => x[0] * x[1],
+            [[1 - width * 0.2, 1 + width * 0.2], [2 - width * 0.3, 2 + width * 0.3]], [5, 4], [[1.1], []]);
+        double a = 0.4 * 0.4, b = 0.3 * 0.3, c = 0.06 * 0.06, variance = a + b + c;
+        AssertIndices([a / variance, b / variance], [(a + c) / variance, (b + c) / variance],
+            variance, indices([Of(new Normal(1, 0.2)), Of(new Normal(2, 0.3))]));
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("tt")]
+    [InlineData("reordered")]
+    public void EachDistributionBelongsToItsOwnInput(string kind)
+    {
+        var indices = Model(kind, x => x[0] + 2 * x[1] + 3 * x[2],
+            [[0.2, 1.8], [0.4, 3.6], [0.6, 5.4]], [3, 4, 5], [[], [], []]);
+        double[] share = [0.01 / 0.98, 0.16 / 0.98, 0.81 / 0.98];
+        AssertIndices(share, share, 0.98,
+            indices([Of(new Normal(1, 0.1)), Of(new Normal(2, 0.2)), Of(new Normal(3, 0.3))]));
+    }
+
+    [Fact]
+    public void PiecesWithDifferentDegreesAreAveragedTogether()
+    {
+        // X on [0, 1/2] and X² on [1/2, 1], times 1 + Y, with 3 to 6 nodes per piece.
+        var spline = new ChebyshevSpline(x => (x[0] < 0.5 ? x[0] : x[0] * x[0]) * (1 + x[1]),
+            [[0, 1], [0, 1]], [[3, 5], [4, 6]], [[0.5], [0.25]]);
+        spline.Build();
+        double mean = 1.0 / 8 + 7.0 / 24, square = 1.0 / 24 + 31.0 / 160;
+        double x = square - mean * mean, y = 1.0 / 12, yMean = 1.5;
+        double a = x * yMean * yMean, b = mean * mean * y, c = x * y, variance = a + b + c;
+        AssertIndices([a / variance, b / variance], [(a + c) / variance, (b + c) / variance],
+            variance, spline.SobolIndices());
+    }
+
+    [Theory]
+    [InlineData("dense", 0)]
+    [InlineData("dense", 10)]
+    [InlineData("spline", 10)]
+    [InlineData("tt", 10)]
+    public void DistributionIsConditionedOnTheDomain(string kind, double start)
+    {
+        // An exponential has no memory: every interval of length 1 has the same conditional law,
+        // with first two moments 1 - q/(1 - q) and 2 - 3q/(1 - q) from its start, q = exp(-1).
+        var law = new Exponential(1);
+        var indices = Model(kind, x => x[0] + x[1], [[start, start + 1], [0, 1]], [4, 4], [[start + 0.5], []]);
+        double odds = Math.Exp(-1) / (1 - Math.Exp(-1));
+        double tail = 2 - 3 * odds - (1 - odds) * (1 - odds), variance = tail + 1.0 / 12;
+        AssertIndices([tail / variance, 1 - tail / variance], [tail / variance, 1 - tail / variance], variance,
+            indices([new(law.CumulativeDistribution, law.InverseCumulativeDistribution), null]));
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    public void DomainFarInTheUpperTailNeedsTheConditionalDistribution(string kind)
+    {
+        // A standard normal on [8, 9]: its Cdf rounds to 1 within a few units.
+        var indices = Model(kind, x => x[0], [[8, 9]], [4], [[8.2]]);
+        var error = Assert.Throws<ArgumentException>(() => indices([Of(new Normal())]));
+        Assert.Contains("given that it lies in the domain", error.Message);
+
+        static double Above(double x) => SpecialFunctions.Erfc(x / Math.Sqrt(2)) / 2;
+        static double Density(double x) => Math.Exp(-x * x / 2) / Math.Sqrt(2 * Math.PI);
+        double inDomain = Above(8) - Above(9);
+        var given = new InputDistribution(
+            x => (Above(8) - Above(x)) / inDomain,
+            p => Math.Sqrt(2) * SpecialFunctions.ErfcInv(2 * (Above(8) - p * inDomain)));
+        // Variance of a truncated normal.
+        double mean = (Density(8) - Density(9)) / inDomain;
+        double variance = 1 + (8 * Density(8) - 9 * Density(9)) / inDomain - mean * mean;
+        AssertIndices([1], [1], variance, indices([given]), 1e-8);
+    }
+
+    [Fact]
+    public void PiecesWithoutProbabilityAreIgnored()
+    {
+        var indices = Model("spline", x => x[0] > 0.5 ? x[0] + x[1] : 1e200 * (1 + x[1]),
+            [[0, 1], [0, 1]], [4, 4], [[0.5], []]);
+        AssertIndices([0.09 / 1.09, 1 / 1.09], [0.09 / 1.09, 1 / 1.09], 1.09 / 12, indices([Uniform(0.6, 0.9), null]));
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    public void HugeValuesAreNotMistakenForAConstant(string kind)
+    {
+        SobolResult Indices(Func<double[], double> f) =>
+            Model(kind, f, [[-1, 1], [-1, 1]], [4, 4], [[0], []])([null, null]);
+        // The square of the mean overflows, and the variance does not.
+        AssertIndices([0.2, 0.8], [0.2, 0.8], 5e306 / 3, Indices(x => 1e153 * (100 + x[0] + 2 * x[1])));
+        var error = Assert.Throws<ArgumentException>(() => Indices(x => 1e160 * (x[0] + 2 * x[1])));
+        Assert.Contains("Variance must be finite", error.Message);
+    }
+
+    [Theory]
+    [InlineData("dense")]
+    [InlineData("spline")]
+    [InlineData("tt")]
+    public void UnusableDistributionsAreRejected(string kind)
+    {
+        var indices = Model(kind, x => x[0] + x[1], [[-1, 1], [-1, 1]], [4, 4], [[], []]);
+        Assert.Throws<ArgumentNullException>(() => indices(null!));
+        var count = Assert.Throws<ArgumentException>(() => indices([null]));
+        Assert.Contains("distributions has 1 entries, expected 2", count.Message);
+        var outside = Assert.Throws<ArgumentException>(() => indices([null, Uniform(5, 6)]));
+        Assert.Contains("distributions[1] has no probability in [-1, 1]", outside.Message);
     }
 }

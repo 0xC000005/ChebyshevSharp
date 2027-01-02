@@ -14,95 +14,6 @@ public class TestSensitivityCoefficientConventions
         CheckCoefficientShape(new[] { 2, 33 });
     }
 
-    [Fact]
-    public void ComputeSobolFromCoeffs_UsesChebyshevOrthogonalityWeights()
-    {
-        int[] shape = { 3, 4 };
-        var coeffs = new double[shape[0] * shape[1]];
-        coeffs[FlatIndex(new[] { 0, 0 }, shape)] = 10.0;
-        coeffs[FlatIndex(new[] { 1, 0 }, shape)] = 2.0;
-        coeffs[FlatIndex(new[] { 0, 1 }, shape)] = -3.0;
-        coeffs[FlatIndex(new[] { 1, 1 }, shape)] = 4.0;
-        coeffs[FlatIndex(new[] { 2, 0 }, shape)] = 0.5;
-
-        var result = Sensitivity.ComputeSobolFromCoeffs(coeffs, shape);
-
-        double e10 = 2.0;
-        double e01 = 4.5;
-        double e11 = 4.0;
-        double e20 = 0.125;
-        double variance = e10 + e01 + e11 + e20;
-
-        TestFixtures.AssertClose(variance, result.Variance, rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose((e10 + e20) / variance, result.FirstOrder[0], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose(e01 / variance, result.FirstOrder[1], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose((e10 + e11 + e20) / variance, result.TotalOrder[0], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose((e01 + e11) / variance, result.TotalOrder[1], rtol: 1e-12, atol: 1e-12);
-    }
-
-    [Fact]
-    public void ComputeSobolFromPiecewiseCoeffs_UsesConditionalProjectionDefinitions()
-    {
-        double[][] pieceCoeffs =
-        {
-            new[] { 0.0, 1.0 },
-            new[] { 0.0, 0.0 },
-        };
-        int[][] pieceCoeffShapes =
-        {
-            new[] { 2, 1 },
-            new[] { 2, 1 },
-        };
-        int[] pieceShape = { 1, 2 };
-        double[][] intervalLengths =
-        {
-            new[] { 2.0 },
-            new[] { 1.0, 1.0 },
-        };
-
-        var result = Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            pieceCoeffs,
-            pieceCoeffShapes,
-            pieceShape,
-            intervalLengths);
-
-        Assert.True(result.Variance > 0.0);
-        TestFixtures.AssertClose(0.5, result.FirstOrder[0], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose(0.0, result.FirstOrder[1], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose(1.0, result.TotalOrder[0], rtol: 1e-12, atol: 1e-12);
-        TestFixtures.AssertClose(0.5, result.TotalOrder[1], rtol: 1e-12, atol: 1e-12);
-    }
-
-    [Fact]
-    public void ComputeSobolFromPiecewiseCoeffs_RejectsMalformedInputs()
-    {
-        double[][] pieceCoeffs = { new[] { 1.0 } };
-        int[][] pieceCoeffShapes = { new[] { 1 } };
-        int[] pieceShape = { 1 };
-        double[][] intervalLengths = { new[] { 1.0 } };
-
-        Assert.Throws<ArgumentException>(() => Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            Array.Empty<double[]>(),
-            pieceCoeffShapes,
-            pieceShape,
-            intervalLengths));
-        Assert.Throws<ArgumentException>(() => Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            pieceCoeffs,
-            Array.Empty<int[]>(),
-            pieceShape,
-            intervalLengths));
-        Assert.Throws<ArgumentException>(() => Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            pieceCoeffs,
-            pieceCoeffShapes,
-            pieceShape,
-            new[] { Array.Empty<double>() }));
-        Assert.Throws<ArgumentException>(() => Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            new[] { new[] { double.NaN } },
-            pieceCoeffShapes,
-            pieceShape,
-            intervalLengths));
-    }
-
     private static void CheckCoefficientShape(int[] shape)
     {
         int total = shape.Aggregate(1, (acc, n) => acc * n);
@@ -166,13 +77,5 @@ public class TestSensitivityCoefficientConventions
             rem /= shape[d];
         }
         return idx;
-    }
-
-    private static int FlatIndex(int[] idx, int[] shape)
-    {
-        int flat = 0;
-        for (int d = 0; d < shape.Length; d++)
-            flat = flat * shape[d] + idx[d];
-        return flat;
     }
 }

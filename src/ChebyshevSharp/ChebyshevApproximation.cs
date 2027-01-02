@@ -1580,20 +1580,34 @@ public class ChebyshevApproximation
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Compute first- and total-order variance-based sensitivity indices directly
-    /// from this approximation's spectral Chebyshev coefficients. The variance is
-    /// with respect to the Chebyshev orthogonality weight on the normalized domain,
-    /// not a Monte Carlo estimate under a uniform input distribution.
+    /// First-order and total-order Sobol indices for inputs that are uniform on the domain.
     /// </summary>
-    /// <returns>A <see cref="SobolResult"/> with per-dim FirstOrder, TotalOrder, and Chebyshev-weighted total Variance.</returns>
+    /// <remarks>They come from the coefficients of the model, without random sampling.</remarks>
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build()"/> has not been called.</exception>
-    public SobolResult SobolIndices()
+    public SobolResult SobolIndices() => SobolIndices(new InputDistribution?[NumDimensions]);
+
+    /// <summary>
+    /// First-order and total-order Sobol indices for inputs with the given distributions.
+    /// </summary>
+    /// <remarks>
+    /// The inputs are independent. A model knows nothing outside its domain, so each
+    /// distribution is conditioned on the domain.
+    /// </remarks>
+    /// <param name="distributions">One entry per dimension. Null means uniform on the domain.</param>
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build()"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">
+    /// If the number of entries is wrong, or a distribution has no probability in the domain.
+    /// </exception>
+    public SobolResult SobolIndices(IReadOnlyList<InputDistribution?> distributions)
     {
         if (_tensorValues == null)
             throw new InvalidOperationException(
                 "SobolIndices requires a built ChebyshevApproximation. Call Build() first.");
-        var coeffs = Internal.Sensitivity.ChebyshevCoefficientsND(_tensorValues, _nNodes);
-        return Internal.Sensitivity.ComputeSobolFromCoeffs(coeffs, _nNodes);
+        Sensitivity.ValidateDistributions(distributions, _domain);
+        return Sensitivity.ComputeSobolFromPieces(
+            [_tensorValues], [_nNodes], Array.ConvertAll(_domain, d => new[] { (d[0], d[1]) }), distributions);
     }
 
     // ------------------------------------------------------------------

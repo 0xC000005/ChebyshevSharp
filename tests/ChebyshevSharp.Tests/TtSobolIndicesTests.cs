@@ -83,8 +83,7 @@ public class TtSobolIndicesTests
     public void Test_pure_coupling_zero_first_order()
     {
         // f(x, y, z) = x * y has zero first-order energy in dims 0 and 1
-        // (under the Chebyshev orthogonality measure, both x and y have mean 0,
-        // so the additive parts integrate to zero).
+        // (both x and y have mean 0, so the additive parts integrate to zero).
         var tt = Build3DTt((x, y, z) => x * y);
         var result = tt.SobolIndices();
 
@@ -258,13 +257,14 @@ public class TtSobolIndicesTests
 
         var result = tt.SobolIndices();
 
-        double[] first = [1.0 / 3, 0, 0], total = [1.0 / 3, 2.0 / 3, 2.0 / 3];
+        // Energies 1e-6 / 3 and 4e-6 / 9.
+        double[] first = [3.0 / 7, 0, 0], total = [3.0 / 7, 4.0 / 7, 4.0 / 7];
         for (int d = 0; d < 3; d++)
         {
             Assert.Equal(first[d], result.FirstOrder[d], 1e-4);
             Assert.Equal(total[d], result.TotalOrder[d], 1e-4);
         }
-        Assert.Equal(1.5e-6, result.Variance, 1e-9);
+        Assert.Equal(7e-6 / 9, result.Variance, 1e-9);
     }
 
     [Theory]

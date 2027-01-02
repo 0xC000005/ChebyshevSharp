@@ -1678,42 +1678,37 @@ public class ChebyshevTT
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Compute first-order + total-order variance-based sensitivity indices natively
-    /// from the TT coefficient cores. The variance is with respect to the Chebyshev
-    /// orthogonality weight on the normalized domain. Costs O(d · n · r³) in total and
-    /// never forms the dense tensor.
+    /// First-order and total-order Sobol indices for inputs that are uniform on the domain.
     /// </summary>
-    /// <returns><see cref="SobolResult"/> with arrays keyed by user-frame dim indices and Chebyshev-weighted total Variance.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
     /// <remarks>
-    /// Mathematically equivalent to <see cref="ChebyshevApproximation.SobolIndices"/>
-    /// applied to the dense version of the same function, but skips the O(n^d)
-    /// materialization. Under non-identity <see cref="DimOrder"/>, result keys are
-    /// translated from storage frame to user frame internally.
+    /// They come from the coefficient cores, without random sampling and without the dense
+    /// tensor. The cost is O(d · n · (n + r) · r²).
     /// </remarks>
-    public SobolResult SobolIndices()
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    public SobolResult SobolIndices() => SobolIndices(new InputDistribution?[_numDimensions]);
+
+    /// <summary>
+    /// First-order and total-order Sobol indices for inputs with the given distributions.
+    /// </summary>
+    /// <remarks>
+    /// The inputs are independent. A model knows nothing outside its domain, so each
+    /// distribution is conditioned on the domain.
+    /// </remarks>
+    /// <param name="distributions">One entry per dimension. Null means uniform on the domain.</param>
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">
+    /// If the number of entries is wrong, or a distribution has no probability in the domain.
+    /// </exception>
+    public SobolResult SobolIndices(IReadOnlyList<InputDistribution?> distributions)
     {
         CheckBuilt();
+        Internal.Sensitivity.ValidateDistributions(distributions, ToCallerOrder(_domain));
 
-        // Compute indices in storage frame (0..d-1 positional in _coeffCores).
-        var storage = Internal.Sensitivity.ComputeSobolFromTtCores(_coeffCores!);
-
-        // Fast path: identity _dimOrder needs no translation.
-        if (IsIdentityDimOrder())
-            return storage;
-
-        // Translate storage-frame keys → user-frame keys.
-        // _dimOrder[s] = u means storage position s holds original-dim u.
-        // This is the inverse permutation by _dimOrder.
-        var userFirst = new double[_numDimensions];
-        var userTotal = new double[_numDimensions];
-        for (int s = 0; s < _numDimensions; s++)
-        {
-            int u = _dimOrder[s];
-            userFirst[u] = storage.FirstOrder[s];
-            userTotal[u] = storage.TotalOrder[s];
-        }
-        return new SobolResult(userFirst, userTotal, storage.Variance);
+        var (first, total, variance) = Internal.Sensitivity.ComputeSobolFromTtCores(
+            _coeffCores!, _domain, Array.ConvertAll(_dimOrder, d => distributions[d]));
+        return new SobolResult(ToCallerOrder(first), ToCallerOrder(total), variance);
     }
 
     /// <summary>
