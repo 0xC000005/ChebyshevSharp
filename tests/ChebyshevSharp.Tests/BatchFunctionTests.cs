@@ -107,6 +107,11 @@ public class BatchFunctionTests
         Assert.Equal(0.37, Assert.Single(model.Knots[0]), 6);
         Assert.Empty(model.Knots[1]);
         Assert.Equal(0.53 + 9, model.Eval([0.9, 3]), 6);
+
+        // Five scan lines per input, then short calls around the kink, then the two pieces.
+        Assert.Equal(10, f.Sizes.Count(size => size == 200));
+        Assert.Equal([16, 16], f.Sizes[^2..]);
+        Assert.All(f.Sizes[..^2], size => Assert.True(size is 200 or 9));
     }
 
     [Fact]

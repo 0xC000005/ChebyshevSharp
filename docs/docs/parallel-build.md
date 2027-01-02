@@ -74,8 +74,14 @@ version from your function.
 | Slider | 1 for the pivot and 1 per slide |
 | TT-Cross | 1 per step, with only the points it has not seen |
 | Automatic node counts | 1 per grid, and up to 2 single points per accuracy check |
+| `AutoKnots` | 1 per scan line, then up to 20 calls of 9 points for each possible kink on that line, then 1 per piece |
 
 - A dense grid arrives in one call. Split it inside your function if memory is short.
+- `AutoKnots` makes many small calls. With `|x - 0.37| + y` and 4 x 4 nodes it made 112 calls, and
+  100 of them had only 9 points. If each call is slow to start, find the kinks with a cheaper
+  function and pass them as `knots`.
+- Your function may overwrite its input. If it does and then returns NaN or infinity, the point in
+  the error message is wrong.
 - A cheap formula gains little or nothing. Calling a C# function once per point costs almost no time.
 - There is no `nWorkers` here, because your function decides.
 - The `Function` property is null on such a model.

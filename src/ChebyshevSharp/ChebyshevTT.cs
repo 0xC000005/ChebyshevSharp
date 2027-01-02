@@ -270,12 +270,15 @@ public class ChebyshevTT
         int nEvals;
 
         // Cores are in storage order, and the function takes the caller's order.
-        double[] Sample(double[,] stored)
+        // Each row is reordered in place, because the kernel does not read its points again.
+        double[] Sample(double[,] points)
         {
-            double[,] points = SampledFunction.NewPoints(stored.GetLength(0), _numDimensions);
+            var stored = new double[_numDimensions];
             for (int row = 0; row < points.GetLength(0); row++)
-                for (int k = 0; k < _numDimensions; k++)
-                    points[row, _dimOrder[k]] = stored[row, k];
+            {
+                for (int k = 0; k < stored.Length; k++) stored[k] = points[row, k];
+                for (int k = 0; k < stored.Length; k++) points[row, _dimOrder[k]] = stored[k];
+            }
             return function.Evaluate(points, null);
         }
 

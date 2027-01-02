@@ -662,27 +662,6 @@ internal static class TensorTrainKernel
         return product;
     }
 
-    private static long FullGridSizeAsLong(int[] nNodes, string caller)
-    {
-        long total = 1;
-        for (int i = 0; i < nNodes.Length; i++)
-        {
-            if (nNodes[i] <= 0)
-                throw new ArgumentException("Node counts must be positive.", nameof(nNodes));
-            if (total > long.MaxValue / nNodes[i])
-                throw new OverflowException(
-                    $"{caller} requires materializing the full Chebyshev grid, but the grid is too large. " +
-                    "Use TT-Cross for high-dimensional sparse builds.");
-            total *= nNodes[i];
-        }
-
-        if (total > int.MaxValue)
-            throw new OverflowException(
-                $"{caller} requires materializing {total:N0} full Chebyshev grid points, exceeding int.MaxValue. " +
-                "Use TT-Cross for high-dimensional sparse builds.");
-        return total;
-    }
-
     // ------------------------------------------------------------------
     // TT-SVD — full tensor evaluation then sequential SVD decomposition
     // ------------------------------------------------------------------
@@ -702,7 +681,7 @@ internal static class TensorTrainKernel
         int[] n = new int[d];
         for (int i = 0; i < d; i++) n[i] = grids[i].Length;
 
-        _ = FullGridSizeAsLong(n, "TT-SVD");
+        _ = TensorShape.Length(n, "TT-SVD");  // The error for a grid that is too large names the method.
         double[] values = func(SampledFunction.GridPoints(grids));
         var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(values, n, maxRank, tol);
 

@@ -24,6 +24,7 @@ how-to guides, and API reference.
   [Take many points per call](parallel-build.md#take-many-points-per-call). Existing functions work
   as before, but a lambda that only throws, or a plain `null`, may now need a cast to
   `Func<double[], double>`.
+  A TT-SVD build now also holds its grid points in memory: 8 bytes per input for each point.
 
 ## [0.16.0] - 2027-01-01
 

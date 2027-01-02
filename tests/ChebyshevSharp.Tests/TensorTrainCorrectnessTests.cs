@@ -312,7 +312,7 @@ public class TensorTrainCorrectnessTests
 
         var ex = Assert.Throws<OverflowException>(() => tt.Build(method: method));
         Assert.Contains(caller, ex.Message);
-        Assert.Contains("grid is too large", ex.Message);
+        Assert.Contains("exceeds long.MaxValue", ex.Message);
     }
 
     [Fact]
@@ -325,7 +325,7 @@ public class TensorTrainCorrectnessTests
                 maxRank: 1,
                 tol: 1e-6));
 
-        Assert.Contains("Node counts must be positive", ex.Message);
+        Assert.Contains("dimensions must be positive", ex.Message);
     }
 
     [Fact]
