@@ -335,14 +335,14 @@ public class ChebyshevTT
     private static int NearestNode(double x, double[] grid) =>
         Enumerable.Range(0, grid.Length).MinBy(i => Math.Abs(grid[i] - x));
 
-    /// <summary>A good fit at the nodes can still be wrong between them.</summary>
+    /// <summary>A good average over the nodes can hide one bad node, and says nothing between them.</summary>
     private string? CheckPointWarning(double[][] points, double[] expected, TensorTrainKernel.TtCore[] valueCores)
     {
         if (points.Length == 0) return null;
         var (error, worst) = EvalBatch(points)
             .Select((value, i) => (Error: Math.Abs(value - expected[i]), Index: i)).MaxBy(check => check.Error);
         if (error <= _tolerance * TensorTrainKernel.RootMeanSquare(valueCores)) return null;
-        return $"The model meets tolerance {_tolerance:e2} at its nodes but is off by {error:e2} " +
+        return $"The model meets tolerance {_tolerance:e2} on average over its nodes but is off by {error:e2} " +
             $"at check point {SampledFunction.Describe(points[worst])}. Use more nodes or a smaller tolerance.";
     }
 

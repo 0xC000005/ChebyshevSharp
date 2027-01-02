@@ -550,9 +550,10 @@ It prints:
 
 The first build missed the peak, and `BuildWarning` stayed null. That happened with four of the six
 seeds from 0 to 5. With `checkPoints`, TT-Cross must fit the grid node nearest to each point. The
-finished model is then compared with your function at the points themselves. If it is wrong there,
-`BuildWarning` names the worst point: use more nodes or a smaller tolerance. Peaks that you did not
-name can still be missed.
+finished model is then compared with your function at the points themselves. The error allowed at
+each point is the tolerance times the root mean square of the model on its grid. If an error is
+larger, `BuildWarning` names the worst point: use more nodes or a smaller tolerance. Peaks that you
+did not name can still be missed.
 
 `WithAutoOrder` takes `checkPoints` too, in your order of the dimensions.
 

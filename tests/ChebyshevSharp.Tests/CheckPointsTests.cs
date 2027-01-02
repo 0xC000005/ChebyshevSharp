@@ -94,7 +94,7 @@ public class CheckPointsTests
         model.Build(method: method, checkPoints: points);
 
         Assert.InRange(Math.Abs(model.Eval(centre) - f(centre)), 1, 6);
-        Assert.StartsWith("The model meets tolerance 1.00e-005 at its nodes but is off by ", model.BuildWarning);
+        Assert.StartsWith("The model meets tolerance 1.00e-005 on average over its nodes but is off by ", model.BuildWarning);
         Assert.Contains($"at check point {SampledFunction.Describe(centre)}. ", model.BuildWarning);
         Assert.EndsWith("Use more nodes or a smaller tolerance.", model.BuildWarning);
 
@@ -206,7 +206,7 @@ public class CheckPointsTests
     {
         var model = new ChebyshevApproximation(x => x[0], Cube(1), [4]);
         Assert.Contains("automatic", Assert.Throws<ArgumentException>(() => model.Build([[0.5]])).Message);
-        model.Build(null);
+        model.Build([]);
         Assert.Equal(0.5, model.Eval([0.5]), 12);
 
         var automatic = new ChebyshevApproximation(x => x[0], Cube(1), errorThreshold: 1e-6);

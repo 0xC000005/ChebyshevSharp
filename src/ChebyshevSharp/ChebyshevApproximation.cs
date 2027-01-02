@@ -355,7 +355,7 @@ public class ChebyshevApproximation
     /// </summary>
     /// <param name="checkPoints">Points inside the domain, one coordinate per dimension.</param>
     /// <exception cref="InvalidOperationException">If this object has no function.</exception>
-    /// <exception cref="ArgumentException">If every node count is fixed, if a point is not inside the domain, or if the function returns NaN or Infinity at a sampled point.</exception>
+    /// <exception cref="ArgumentException">If points are named but every node count is fixed, if a point is not inside the domain, or if the function returns NaN or Infinity at a sampled point.</exception>
     public void Build(double[][]? checkPoints)
     {
         if (Source == null)
@@ -364,7 +364,7 @@ public class ChebyshevApproximation
                 "This object holds loaded or supplied values.");
 
         bool automatic = OriginalNNodes.Any(n => n == null);
-        if (checkPoints != null)
+        if (checkPoints is { Length: > 0 })
         {
             EvaluationArguments.ValidatePointsInDomain(checkPoints, NumDimensions, _domain, nameof(checkPoints));
             if (!automatic)
