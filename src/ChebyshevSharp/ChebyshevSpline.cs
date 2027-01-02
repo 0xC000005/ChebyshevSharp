@@ -727,47 +727,47 @@ public class ChebyshevSpline
         derivativeOrder ??= new int[NumDimensions];
         EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
         EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return EvalByPiece(points, [derivativeOrder], (piece, group) => piece.EvalBatch(group, derivativeOrder));
+    }
 
-        int N = points.Length;
-        double[] results = new double[N];
+    /// <summary>
+    /// Evaluate several derivatives at many points, grouping the points by piece.
+    /// </summary>
+    /// <param name="points">Evaluation points inside the declared domain (N x numDimensions).</param>
+    /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.</param>
+    /// <returns>One row per point, with one result per derivative order.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If any point or derivative-order shape is invalid, or if a derivative is requested at a knot along the axis that the knot splits.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[][] EvalBatch(double[][] points, int[][] derivativeOrders)
+    {
+        if (!Built)
+            throw new InvalidOperationException("Call Build() before EvalBatch().");
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return EvalByPiece(points, derivativeOrders, (piece, group) => piece.EvalBatch(group, derivativeOrders));
+    }
 
-        // Compute piece index for each point
-        int[] flatIndices = new int[N];
-        for (int i = 0; i < N; i++)
+    private T[] EvalByPiece<T>(double[][] points, int[][] orders, Func<ChebyshevApproximation, double[][], T[]> evaluate)
+    {
+        foreach (double[] point in points)
+            foreach (int[] order in orders)
+                CheckKnotBoundary(point, order);
+
+        var results = new T[points.Length];
+        foreach (var group in Enumerable.Range(0, points.Length).GroupBy(i => FindPiece(points[i]).flatIdx))
         {
-            CheckKnotBoundary(points[i], derivativeOrder);
-            var (flatIdx, _) = FindPiece(points[i]);
-            flatIndices[i] = flatIdx;
+            int[] indices = [.. group];
+            T[] values = evaluate(Pieces[group.Key]!, Array.ConvertAll(indices, i => points[i]));
+            for (int j = 0; j < indices.Length; j++)
+                results[indices[j]] = values[j];
         }
-
-        // Group by piece and batch-eval
-        var groups = new Dictionary<int, List<int>>();
-        for (int i = 0; i < N; i++)
-        {
-            if (!groups.TryGetValue(flatIndices[i], out var list))
-            {
-                list = new List<int>();
-                groups[flatIndices[i]] = list;
-            }
-            list.Add(i);
-        }
-
-        foreach (var kvp in groups)
-        {
-            var piece = Pieces[kvp.Key]!;
-            var indices = kvp.Value;
-            var subPoints = indices.Select(i => points[i]).ToArray();
-            var subResults = piece.EvalBatch(subPoints, derivativeOrder);
-            for (int j = 0; j < indices.Count; j++)
-                results[indices[j]] = subResults[j];
-        }
-
         return results;
     }
 
     /// <summary>
     /// Evaluate every combination of one list of coordinates per dimension, such as a spot and volatility ladder.
-    /// Takes as long as <see cref="EvalBatch"/> and saves listing the points.
+    /// Takes as long as <see cref="EvalBatch(double[][], int[])"/> and saves listing the points.
     /// </summary>
     /// <param name="axes">One list of coordinates per dimension, in any order. Use one number to hold an input fixed.</param>
     /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>

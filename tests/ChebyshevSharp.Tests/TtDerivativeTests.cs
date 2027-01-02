@@ -25,19 +25,26 @@ public class TtDerivativeTests
     public void MixedDerivativesOfPolynomialAreExact(double x, double y, double z)
     {
         double[] point = [x, y, z];
-        int[][] orders = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [2, 0, 0], [1, 1, 0], [2, 1, 0], [1, 1, 1], [2, 2, 2]];
+        int[][] orders = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [2, 0, 0], [1, 1, 0], [2, 1, 0], [1, 1, 1], [2, 2, 2],
+            [1, 0, 1], [0, 1, 1], [0, 0, 0], [1, 0, 0]];
         double[] expected =
         [
             x * x * x * y * y * z * z + x * y, 3 * x * x * y * y * z * z + y, 2 * x * x * x * y * z * z + x,
             2 * x * x * x * y * y * z, 6 * x * y * y * z * z, 6 * x * x * y * z * z + 1, 12 * x * y * z * z,
             12 * x * x * y * z, 24 * x,
+            6 * x * x * y * y * z, 4 * x * x * x * y * z, x * x * x * y * y * z * z + x * y, 3 * x * x * y * y * z * z + y,
         ];
         var tt = Fit(Poly, PolyDomain, [6, 5, 4]);
 
         foreach (var fit in new[] { tt, tt.Reorder([2, 0, 1]) })
         {
             double[] actual = fit.EvalMulti(point, orders);
-            for (int i = 0; i < orders.Length; i++) Close(expected[i], actual[i]);
+            double[] inBatch = fit.EvalBatch([[0.5, 0.5, 0.5], point], orders)[1];
+            for (int i = 0; i < orders.Length; i++)
+            {
+                Close(expected[i], actual[i]);
+                Close(expected[i], inBatch[i]);
+            }
         }
     }
 

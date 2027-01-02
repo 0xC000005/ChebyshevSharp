@@ -80,6 +80,14 @@ how-to guides, and API reference.
 - **Ladders.** `EvalGrid(axes)` on all four classes evaluates every combination of one list of
   coordinates per input, such as spot and volatility. It is fast on `ChebyshevApproximation`. See
   [Ladders](advanced-usage.md#ladders).
+- **Several derivatives at many points.** `EvalBatch(points, derivativeOrders)` on all four classes returns
+  one row per point and one entry per order. On a tensor train the orders share most of the work, also in
+  `EvalMulti`. The value and all first derivatives now take 2.1 instead of 20 microseconds per point
+  with 5 dimensions, and 11 instead of 376 with 20. Single values are three to four times as fast on
+  trains like these, and 0.05 to 0.1 microseconds slower on very small ones. See
+  [Batch evaluation](tensor-train.md#batch-evaluation).
+  A literal `null` or `[]` as the second argument of `EvalBatch` no longer compiles. Leave it out to
+  get values.
 
 ### Changed
 

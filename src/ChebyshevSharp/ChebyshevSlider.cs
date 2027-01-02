@@ -456,9 +456,25 @@ public class ChebyshevSlider
         return points.Select(point => Eval(point, derivativeOrder)).ToArray();
     }
 
+    /// <summary>Evaluate several derivatives at many points. Takes as long as calling <c>Eval</c> in a loop.</summary>
+    /// <param name="points">Evaluation points inside the declared domain, one row per point.</param>
+    /// <param name="derivativeOrders">Each inner array specifies derivative order per dimension.</param>
+    /// <returns>One row per point, with one result per derivative order.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If a point row or a derivative-order row has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[][] EvalBatch(double[][] points, int[][] derivativeOrders)
+    {
+        if (!Built)
+            throw new InvalidOperationException("Call Build() before EvalBatch().");
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrders(derivativeOrders, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        return Array.ConvertAll(points, point => Array.ConvertAll(derivativeOrders, order => Eval(point, order)));
+    }
+
     /// <summary>
     /// Evaluate every combination of one list of coordinates per dimension, such as a spot and volatility ladder.
-    /// Takes as long as <see cref="EvalBatch"/> and saves listing the points.
+    /// Takes as long as <see cref="EvalBatch(double[][], int[])"/> and saves listing the points.
     /// </summary>
     /// <param name="axes">One list of coordinates per dimension, in any order. Use one number to hold an input fixed.</param>
     /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
