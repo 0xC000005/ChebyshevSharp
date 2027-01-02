@@ -82,6 +82,32 @@ function calls. When a failed axis probe selects the next grid, its samples
 are reused. Finite checks can still miss features between probes. Validate
 important results at independent points.
 
+If you know where a narrow feature is, pass it to the build, one array per point:
+
+```csharp
+var bump = new ChebyshevApproximation(
+    function: x => Math.Exp(-0.3 * x[0]) + 5 * Math.Exp(-5000 * Math.Pow(x[0] - 0.44, 2)),
+    domain: new[] { new[] { -1.0, 1.0 } },
+    nNodes: null,
+    errorThreshold: 1e-5,
+    maxN: 1024);
+bump.Build();
+Console.WriteLine($"{bump.NNodes[0]} nodes, {bump.Eval([0.44]):F4}");
+bump.Build(checkPoints: [[0.44]]);
+Console.WriteLine($"{bump.NNodes[0]} nodes, {bump.Eval([0.44]):F4}");  // exact: 5.8763
+```
+
+It prints:
+
+```text
+6 nodes, 0.8763
+768 nodes, 5.8763
+```
+
+The first build missed the bump. With `checkPoints`, the grid grows until the error at each point is
+at most `errorThreshold` too. If `maxN` nodes are not enough, `BuildWarning` is set. This needs at
+least one automatic node count. `ChebyshevSpline` and `ChebyshevSlider` do not take `checkPoints`.
+
 The validation pass adds function evaluations to `NEvaluations`, so an auto-N
 build can report more evaluations than the final dense grid size alone.
 

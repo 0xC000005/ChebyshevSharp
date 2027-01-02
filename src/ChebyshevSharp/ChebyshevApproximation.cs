@@ -20,7 +20,7 @@ public class ChebyshevApproximation
     private double[][,]? _diffMatrices;
 
     /// <summary>
-    /// Function of one point used by <see cref="Build"/>. Null if the function takes many points
+    /// Function of one point used by <see cref="Build()"/>. Null if the function takes many points
     /// per call, and for objects restored from saved numerical state or created by
     /// value-based/transformation APIs.
     /// </summary>
@@ -346,18 +346,37 @@ public class ChebyshevApproximation
     /// </summary>
     /// <exception cref="InvalidOperationException">If this object has no function.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at a grid point.</exception>
-    public void Build()
+    public void Build() => Build(checkPoints: null);
+
+    /// <summary>
+    /// Build with automatic node counts that must also fit points you name, such as a narrow
+    /// peak that the built-in checks can miss. The grid grows until the error at each point is
+    /// at most <see cref="ErrorThreshold"/>, or sets <see cref="BuildWarning"/> at <see cref="MaxN"/>.
+    /// </summary>
+    /// <param name="checkPoints">Points inside the domain, one coordinate per dimension.</param>
+    /// <exception cref="InvalidOperationException">If this object has no function.</exception>
+    /// <exception cref="ArgumentException">If every node count is fixed, if a point is not inside the domain, or if the function returns NaN or Infinity at a sampled point.</exception>
+    public void Build(double[][]? checkPoints)
     {
         if (Source == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
                 "This object holds loaded or supplied values.");
 
+        bool automatic = OriginalNNodes.Any(n => n == null);
+        if (checkPoints != null)
+        {
+            EvaluationArguments.ValidatePointsInDomain(checkPoints, NumDimensions, _domain, nameof(checkPoints));
+            if (!automatic)
+                throw new ArgumentException(
+                    "checkPoints needs automatic node counts (errorThreshold).", nameof(checkPoints));
+        }
+
         var progress = RunningTotal.Of(_progress);
-        if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
+        if (automatic)
         {
             var candidate = CreateAdaptiveBuildCandidate();
-            AdaptiveBuild.RunDoublingLoop(candidate, progress);
+            AdaptiveBuild.RunDoublingLoop(candidate, progress, checkPoints ?? []);
             CommitAdaptiveBuildState(candidate);
             return;
         }
@@ -1462,9 +1481,9 @@ public class ChebyshevApproximation
 
     /// <summary>
     /// Populate this interpolant's tensor values from a precomputed flat array.
-    /// Call it instead of <see cref="Build"/>. Performs the same
+    /// Call it instead of <see cref="Build()"/>. Performs the same
     /// numerical pre-computation as the <see cref="FromValues"/> factory.
-    /// <see cref="Function"/> becomes null, so a later <see cref="Build"/> cannot replace the values.
+    /// <see cref="Function"/> becomes null, so a later <see cref="Build()"/> cannot replace the values.
     /// </summary>
     /// <param name="values">Flat C-order tensor of length nNodes[0]*nNodes[1]*...</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="values"/> is null.</exception>
@@ -1595,7 +1614,7 @@ public class ChebyshevApproximation
     /// not a Monte Carlo estimate under a uniform input distribution.
     /// </summary>
     /// <returns>A <see cref="SobolResult"/> with per-dim FirstOrder, TotalOrder, and Chebyshev-weighted total Variance.</returns>
-    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="InvalidOperationException">If <see cref="Build()"/> has not been called.</exception>
     public SobolResult SobolIndices()
     {
         if (_tensorValues == null)

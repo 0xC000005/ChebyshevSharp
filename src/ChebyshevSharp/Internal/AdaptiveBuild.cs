@@ -21,8 +21,10 @@ internal static class AdaptiveBuild
     /// (TensorValues populated, NNodes resolved to ints, NEvaluations and
     /// BuildTime accumulated across all iterations). If MaxN is reached
     /// before the threshold is satisfied, BuildWarning is set.
+    /// The grid must also fit <paramref name="checkPoints"/> within the threshold.
     /// </summary>
-    public static void RunDoublingLoop(ChebyshevApproximation approx, RunningTotal? progress)
+    public static void RunDoublingLoop(
+        ChebyshevApproximation approx, RunningTotal? progress, double[][] checkPoints)
     {
         if (approx.ErrorThreshold == null)
             throw new InvalidOperationException("RunDoublingLoop requires ErrorThreshold to be set.");
@@ -41,8 +43,11 @@ internal static class AdaptiveBuild
         // Auto-dim indices (where OriginalNNodes[d] == null)
         var autoDims = Enumerable.Range(0, numDim).Where(i => approx.OriginalNNodes[i] == null).ToArray();
 
-        int totalEvals = 0;
-        double totalBuildTime = 0.0;
+        // The values at the caller's points serve every grid.
+        var checkSw = System.Diagnostics.Stopwatch.StartNew();
+        double[] checkValues = approx.Source!.Evaluate(checkPoints, progress);
+        int totalEvals = checkPoints.Length;
+        double totalBuildTime = checkSw.Elapsed.TotalSeconds;
         approx.BuildWarning = null;
 
         double[]? sampled = null;
@@ -68,7 +73,8 @@ internal static class AdaptiveBuild
             if (err <= threshold)
             {
                 var validationSw = System.Diagnostics.Stopwatch.StartNew();
-                var validation = ValidationErrorPerAutoDim(approx, current, autoDims, progress);
+                var validation = ValidationErrorPerAutoDim(
+                    approx, current, autoDims, progress, checkPoints, checkValues);
                 validationSw.Stop();
                 totalEvals = checked(totalEvals + validation.Evaluations);
                 totalBuildTime += validationSw.Elapsed.TotalSeconds;
@@ -129,7 +135,8 @@ internal static class AdaptiveBuild
     }
 
     private static (double[] PerDim, int Evaluations, double[]? NextValues) ValidationErrorPerAutoDim(
-        ChebyshevApproximation approx, int[] current, int[] autoDims, RunningTotal? progress)
+        ChebyshevApproximation approx, int[] current, int[] autoDims, RunningTotal? progress,
+        double[][] checkPoints, double[] checkValues)
     {
         var perDim = new double[current.Length];
         var orders = new int[current.Length];
@@ -143,6 +150,16 @@ internal static class AdaptiveBuild
             if (!double.IsFinite(diff))
                 throw new ArgumentException("Adaptive validation produced a non-finite residual.");
             return diff;
+        }
+
+        // A single point does not say which axis is too coarse, so grow the smallest.
+        void CheckPoint(double[] point, double expected)
+        {
+            double diff = Residual(point, expected);
+            if (diff <= approx.ErrorThreshold) return;
+            int dim = autoDims.OrderBy(d => current[d]).First();
+            perDim[dim] = Math.Max(perDim[dim], diff);
+            nextValues = null;
         }
 
         foreach (int dim in autoDims)
@@ -181,6 +198,9 @@ internal static class AdaptiveBuild
             }
         }
 
+        if (perDim.Max() <= approx.ErrorThreshold)
+            for (int i = 0; i < checkPoints.Length; i++) CheckPoint(checkPoints[i], checkValues[i]);
+
         // Nested roots can alias the same mode, and a product of modes can vanish
         // on every single axis. Check two points of a golden-ratio
         // sequence as well. No two coordinates of a point are equal.
@@ -192,14 +212,8 @@ internal static class AdaptiveBuild
                 double t = (first + d) * 0.6180339887498949 % 1;
                 return (1 - t) * b[0] + t * b[1];
             }).ToArray();
-            double diff = Residual(probe, approx.Source!.Evaluate(probe, progress));
+            CheckPoint(probe, approx.Source!.Evaluate(probe, progress));
             evaluations = checked(evaluations + 1);
-            if (diff > approx.ErrorThreshold)
-            {
-                int dim = autoDims.OrderBy(d => current[d]).First();
-                perDim[dim] = diff;
-                nextValues = null;
-            }
         }
         return (perDim, evaluations, nextValues);
     }

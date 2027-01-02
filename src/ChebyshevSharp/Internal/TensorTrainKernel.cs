@@ -250,6 +250,7 @@ internal static class TensorTrainKernel
     /// <summary>
     /// Build TT value cores via alternating TT-Cross with maxvol pivoting.
     /// Returns value cores (not coefficient cores) and the number of unique function evaluations.
+    /// Every candidate is also compared with the function at the grid indices in <paramref name="checkNodes"/>.
     /// </summary>
     internal static (TtCore[] Cores, int TotalEvals, CrossDiagnostics Diagnostics) TtCross(
         Func<double[,], double[]> func,
@@ -258,7 +259,8 @@ internal static class TensorTrainKernel
         double tol,
         int maxSweeps,
         int? seed,
-        IProgress<int>? sweepProgress = null)
+        IProgress<int>? sweepProgress = null,
+        int[][]? checkNodes = null)
     {
         var rng = seed.HasValue ? new Random(seed.Value) : new Random();
         int d = grids.Length;
@@ -416,6 +418,8 @@ internal static class TensorTrainKernel
         }
         else
         {
+            foreach (int[] node in checkNodes ?? [])
+                if (seen.Add(new TupleKey(node))) selection.Add(node);
             AddRandomPoints(selection);
             AddRandomPoints(verification);
         }
@@ -898,6 +902,16 @@ internal static class TensorTrainKernel
                     newCkm1[i, p, j] = s;
                 }
         return (newCkm1, newCk);
+    }
+
+    /// <summary>Root mean square of all entries of a tensor. No squares, so any scale works.</summary>
+    internal static double RootMeanSquare(TtCore[] cores)
+    {
+        // With every other core orthogonal, the last one holds the norm of the tensor.
+        cores = (TtCore[])cores.Clone();
+        OrthLeftSweep(cores, cores.Length - 1);
+        return cores[^1].Data.Aggregate(0.0, double.Hypot)
+            / cores.Aggregate(1.0, (product, core) => product * Math.Sqrt(core.NNodes));
     }
 
     /// <summary>

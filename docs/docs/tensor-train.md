@@ -400,7 +400,7 @@ The serialized file contains all coefficient cores, TT ranks, domain, node count
 | `CompressionRatio` | Ratio of full tensor size to TT storage size |
 | `TotalBuildEvals` | Number of function evaluations used during build |
 | `Method` | Build method that produced the current cores: `"cross"` or `"svd"` |
-| `BuildWarning` | Warning when the build misses tolerance |
+| `BuildWarning` | Warning when the build misses tolerance or is wrong at one of its `checkPoints` |
 | `DimOrder` | Which of your dimensions each stored core holds. It changes after `Reorder()` or `WithAutoOrder()` |
 
 Points, dimension indices, `Domain` and `NNodes` use your dimension order, also after a reorder.
@@ -518,6 +518,43 @@ Node counts follow the same guidelines as `ChebyshevApproximation`: 7--15 nodes 
 ### tolerance
 
 The convergence tolerance for TT-Cross (default $10^{-6}$). A successful build meets this threshold on its fixed check set and any additional verification sample. Lower tolerance may require more sweeps and higher effective rank, and it does not replace held-out validation on physical points.
+
+### Name the points that matter
+
+A build checks itself at a few random nodes. These can miss a narrow peak, and the build then reports
+success. If you know where something happens, name the point:
+
+```csharp
+double SmoothWithPeak(double[] x) =>
+    Math.Exp(-0.3 * x.Sum()) + 5 * Math.Exp(-40 * x.Sum(v => (v - 0.3) * (v - 0.3)));
+
+double[] peak = [0.3, 0.3, 0.3, 0.3, 0.3];
+var model = new ChebyshevTT(
+    SmoothWithPeak,
+    domain: Enumerable.Repeat(new[] { -1.0, 1.0 }, 5).ToArray(),
+    nNodes: [51, 51, 51, 51, 51],
+    tolerance: 1e-5);
+
+model.Build(seed: 1);
+Console.WriteLine($"{Math.Abs(model.Eval(peak) - SmoothWithPeak(peak)):E0}");
+model.Build(seed: 1, checkPoints: [peak]);
+Console.WriteLine($"{Math.Abs(model.Eval(peak) - SmoothWithPeak(peak)):E0}");
+```
+
+It prints:
+
+```text
+5E+000
+2E-007
+```
+
+The first build missed the peak, and `BuildWarning` stayed null. That happened with four of the six
+seeds from 0 to 5. With `checkPoints`, TT-Cross must fit the grid node nearest to each point. The
+finished model is then compared with your function at the points themselves. If it is wrong there,
+`BuildWarning` names the worst point: use more nodes or a smaller tolerance. Peaks that you did not
+name can still be missed.
+
+`WithAutoOrder` takes `checkPoints` too, in your order of the dimensions.
 
 ### seed
 
