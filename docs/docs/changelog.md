@@ -14,7 +14,7 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
-## [Unreleased]
+## [0.16.0] - 2027-01-01
 
 ### Upgrading
 
