@@ -2,7 +2,7 @@ namespace ChebyshevSharp;
 
 /// <summary>
 /// Result of <c>SobolIndices()</c> on Chebyshev interpolants: per-dimension
-/// Sobol sensitivity indices computed from spectral Chebyshev coefficients
+/// Sobol sensitivity indices computed from Chebyshev coefficients
 /// (no Monte Carlo).
 /// </summary>
 public sealed record SobolResult
@@ -14,12 +14,13 @@ public sealed record SobolResult
     /// <summary>Create a Sobol result from first-order and total-order index arrays.</summary>
     /// <param name="FirstOrder">First-order index per dimension. Sums to ≤ 1; sums to 1 for purely additive functions.</param>
     /// <param name="TotalOrder">Total-order index per dimension. <c>FirstOrder[d] ≤ TotalOrder[d]</c> always.</param>
-    /// <param name="Variance">Total spectral variance.</param>
+    /// <param name="Variance">Variance of the output.</param>
     public SobolResult(double[] FirstOrder, double[] TotalOrder, double Variance)
     {
+        // First, because a variance that overflows makes the indices NaN.
+        this.Variance = Variance;
         this.FirstOrder = FirstOrder;
         this.TotalOrder = TotalOrder;
-        this.Variance = Variance;
     }
 
     /// <summary>First-order index per dimension. Sums to ≤ 1; sums to 1 for purely additive functions.</summary>
@@ -47,10 +48,8 @@ public sealed record SobolResult
     }
 
     /// <summary>
-    /// Variance under the normalized Chebyshev probability law. Splines mix local laws
-    /// by interval length. When zero or at numerical
-    /// noise level, the function is effectively constant and the indices are
-    /// meaningless.
+    /// Variance of the output. When it is zero, the function is constant up to rounding
+    /// and the indices are zero.
     /// </summary>
     public double Variance
     {

@@ -57,8 +57,9 @@ For a *known* kink (a strike, a barrier, an exercise boundary already located by
 
 ## SobolIndices
 
-Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no extra evaluations beyond what's already in `TensorValues`.
-The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution. These inputs fall near the edges of the domain more often than uniform ones, and they do not follow your market data.
+`SobolIndices()` tells you which inputs drive the variance of the output. It uses the coefficients of
+the model, so it needs no random sampling and no further calls to your function. The dense, spline and
+tensor-train classes have it.
 
 ```csharp
 double F(double[] p) => p[0] * p[1] + 0.5 * p[2];
@@ -73,41 +74,63 @@ var ap = new ChebyshevApproximation(
     nNodes: new[] { 5, 5, 5 });
 ap.Build();
 SobolResult s = ap.SobolIndices();
-Console.WriteLine(string.Join(", ", s.FirstOrder.Select(v => v.ToString("F3")))); // 0.000, 0.000, 0.333
-Console.WriteLine(string.Join(", ", s.TotalOrder.Select(v => v.ToString("F3")))); // 0.667, 0.667, 0.333
-Console.WriteLine(s.Variance.ToString("F3")); // 0.375
+Console.WriteLine(string.Join(", ", s.FirstOrder.Select(v => v.ToString("F3")))); // 0.000, 0.000, 0.429
+Console.WriteLine(string.Join(", ", s.TotalOrder.Select(v => v.ToString("F3")))); // 0.571, 0.571, 0.429
+Console.WriteLine(s.Variance.ToString("F3")); // 0.194
 ```
 
 <figure>
 
-![Bars for x, y and z. x and y each have a total of 0.67, all of it together with another input. z has 0.33, all on its own.](../images/sobol-light.svg)
-![Bars for x, y and z. x and y each have a total of 0.67, all of it together with another input. z has 0.33, all on its own.](../images/sobol-dark.svg)
+![Bars for x, y and z. x and y each have a total of 0.57, all of it together with another input. z has 0.43, all on its own.](../images/sobol-light.svg)
+![Bars for x, y and z. x and y each have a total of 0.57, all of it together with another input. z has 0.43, all on its own.](../images/sobol-dark.svg)
 
-<figcaption>Figure 1. Shares of the variance of xy + 0.5z. Alone, x and y explain nothing. Together they explain two thirds, and both totals count it.</figcaption>
+<figcaption>Figure 1. Shares of the variance of xy + 0.5z. Alone, x and y explain nothing. Together they explain 57%, and both totals count it.</figcaption>
 </figure>
 
-`s.Variance == 0` or a value at the documented numerical noise floor indicates a constant function; the indices are zero and meaningless. For `ChebyshevSpline`, indices are computed from the full piecewise expansion, combining within-piece Chebyshev variance, between-piece mean variance, and interactions between interval membership and local Chebyshev modes.
+- `FirstOrder[i]` is the share of the variance that input `i` causes alone.
+- `TotalOrder[i]` also counts everything that input `i` does together with others.
+- `Variance` is the variance of the output. It is zero for a constant function, and then all indices are zero.
 
-For a Chebyshev expansion, with $t_j$ for input $j$ scaled to $[-1, 1]$,
+Inputs 0 and 1 act only through their product, so their first-order indices are zero although
+they carry 57% of the variance. Use the total-order index to decide whether an input matters.
 
-$$
-f(x) = \sum_{\alpha} c_\alpha \prod_{j=1}^{d} T_{\alpha_j}(t_j),
-$$
+### Use your own input distributions
 
-the variance under the Chebyshev weight is a sum over all non-constant terms:
+By default every input is uniform on its domain, so a wider domain gives an input more weight. If you
+know how your inputs vary, pass one `InputDistribution` per dimension. `null` keeps an input uniform.
+An `InputDistribution` holds two functions, the cumulative distribution and its inverse. Most continuous
+distributions in `MathNet.Numerics`, which is installed with ChebyshevSharp, have both:
 
-$$
-V = \sum_{\alpha \ne 0} E_\alpha,
-\qquad
-E_\alpha = \frac{c_\alpha^2}{2^{s(\alpha)}},
-$$
+```csharp
+using MathNet.Numerics.Distributions;
 
-where $s(\alpha)$ counts the nonzero degrees in $\alpha$.
+var normal = new Normal(0, 0.2);
+var input = new InputDistribution(normal.CumulativeDistribution, normal.InverseCumulativeDistribution);
 
-- **First-order index** $S_j$ [2]: the sum of $E_\alpha$ over terms where only $\alpha_j$ is nonzero, divided by $V$.
-- **Total-order index** $S_{T_j}$ [3]: the sum of $E_\alpha$ over all terms with $\alpha_j>0$, divided by $V$.
+SobolResult own = ap.SobolIndices([input, null, null]);
+Console.WriteLine(string.Join(", ", own.FirstOrder.Select(v => v.ToString("F3")))); // 0.000, 0.000, 0.862
+Console.WriteLine(string.Join(", ", own.TotalOrder.Select(v => v.ToString("F3")))); // 0.138, 0.138, 0.862
+Console.WriteLine(own.Variance.ToString("F3")); // 0.097
+```
 
-So $S_j \le S_{T_j}$, and the gap is the share of the variance from interactions that involve input $j$. `ChebyshevTT.SobolIndices()` computes the same quantities by contracting TT coefficient cores, avoiding dense coefficient materialization.
+- The inputs are independent. Correlated inputs are not supported.
+- Use continuous distributions.
+- Each distribution is conditioned on the domain, because the model knows nothing outside it.
+  Build the model on a domain that covers the values you expect.
+- A domain far in the upper tail, such as 6 or more standard deviations above the mean, raises an
+  error, because the cumulative distribution is too close to 1 there. Pass the distribution of the
+  input given that it lies in the domain. The lower tail has no such limit. A spline piece that far
+  out loses accuracy without an error when the rest of the domain is not in the tail.
+
+Knots do not change the result, because they do not change the input distributions.
+
+### How it works
+
+The coefficients of each input are moved to polynomials that are orthonormal under its distribution.
+The variance is then the sum of the squares of all coefficients except the constant one. The
+first-order index of an input [2] takes the terms that contain only this input. The
+total-order index [3] takes all terms that contain it. A spline also counts the
+differences between its pieces. A tensor train works on its cores and never forms the full grid.
 
 ## ChebyshevTT.WithAutoOrder + Reorder
 
