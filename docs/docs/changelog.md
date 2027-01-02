@@ -65,6 +65,10 @@ how-to guides, and API reference.
   that returns a `double[]`, such as one price per strike. It calls the function once per node and
   returns one ordinary model per number. See
   [Return several numbers per call](parallel-build.md#return-several-numbers-per-call).
+- **Points that a build must fit.** `ChebyshevTT.Build`, `ChebyshevTT.WithAutoOrder` and
+  `ChebyshevApproximation.Build` with automatic node counts take `checkPoints`. Name a narrow peak
+  there, because the built-in checks can miss it. `BuildWarning` is set if the model is still wrong at
+  one of the points. See [Name the points that matter](tensor-train.md#name-the-points-that-matter).
 
 ### Changed
 
@@ -72,6 +76,8 @@ how-to guides, and API reference.
   the new order. The result was inaccurate without a sign.
 - **`TotalBuildEvals` after `ChebyshevTT.WithAutoOrder()`** counts the calls of all its builds. It
   used to count only those of the build it returned.
+- **`ChebyshevTT.Build()` and `WithAutoOrder()`** have a new optional argument, `checkPoints`.
+  Recompile code that calls them.
 
 ### Documentation
 

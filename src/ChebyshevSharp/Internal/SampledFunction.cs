@@ -145,13 +145,18 @@ internal sealed class SampledFunction
         }
     }
 
-    /// <summary>The value at one point.</summary>
-    internal double Evaluate(double[] point, RunningTotal? progress)
+    /// <summary>Values at a list of points. The function gets a copy of them, and no call if there are none.</summary>
+    internal double[] Evaluate(double[][] points, RunningTotal? progress)
     {
-        var points = new double[1, point.Length];
-        for (int d = 0; d < point.Length; d++) points[0, d] = point[d];
-        return Evaluate(points, progress)[0];
+        if (points.Length == 0) return [];
+        double[,] rows = NewPoints(points.Length, points[0].Length);
+        for (int i = 0; i < points.Length; i++)
+            for (int d = 0; d < points[i].Length; d++) rows[i, d] = points[i][d];
+        return Evaluate(rows, progress);
     }
+
+    /// <summary>The value at one point.</summary>
+    internal double Evaluate(double[] point, RunningTotal? progress) => Evaluate(new[] { point }, progress)[0];
 
     internal static double[] Row(double[,] points, int row)
     {
@@ -168,6 +173,8 @@ internal sealed class SampledFunction
             (output is null ? "" : $" in result[{output}]") + " at " + Describe(points, row) + ".", "function");
     }
 
-    private static string Describe(double[,] points, int row) =>
-        "[" + string.Join(", ", Row(points, row).Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
+    private static string Describe(double[,] points, int row) => Describe(Row(points, row));
+
+    internal static string Describe(double[] point) =>
+        "[" + string.Join(", ", point.Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
 }
