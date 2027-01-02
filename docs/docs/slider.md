@@ -228,7 +228,7 @@ The runnable `examples/SliderPartitionValidation` project compares a good
 pairwise partition with an intentionally weak singleton partition. It is the
 best starting point for adapting this validation pattern.
 
-### Multi-output evaluation
+### Several derivatives at one point
 
 Compute function value and derivatives at the same point:
 

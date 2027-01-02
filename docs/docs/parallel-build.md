@@ -88,6 +88,49 @@ version from your function.
 - A lambda that only throws, or a plain `null`, fits both kinds of function. Cast it to
   `Func<double[], double>` if the compiler reports an ambiguous call.
 
+## Return several numbers per call
+
+One pricing run often gives many numbers, such as one price per strike. `BuildOutputs` calls your
+function once per node and builds one model per number:
+
+```csharp
+using MathNet.Numerics.Distributions;
+
+double[] strikes = Enumerable.Range(0, 41).Select(i => 80.0 + i).ToArray();
+
+double[] Smile(double[] x)
+{
+    var (spot, years, vol) = (x[0], x[1], x[2]);
+    return Array.ConvertAll(strikes, strike =>
+    {
+        double d1 = (Math.Log(spot / strike) + (0.02 + vol * vol / 2) * years) / (vol * Math.Sqrt(years));
+        double d2 = d1 - vol * Math.Sqrt(years);
+        return spot * Normal.CDF(0, 1, d1) - strike * Math.Exp(-0.02 * years) * Normal.CDF(0, 1, d2);
+    });
+}
+
+double[][] smileDomain = [[80, 120], [0.25, 2], [0.1, 0.4]];
+ChebyshevApproximation[] models = ChebyshevApproximation.BuildOutputs(Smile, smileDomain, [13, 9, 9]);
+
+double[] point = [100, 1, 0.2];
+double[] prices = Array.ConvertAll(models, m => m.Eval(point));
+double[] deltas = Array.ConvertAll(models, m => m.Eval(point, [1, 0, 0]));
+ChebyshevApproximation strike100 = models[20];
+```
+
+This took 1,053 calls of `Smile`. Building each strike on its own takes 41 times as many. At 2,000
+random points, no price was off by more than 0.001. Evaluating all 41 strikes at one point took 13 µs.
+
+- Each model is an ordinary `ChebyshevApproximation`. You can slice, integrate, combine or save it
+  like any other. `Function` is null, `NEvaluations` is 0, and `Build()` is not available.
+- All models have the same grid, so choose node counts for the hardest output. Each model has its
+  own `ErrorEstimate()`. Automatic node counts are not available here.
+- The function must return the same number of values at every point. It may reuse its array, unless
+  you use `nWorkers`.
+- `nWorkers` and `progress` work as on the constructor. Progress counts calls.
+- If your pricer takes many points per call, price the grid from `Nodes()` and give each output to
+  [`FromValues()`](from-values.md).
+
 ## Progress reporting
 
 Each report is the number of function evaluations made so far in the build. It goes up by one each time, also with `nWorkers`. If your function takes many points per call, there is one report per call, and the number goes up by the points in that call.

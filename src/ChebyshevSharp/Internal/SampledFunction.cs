@@ -95,22 +95,54 @@ internal sealed class SampledFunction
             RequireFinite(results[i], points, i);
             progress?.Add(1);
         }
-        if (_nWorkers is null or 1)
+        ForEachRow(count, _nWorkers, EvaluateRow);
+        return results;
+    }
+
+    /// <summary>
+    /// Results of a function that returns several numbers, one row per point.
+    /// </summary>
+    internal static double[][] EvaluateOutputs(
+        Func<double[], double[]> function, double[,] points, int? nWorkers, RunningTotal? progress)
+    {
+        var results = new double[points.GetLength(0)][];
+        int outputs = 0;
+        void EvaluateRow(int i)
         {
-            for (int i = 0; i < count; i++) EvaluateRow(i);
-            return results;
+            double[] values = function(Row(points, i)) ?? [];
+            // The first result sets the length, so a wrong one stops a slow build early.
+            int expected = Interlocked.CompareExchange(ref outputs, values.Length, 0);
+            if (values.Length == 0 || (expected != 0 && values.Length != expected))
+                throw new ArgumentException(
+                    "The function must return the same number of values at every point, and at least one. " +
+                    $"It returned {values.Length} at {Describe(points, i)}" +
+                    (expected == 0 ? "." : $" and {expected} elsewhere."), nameof(function));
+            // The function may use its array again for the next call.
+            results[i] = (double[])values.Clone();
+            foreach (double value in results[i]) RequireFinite(value, points, i);
+            progress?.Add(1);
+        }
+        ForEachRow(results.Length, NormalizeNWorkers(nWorkers), EvaluateRow);
+        return results;
+    }
+
+    private static void ForEachRow(int count, int? nWorkers, Action<int> evaluateRow)
+    {
+        if (nWorkers is null or 1)
+        {
+            for (int i = 0; i < count; i++) evaluateRow(i);
+            return;
         }
 
         try
         {
-            Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = _nWorkers.Value }, EvaluateRow);
+            Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = nWorkers.Value }, evaluateRow);
         }
         catch (AggregateException ex)
         {
             // Callers see the same exception type as in a sequential build.
             ExceptionDispatchInfo.Throw(ex.InnerExceptions[0]);
         }
-        return results;
     }
 
     /// <summary>The value at one point.</summary>
@@ -131,9 +163,11 @@ internal sealed class SampledFunction
     private static void RequireFinite(double value, double[,] points, int row)
     {
         if (double.IsFinite(value)) return;
-        var coordinates = Row(points, row).Select(x => x.ToString(CultureInfo.InvariantCulture));
         throw new ArgumentException(
-            string.Create(CultureInfo.InvariantCulture, $"The function returned a non-finite value ({value}) at [") +
-            string.Join(", ", coordinates) + "].", "function");
+            string.Create(CultureInfo.InvariantCulture, $"The function returned a non-finite value ({value}) at ") +
+            Describe(points, row) + ".", "function");
     }
+
+    private static string Describe(double[,] points, int row) =>
+        "[" + string.Join(", ", Row(points, row).Select(x => x.ToString(CultureInfo.InvariantCulture))) + "]";
 }

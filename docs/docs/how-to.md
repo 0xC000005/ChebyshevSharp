@@ -17,8 +17,8 @@ pattern.
   indices and reordering of tensor trains.
 - [Serialization & Construction](serialization.md) saves, loads, and rebuilds
   approximation objects.
-- [Parallel Build & Progress](parallel-build.md) controls multi-threaded build
-  execution and progress reporting.
+- [Parallel Build & Progress](parallel-build.md) covers threads, progress
+  reports, and functions that take many points or return several numbers.
 
 ## Model Difficult Functions
 

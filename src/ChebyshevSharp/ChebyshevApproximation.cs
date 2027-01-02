@@ -893,6 +893,40 @@ public class ChebyshevApproximation
     }
 
     /// <summary>
+    /// Build one interpolant per output of a function that returns several numbers, such as one
+    /// price per strike. The function is called once per node, and all outputs share the grid.
+    /// </summary>
+    /// <param name="function">Function of one point. It must return equally many numbers at every point.</param>
+    /// <param name="domain">Lower and upper bounds for each dimension.</param>
+    /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
+    /// <param name="maxDerivativeOrder">Maximum derivative order to support.</param>
+    /// <param name="nWorkers">Number of threads that may call the function at once: null (one), -1 (all cores), or a positive int.</param>
+    /// <param name="progress">Optional progress reporter; receives the number of function calls made so far.</param>
+    /// <returns>Built interpolants in the order of the outputs. Each has <see cref="Function"/> set to
+    /// null, like the result of <see cref="FromValues"/>.</returns>
+    /// <exception cref="ArgumentException">If the function returns no numbers, a different count than
+    /// before, or NaN or infinity. The message names the point.</exception>
+    public static ChebyshevApproximation[] BuildOutputs(
+        Func<double[], double[]> function,
+        double[][] domain,
+        int[] nNodes,
+        int maxDerivativeOrder = 2,
+        int? nWorkers = null,
+        IProgress<int>? progress = null)
+    {
+        ArgumentNullException.ThrowIfNull(function);
+        ValidateFixedGridArguments(nameof(BuildOutputs), domain, nNodes);
+        ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
+
+        var axes = domain.Select((d, i) => BarycentricKernel.MakeNodesForDim(d[0], d[1], nNodes[i])).ToArray();
+        double[][] rows = SampledFunction.EvaluateOutputs(
+            function, SampledFunction.GridPoints(axes), nWorkers, RunningTotal.Of(progress));
+        return Enumerable.Range(0, rows[0].Length)
+            .Select(j => FromValues(Array.ConvertAll(rows, row => row[j]), domain, nNodes, maxDerivativeOrder))
+            .ToArray();
+    }
+
+    /// <summary>
     /// Create a new instance sharing grid data from source with new tensor values.
     /// Internal factory for arithmetic operators.
     /// </summary>

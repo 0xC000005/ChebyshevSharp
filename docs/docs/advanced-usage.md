@@ -37,7 +37,7 @@ All four classes have the same three methods:
 Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to
 `maxDerivativeOrder` per dimension, 2 by default.
 
-## Multi-Output Evaluation
+## Several Derivatives at One Point
 
 Compute the function value and multiple derivatives at the same point in a single call using `EvalMulti`. Dense models and splines compute the interpolation weights once for all of them:
 
