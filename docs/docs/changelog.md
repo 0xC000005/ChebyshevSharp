@@ -14,6 +14,15 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Changed
+
+- **Recompute Sobol results.** `SobolIndices()` now treats every input as uniform on its domain, and
+  knots no longer change the result. Indices and variances differ from 0.16.0 **without a compile
+  error**. Pass your own distributions with `SobolIndices([...])` and the new `InputDistribution`. See
+  [Adaptive Refinement](adaptive-refinement.md#use-your-own-input-distributions).
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading

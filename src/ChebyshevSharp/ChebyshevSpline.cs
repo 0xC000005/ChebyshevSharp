@@ -2022,48 +2022,40 @@ public class ChebyshevSpline
     }
 
     /// <summary>
-    /// Compute variance-based sensitivity indices aggregated across spline pieces.
-    /// Per-piece coefficients are computed under the Chebyshev measure on each piece's
-    /// local domain. The piecewise aggregation includes local polynomial variance,
-    /// between-piece mean variance, and interactions between interval membership and
-    /// local Chebyshev modes. For a single-piece spline, this reduces to the
-    /// <see cref="ChebyshevApproximation.SobolIndices"/> index values.
+    /// First-order and total-order Sobol indices for inputs that are uniform on the domain.
     /// </summary>
-    /// <returns>A <see cref="SobolResult"/> with per-dim FirstOrder, TotalOrder, and Chebyshev-weighted global Variance.</returns>
+    /// <remarks>
+    /// They come from the coefficients of all pieces, without random sampling. Knots do not
+    /// change the distribution of the inputs.
+    /// </remarks>
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
     /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
-    public SobolResult SobolIndices()
+    public SobolResult SobolIndices() => SobolIndices(new InputDistribution?[NumDimensions]);
+
+    /// <summary>
+    /// First-order and total-order Sobol indices for inputs with the given distributions.
+    /// </summary>
+    /// <remarks>
+    /// The inputs are independent. A model knows nothing outside its domain, so each
+    /// distribution is conditioned on the domain.
+    /// </remarks>
+    /// <param name="distributions">One entry per dimension. Null means uniform on the domain.</param>
+    /// <returns>First-order and total-order indices in your dimension order, and the variance of the output.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">
+    /// If the number of entries is wrong, or a distribution has no probability in the domain.
+    /// </exception>
+    public SobolResult SobolIndices(IReadOnlyList<InputDistribution?> distributions)
     {
         if (Pieces == null || Pieces.Length == 0 || Pieces.Any(p => p == null || p.TensorValuesStorage == null))
             throw new InvalidOperationException(
                 "SobolIndices requires a built ChebyshevSpline. Call Build() first.");
-
-        var pieceCoeffs = new double[Pieces.Length][];
-        var pieceCoeffShapes = new int[Pieces.Length][];
-        for (int flat = 0; flat < Pieces.Length; flat++)
-        {
-            var piece = Pieces[flat]!;
-            pieceCoeffShapes[flat] = piece.NNodesStorage;
-            pieceCoeffs[flat] = Internal.Sensitivity.ChebyshevCoefficientsND(
-                piece.TensorValuesStorage!,
-                piece.NNodesStorage);
-        }
-
-        var intervalLengths = new double[NumDimensions][];
-        for (int d = 0; d < NumDimensions; d++)
-        {
-            intervalLengths[d] = new double[Shape[d]];
-            for (int i = 0; i < Shape[d]; i++)
-            {
-                var (lo, hi) = Intervals[d][i];
-                intervalLengths[d][i] = hi - lo;
-            }
-        }
-
-        return Internal.Sensitivity.ComputeSobolFromPiecewiseCoeffs(
-            pieceCoeffs,
-            pieceCoeffShapes,
-            Shape,
-            intervalLengths);
+        Internal.Sensitivity.ValidateDistributions(distributions, _domain);
+        return Internal.Sensitivity.ComputeSobolFromPieces(
+            Array.ConvertAll(Pieces, p => p!.TensorValuesStorage!),
+            Array.ConvertAll(Pieces, p => p!.NNodesStorage),
+            Intervals,
+            distributions);
     }
 
     /// <summary>

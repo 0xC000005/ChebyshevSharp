@@ -54,45 +54,68 @@ For a *known* kink (a strike, a barrier, an exercise boundary already located by
 
 ## SobolIndices
 
-Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no extra evaluations beyond what's already in `TensorValues`.
-The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution. These inputs fall near the edges of the domain more often than uniform ones, and they do not follow your market data.
+`SobolIndices()` tells you which inputs drive the variance of the output. It uses the coefficients of
+the model, so it needs no random sampling and no further calls to your function. The dense, spline and
+tensor-train classes have it.
 
 ```csharp
-double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
-var ap = new ChebyshevApproximation(
-    function: F,
-    domain: new[]
-    {
-        new[] { -1.0, 1.0 },
-        new[] { -1.0, 1.0 },
-        new[] { -1.0, 1.0 }
-    },
-    nNodes: new[] { 16, 16, 16 });
-ap.Build();
-SobolResult s = ap.SobolIndices();
-Console.WriteLine($"FirstOrder: [{string.Join(", ", s.FirstOrder)}]");
-Console.WriteLine($"TotalOrder: [{string.Join(", ", s.TotalOrder)}]");
-Console.WriteLine($"Variance: {s.Variance}");
+var model = new ChebyshevApproximation(
+    x => x[0] * x[1] + 0.5 * x[2],
+    [[-1, 1], [-1, 1], [-1, 1]],
+    [5, 5, 5]);
+model.Build();
+
+SobolResult s = model.SobolIndices();
+// Rounded:
+// FirstOrder  0.000, 0.000, 0.429
+// TotalOrder  0.571, 0.571, 0.429
+// Variance    0.194
 ```
 
-`s.Variance == 0` or a value at the documented numerical noise floor indicates a constant function; the indices are zero and meaningless. For `ChebyshevSpline`, indices are computed from the full piecewise expansion, combining within-piece Chebyshev variance, between-piece mean variance, and interactions between interval membership and local Chebyshev modes.
+- `FirstOrder[i]` is the share of the variance that input `i` causes alone.
+- `TotalOrder[i]` also counts everything that input `i` does together with others.
+- `Variance` is the variance of the output. It is zero for a constant function, and then all indices are zero.
 
-For a Chebyshev expansion
+Inputs 0 and 1 act only through their product, so their first-order indices are zero although
+they carry 57% of the variance. Use the total-order index to decide whether an input matters.
 
-$$
-f(x) = \sum_{\alpha} c_\alpha \prod_{j=1}^{d} T_{\alpha_j}(x_j),
-$$
+### Use your own input distributions
 
-the variance under the Chebyshev weight is the weighted energy of all non-constant coefficients:
+By default every input is uniform on its domain, so a wider domain gives an input more weight. If you
+know how your inputs vary, pass one `InputDistribution` per dimension. `null` keeps an input uniform.
+An `InputDistribution` holds two functions, the cumulative distribution and its inverse. Most continuous
+distributions in `MathNet.Numerics`, which is installed with ChebyshevSharp, have both:
 
-$$
-V = \sum_{\alpha \ne 0} c_\alpha^2 \prod_{j=1}^{d} \langle T_{\alpha_j}, T_{\alpha_j}\rangle,
-\qquad
-\langle T_0,T_0\rangle=1,\quad
-\langle T_k,T_k\rangle=1/2\ (k>0).
-$$
+```csharp
+using MathNet.Numerics.Distributions;
 
-First-order energy for dimension $j$ sums coefficients with $\alpha_j>0$ and all other degrees zero — the main-effect (first-order) index of Sobol (2001). Total-order energy for dimension $j$ sums every coefficient with $\alpha_j>0$ — the total-effect (total-order) index introduced by Homma & Saltelli (1996), with the efficient estimator of Saltelli et al. (2010). The two are distinct: $S_j \le S_{T_j}$, with equality only when dimension $j$ has no interactions. `ChebyshevTT.SobolIndices()` computes the same quantities by contracting TT coefficient cores, avoiding dense coefficient materialization.
+var normal = new Normal(0, 0.2);
+var input = new InputDistribution(normal.CumulativeDistribution, normal.InverseCumulativeDistribution);
+
+SobolResult s = model.SobolIndices([input, null, null]);
+// Rounded:
+// FirstOrder  0.000, 0.000, 0.862
+// TotalOrder  0.138, 0.138, 0.862
+// Variance    0.097
+```
+
+- The inputs are independent. Correlated inputs are not supported.
+- Use continuous distributions.
+- Each distribution is conditioned on the domain, because the model knows nothing outside it.
+  Build the model on a domain that covers the values you expect.
+- A domain far in the upper tail, such as 6 or more standard deviations above the mean, raises an
+  error, because the cumulative distribution is too close to 1 there. Pass the distribution of the
+  input given that it lies in the domain. The lower tail has no such limit.
+
+Knots do not change the result, because they do not change the input distributions.
+
+### How it works
+
+The coefficients of each input are moved to polynomials that are orthonormal under its distribution.
+The variance is then the sum of the squares of all coefficients except the constant one. The
+first-order index of an input (Sobol 2001) takes the terms that contain only this input. The
+total-order index (Homma and Saltelli 1996) takes all terms that contain it. A spline also counts the
+differences between its pieces. A tensor train works on its cores and never forms the full grid.
 
 ## ChebyshevTT.WithAutoOrder + Reorder
 
@@ -128,5 +151,4 @@ Binary algebra (`+`, `-`) between TTs requires matching `DimOrder`; call `Reorde
 - Rudell, R. (1993). "Dynamic Variable Ordering for Ordered Binary Decision Diagrams." *ICCAD*, 42--47.
 - Sobol, I. M. (2001). "Global Sensitivity Indices for Nonlinear Mathematical Models and Their Monte Carlo Estimates." (first-order/main-effect index)
 - Homma, T. & Saltelli, A. (1996). "Importance Measures in Global Sensitivity Analysis of Nonlinear Models." *Reliability Engineering & System Safety* 52(1):1--17. (total-order/total-effect index)
-- Saltelli, A. et al. (2010). "Variance Based Sensitivity Analysis of Model Output." (efficient total-index estimator)
 - Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
