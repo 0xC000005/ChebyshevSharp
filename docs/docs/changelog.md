@@ -14,6 +14,14 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Added
+
+- `ChebyshevApproximation.Basis(points)` returns the matrix that turns values on the grid into values
+  or derivatives at any points. Use it to solve equations for an unknown function. For this, the
+  constructor accepts `null` as the function when `deferBuild` is true.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading

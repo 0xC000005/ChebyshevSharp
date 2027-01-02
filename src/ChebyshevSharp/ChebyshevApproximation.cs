@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Numerics.Tensors;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using ChebyshevSharp.Internal;
@@ -149,7 +151,8 @@ public class ChebyshevApproximation
     /// <summary>
     /// Create a new ChebyshevApproximation.
     /// </summary>
-    /// <param name="function">Function to approximate: f(point) -> double.</param>
+    /// <param name="function">Function to approximate: f(point) -> double. It can be null if
+    /// <paramref name="deferBuild"/> is true. Then give the values to <see cref="SetOriginalFunctionValues"/>.</param>
     /// <param name="domain">Bounds for each dimension as double[ndim][2].</param>
     /// <param name="nNodes">Number of Chebyshev nodes per dimension.</param>
     /// <param name="maxDerivativeOrder">Maximum derivative order to support (default 2).</param>
@@ -163,7 +166,7 @@ public class ChebyshevApproximation
     /// <c>nWorkers: null</c> (the default).
     /// </remarks>
     public ChebyshevApproximation(
-        Func<double[], double> function,
+        Func<double[], double>? function,
         double[][] domain,
         int[] nNodes,
         int maxDerivativeOrder = 2,
@@ -171,7 +174,7 @@ public class ChebyshevApproximation
         int? nWorkers = null,
         IProgress<int>? progress = null)
     {
-        ArgumentNullException.ThrowIfNull(function);
+        if (!deferBuild) ArgumentNullException.ThrowIfNull(function);
         ValidateFixedGridArguments(nameof(ChebyshevApproximation), domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
@@ -193,6 +196,15 @@ public class ChebyshevApproximation
         for (int d = 0; d < NumDimensions; d++)
             nodes[d] = BarycentricKernel.MakeNodesForDim(_domain[d][0], _domain[d][1], _nNodes[d]);
         _nodeArrays = nodes;
+    }
+
+    private void ComputeGridMatrices()
+    {
+        EnsureGridNodes();
+        // Assign at the end, because rounded nodes can coincide and raise an error.
+        double[][] weights = Array.ConvertAll(_nodeArrays, BarycentricKernel.RootWeights);
+        _diffMatrices = _nodeArrays.Zip(weights, BarycentricKernel.ComputeDifferentiationMatrix).ToArray();
+        _weights = weights;
     }
 
     // Internal parameterless constructor for factories
@@ -296,7 +308,7 @@ public class ChebyshevApproximation
         if (Function == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
-                "This object holds loaded or supplied values.");
+                "This object was made without one, or holds loaded or supplied values.");
 
         var progress = RunningTotal.Of(_progress);
         if (OriginalNNodes.Length > 0 && OriginalNNodes.Any(n => n == null))
@@ -350,18 +362,8 @@ public class ChebyshevApproximation
 
         var tensorValues = sampled ?? SampleFixedGrid(total, progress);
 
-        // Rounded roots can coincide even after all function samples succeeded.
-        var weights = new double[NumDimensions][];
-        var diffMatrices = new double[NumDimensions][,];
-        for (int d = 0; d < NumDimensions; d++)
-        {
-            weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
-            diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], weights[d]);
-        }
-
+        ComputeGridMatrices();
         _tensorValues = tensorValues;
-        _weights = weights;
-        _diffMatrices = diffMatrices;
         _cachedErrorEstimate = null;
         NEvaluations = sampled == null ? total : 0;
 
@@ -472,6 +474,49 @@ public class ChebyshevApproximation
             weights[d] = BarycentricKernel.EvaluationWeights(
                 point[d], _nodeArrays[d], _weights![d], _diffMatrices![d], derivativeOrder[d]);
         return weights;
+    }
+
+    /// <summary>
+    /// The matrix that turns values on the grid into values, or one derivative, at <paramref name="points"/>.
+    /// Multiplied by the values at <see cref="GetEvaluationPoints"/>, it gives what <see cref="EvalBatch"/> returns.
+    /// </summary>
+    /// <remarks>
+    /// The matrix does not depend on the values, so you can use it to solve for them, as in a Bellman,
+    /// Euler or pricing equation. The model needs a grid but no function: pass null and
+    /// <c>deferBuild: true</c> to the constructor. Give the solution to <see cref="SetOriginalFunctionValues"/>.
+    /// The whole matrix is stored, so this is for small grids.
+    /// </remarks>
+    /// <param name="points">Points inside the declared domain as double[N][numDimensions].</param>
+    /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
+    /// <returns>One row per point and one column per grid point, in the order of <see cref="GetEvaluationPoints"/>.</returns>
+    /// <exception cref="InvalidOperationException">If the node counts are automatic and <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If a point row or <paramref name="derivativeOrder"/> has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a point coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    /// <exception cref="OverflowException">If the matrix has more than <see cref="int.MaxValue"/> entries.</exception>
+    public double[,] Basis(double[][] points, int[]? derivativeOrder = null)
+    {
+        int columns = GetNumEvaluationPoints();
+        derivativeOrder ??= new int[NumDimensions];
+        EvaluationArguments.ValidatePointsInDomain(points, NumDimensions, _domain);
+        EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        TensorShape.RequireArrayLength((long)points.Length * columns, nameof(Basis));
+        if (_weights == null) ComputeGridMatrices();
+
+        var matrix = new double[points.Length, columns];
+        for (int i = 0; i < points.Length; i++)
+        {
+            var row = MemoryMarshal.CreateSpan(ref matrix[i, 0], columns);
+            row[0] = 1;
+            int filled = 1;
+            foreach (double[] weights in EvaluationWeights(points[i], derivativeOrder))
+            {
+                // Replace each entry by its products with the weights. Going backwards, none is overwritten before it is read.
+                for (int k = filled - 1; k >= 0; k--)
+                    TensorPrimitives.Multiply(weights, row[k], row.Slice(k * weights.Length, weights.Length));
+                filled *= weights.Length;
+            }
+        }
+        return matrix;
     }
 
     /// <summary>
@@ -840,24 +885,8 @@ public class ChebyshevApproximation
             _cachedErrorEstimate = null,
         };
 
-        // Chebyshev nodes
-        obj._nodeArrays = new double[numDimensions][];
-        for (int d = 0; d < numDimensions; d++)
-            obj._nodeArrays[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
-
+        obj.ComputeGridMatrices();
         obj._tensorValues = (double[])tensorValues.Clone();
-
-        // Barycentric weights
-        obj._weights = new double[numDimensions][];
-        for (int d = 0; d < numDimensions; d++)
-            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d]);
-
-        // Differentiation matrices
-        obj._diffMatrices = new double[numDimensions][,];
-        for (int d = 0; d < numDimensions; d++)
-            obj._diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(obj._nodeArrays[d], obj._weights[d]);
-
-
         obj._constructorType = "from_values";
 
         return obj;
@@ -1421,20 +1450,9 @@ public class ChebyshevApproximation
                 throw new ArgumentException("values contains NaN or Inf", nameof(values));
         }
 
-        EnsureGridNodes();
-
+        if (_weights == null) ComputeGridMatrices();
         Function = null;
         _tensorValues = (double[])values.Clone();
-
-        _weights = new double[NumDimensions][];
-        for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
-
-        _diffMatrices = new double[NumDimensions][,];
-        for (int d = 0; d < NumDimensions; d++)
-            _diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], _weights[d]);
-
-
         _evaluationPointsCache = null;
         _constructorType = "from_values";
     }
