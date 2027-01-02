@@ -24,17 +24,45 @@ double[] deltas = cheb.EvalBatch(points, new[] { 1, 0, 0 });
 differentiate the grid once and reuse it. That is much faster than your own loop in one dimension and can
 help in two. In three or more dimensions it takes about as long as your own loop.
 
+## Ladders
+
+`EvalGrid` takes one list of coordinates per input and evaluates every combination. This is a
+spot and volatility ladder of Delta. The third input, maturity, is held at six months:
+
+```csharp
+double[] spots = { 90, 100, 110 };
+double[] vols = { 0.18, 0.2, 0.22, 0.25 };
+
+double[] deltas = cheb.EvalGrid(new[] { spots, vols, new[] { 0.5 } }, new[] { 1, 0, 0 });
+double delta = deltas[1 * vols.Length + 3];  // spot 100, volatility 0.25
+```
+
+The result is a flat array and the last input changes fastest, as in `GetEvaluationPoints()`.
+
+On `ChebyshevApproximation` this is much faster than `EvalBatch`, because it works along one input at
+a time. Times on one machine, for models with 15 nodes per input:
+
+| Ladder | Points | `EvalBatch` | `EvalGrid` |
+|---|---|---|---|
+| 21 x 11 | 231 | 0.05 ms | 0.004 ms |
+| 200 x 100 | 20,000 | 4.6 ms | 0.06 ms |
+| 21 x 11 x 5 | 1,155 | 0.71 ms | 0.03 ms |
+| 100 x 20 x 10 | 20,000 | 11 ms | 0.06 ms |
+
+On the other three classes it takes as long as `EvalBatch` and saves you listing the points.
+
 ## Which Method
 
-All four classes have the same three methods:
+All four classes have the same four methods:
 
 | Method | Use case |
 |--------|----------|
 | `Eval` | One point: the value, or one derivative. Recommended for most uses. |
 | `EvalBatch` | Many points: the values, or the same derivative at each. |
+| `EvalGrid` | Every combination of one list per input: the values, or the same derivative at each. |
 | `EvalMulti` | One point: several derivatives, for example a price and its Greeks. |
 
-Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go up to
+Without derivative orders, `Eval`, `EvalBatch` and `EvalGrid` return values. Derivatives go up to
 `maxDerivativeOrder` per dimension, 2 by default.
 
 ## Multi-Output Evaluation

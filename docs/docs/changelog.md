@@ -21,6 +21,8 @@ how-to guides, and API reference.
 - `ChebyshevApproximation.Basis(points)` returns the matrix that turns values on the grid into values
   or derivatives at any points. Use it to solve equations for an unknown function. For this, the
   constructor accepts `null` as the function when `deferBuild` is true.
+- `EvalGrid(axes)` on all four classes evaluates every combination of one list of coordinates per
+  input, such as a spot and volatility ladder. It is fast on `ChebyshevApproximation`.
 
 ## [0.16.0] - 2027-01-01
 

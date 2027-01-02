@@ -687,6 +687,19 @@ public class ChebyshevSpline
         return results;
     }
 
+    /// <summary>
+    /// Evaluate every combination of one list of coordinates per dimension, such as a spot and volatility ladder.
+    /// Takes as long as <see cref="EvalBatch"/> and saves listing the points.
+    /// </summary>
+    /// <param name="axes">One list of coordinates per dimension, in any order. Use one number to hold an input fixed.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
+    /// <returns>One result per combination, as a flat array. The last dimension changes fastest.</returns>
+    /// <exception cref="InvalidOperationException">If <see cref="Build"/> has not been called.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="axes"/> or <paramref name="derivativeOrder"/> has the wrong length, or if a derivative is requested at a knot where pieces meet.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[] EvalGrid(double[][] axes, int[]? derivativeOrder = null) =>
+        EvalBatch(EvaluationArguments.GridPoints(axes, EvaluationArguments.ValidateAxes(axes, Domain)), derivativeOrder);
+
     // ------------------------------------------------------------------
     // Error estimation
     // ------------------------------------------------------------------

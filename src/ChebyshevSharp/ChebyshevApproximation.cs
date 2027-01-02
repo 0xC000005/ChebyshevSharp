@@ -360,7 +360,7 @@ public class ChebyshevApproximation
 
         var sw = Stopwatch.StartNew();
 
-        var tensorValues = sampled ?? SampleFixedGrid(total, progress);
+        var tensorValues = sampled ?? EvaluateGrid(EvaluationArguments.GridPoints(_nodeArrays, total), progress);
 
         ComputeGridMatrices();
         _tensorValues = tensorValues;
@@ -373,28 +373,6 @@ public class ChebyshevApproximation
 
     internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
         Internal.ParallelBuild.EvaluateInParallel(Function!, points, _nWorkers, progress);
-
-    private double[] SampleFixedGrid(int total, RunningTotal? progress)
-    {
-        // Step 1: Materialize the full points array (C-order / ndindex), then
-        // evaluate sequentially or in parallel via ParallelBuild.
-        var points = new double[total][];
-        int[] indices = new int[NumDimensions];
-        for (int flat = 0; flat < total; flat++)
-        {
-            int rem = flat;
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
-            }
-            var pt = new double[NumDimensions];
-            for (int d = 0; d < NumDimensions; d++)
-                pt[d] = _nodeArrays[d][indices[d]];
-            points[flat] = pt;
-        }
-        return EvaluateGrid(points, progress);
-    }
 
     /// <summary>Evaluate the interpolant at a point, without derivatives.</summary>
     /// <param name="point">Query point inside the declared domain, one coordinate per dimension.</param>
@@ -465,6 +443,40 @@ public class ChebyshevApproximation
                 : BarycentricKernel.Contract(values, EvaluationWeights(points[i], remaining));
 
         return results;
+    }
+
+    /// <summary>
+    /// Evaluate every combination of one list of coordinates per dimension, such as a spot and volatility ladder.
+    /// This is faster than <see cref="EvalBatch"/>, and much faster for many points.
+    /// </summary>
+    /// <param name="axes">One list of coordinates per dimension, in any order. Use one number to hold an input fixed.</param>
+    /// <param name="derivativeOrder">Derivative order per dimension. Omit it for values.</param>
+    /// <returns>One result per combination, as a flat array. The last dimension changes fastest.</returns>
+    /// <exception cref="InvalidOperationException">If the interpolant has not been built or populated from values.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="axes"/> or <paramref name="derivativeOrder"/> has the wrong length.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">If a coordinate is outside the declared domain or a derivative order exceeds <see cref="MaxDerivativeOrder"/>.</exception>
+    public double[] EvalGrid(double[][] axes, int[]? derivativeOrder = null)
+    {
+        if (_tensorValues == null)
+            throw new InvalidOperationException("Call Build() first");
+        derivativeOrder ??= new int[NumDimensions];
+        int count = EvaluationArguments.ValidateAxes(axes, _domain);
+        EvaluationArguments.ValidateDerivativeOrder(derivativeOrder, NumDimensions, maxDerivativeOrder: MaxDerivativeOrder);
+        if (count == 0) return [];
+
+        // Start with the axes that shrink the array most, so that no step is larger than the grid or the result.
+        double[] result = _tensorValues;
+        int[] shape = (int[])_nNodes.Clone();
+        foreach (int d in Enumerable.Range(0, NumDimensions).OrderBy(d => (double)axes[d].Length / _nNodes[d]))
+        {
+            var rows = new double[axes[d].Length, _nNodes[d]];
+            for (int i = 0; i < axes[d].Length; i++)
+                BarycentricKernel.EvaluationWeights(axes[d][i], _nodeArrays[d], _weights![d], _diffMatrices![d], derivativeOrder[d])
+                    .CopyTo(MemoryMarshal.CreateSpan(ref rows[i, 0], _nNodes[d]));
+            result = BarycentricKernel.MultiplyAxis(result, TensorShape.Length(shape[(d + 1)..], nameof(EvalGrid)), rows);
+            shape[d] = axes[d].Length;
+        }
+        return result;
     }
 
     private double[][] EvaluationWeights(double[] point, int[] derivativeOrder)
@@ -814,27 +826,10 @@ public class ChebyshevApproximation
         for (int d = 0; d < numDimensions; d++)
             nodesPerDim[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
 
-        // Build full grid (Cartesian product, C-order)
-        double[][] fullGrid = new double[totalPoints][];
-        int[] indices = new int[numDimensions];
-        for (int flat = 0; flat < totalPoints; flat++)
-        {
-            double[] gridPoint = new double[numDimensions];
-            int rem = flat;
-            for (int d = numDimensions - 1; d >= 0; d--)
-            {
-                indices[d] = rem % nNodes[d];
-                rem /= nNodes[d];
-            }
-            for (int d = 0; d < numDimensions; d++)
-                gridPoint[d] = nodesPerDim[d][indices[d]];
-            fullGrid[flat] = gridPoint;
-        }
-
         return new NodeInfo
         {
             NodesPerDim = nodesPerDim,
-            FullGrid = fullGrid,
+            FullGrid = EvaluationArguments.GridPoints(nodesPerDim, totalPoints),
             Shape = (int[])nNodes.Clone()
         };
     }

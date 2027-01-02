@@ -312,7 +312,7 @@ largest relative error of this model is 2e-13.
 Objects created via `FromValues()` support the stored-interpolant operations for
 their class:
 
-- **Evaluation & derivatives** -- `Eval()`, `EvalBatch()`, `EvalMulti()`
+- **Evaluation & derivatives** -- `Eval()`, `EvalBatch()`, `EvalGrid()`, `EvalMulti()`
 - **Calculus** -- `Integrate()`, `IntegrateOut()`, `Roots()`, `Minimize()`, `Maximize()`
 - **Algebra** -- `+`, `-`, `*`, `/` (including with `Build()`-based objects)
 - **Extrusion & slicing** -- `Extrude()`, `Slice()`

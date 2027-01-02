@@ -66,6 +66,46 @@ internal static class EvaluationArguments
         }
     }
 
+    /// <summary>Check one list of coordinates per dimension and return the number of combinations.</summary>
+    internal static int ValidateAxes(double[][] axes, double[][] domain)
+    {
+        ArgumentNullException.ThrowIfNull(axes);
+        if (axes.Length != domain.Length)
+            throw new ArgumentException(
+                $"axes length {axes.Length} must equal numDimensions={domain.Length}", nameof(axes));
+        for (int d = 0; d < axes.Length; d++)
+        {
+            if (axes[d] is null)
+                throw new ArgumentException($"axes[{d}] must not be null", nameof(axes));
+            double lo = domain[d][0], hi = domain[d][1];
+            foreach (double x in axes[d])
+                if (!(x >= lo && x <= hi))
+                    throw new ArgumentOutOfRangeException(
+                        nameof(axes), x, $"axes[{d}] must hold numbers in domain[{d}]=[{lo}, {hi}]");
+        }
+        return axes.Any(axis => axis.Length == 0)
+            ? 0
+            : TensorShape.Length(axes.Select(axis => axis.Length), "EvalGrid");
+    }
+
+    /// <summary>All <paramref name="count"/> combinations of the coordinates. The last dimension changes fastest.</summary>
+    internal static double[][] GridPoints(double[][] axes, int count)
+    {
+        var points = new double[count][];
+        for (int flat = 0; flat < count; flat++)
+        {
+            var point = new double[axes.Length];
+            int rest = flat;
+            for (int d = axes.Length - 1; d >= 0; d--)
+            {
+                (rest, int i) = Math.DivRem(rest, axes[d].Length);
+                point[d] = axes[d][i];
+            }
+            points[flat] = point;
+        }
+        return points;
+    }
+
     internal static void ValidateDerivativeOrder(
         int[] derivativeOrder,
         int numDimensions,

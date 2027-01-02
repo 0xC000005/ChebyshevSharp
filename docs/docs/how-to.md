@@ -40,5 +40,5 @@ pattern.
 - [Chebyshev Algebra](algebra.md) composes, adds, and multiplies approximations.
 - [Extrusion & Slicing](extrude-slice.md) fixes or adds coordinates to reshape a
   model.
-- [Evaluation Methods](advanced-usage.md) covers evaluating many points or
-  several derivatives.
+- [Evaluation Methods](advanced-usage.md) covers evaluating many points,
+  ladders or several derivatives.
