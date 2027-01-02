@@ -68,7 +68,7 @@ public class ConvergenceTests
         fit.Build();
         Assert.Equal(2, fit.Eval([6, 6]), 9);
         int probe = samples.FindIndex(p =>
-            Math.Abs(p[0] - (4 + 2 * 0.236067977499790)) < 1e-9 && Math.Abs(p[1] - (4 - 2 * 0.527864045000420)) < 1e-9);
+            Math.Abs(p[0] - (4 + 2 * (2 * Math.Sqrt(2) - 3))) < 1e-9 && Math.Abs(p[1] - (4 + 2 * (2 * Math.Sqrt(3) - 3))) < 1e-9);
         Assert.True(probe >= 0);
         var next = samples.Skip(probe + 1).Take(36);
         Assert.Equal(6, next.Select(p => p[1]).Distinct().Count());
@@ -92,7 +92,7 @@ public class ConvergenceTests
         // At three roots the fit is zero. The first axis reaches the threshold
         // exactly, while only an irregular probe sees the larger interaction.
         var fit = new ChebyshevApproximation(p =>
-            Math.Abs(p[0] - 0.236) < 0.1 && Math.Abs(p[1] + 0.528) < 0.1 ? 3 :
+            Math.Abs(p[0] + 0.172) < 0.1 && Math.Abs(p[1] - 0.464) < 0.1 ? 3 :
             Math.Abs(p[0]) > 0.9 ? 1 : 0, [[-1, 1], [-1, 1]], errorThreshold: 1, maxN: 3);
         fit.Build();
         Assert.Equal(3, fit.ErrorEstimate());

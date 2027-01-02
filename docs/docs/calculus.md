@@ -51,25 +51,17 @@ m_k = \int_{-1}^{1} T_k(t)\,dt =
 \end{cases}
 $$
 
-The unnormalized DCT-III of the moments, divided by $n$ and reversed into ascending node order, gives the weights [2]. A factor $(b-a)/2$ scales them to a domain $[a, b]$. For sub-intervals $[t_{\mathrm{lo}}, t_{\mathrm{hi}}]$, the moments become
+The unnormalized DCT-III of the moments, divided by $n$ and reversed into ascending node order, gives the weights $w_j$ [2]. A factor $(b-a)/2$ scales them to a domain $[a, b]$.
+
+Over part of the domain, $[x_{\mathrm{lo}}, x_{\mathrm{hi}}]$, the same rule is applied to $n$ nodes $y_j$ inside that part. With $\ell_i$ the Lagrange polynomial of grid node $i$, the weight of its value is
 
 $$
-m_0 = t_{\mathrm{hi}} - t_{\mathrm{lo}}, \qquad
-m_1 = \frac{t_{\mathrm{hi}}^2 - t_{\mathrm{lo}}^2}{2},
-$$
-
-and for $k \ge 2$:
-
-$$
-m_k = \frac{1}{2}\left[
-\frac{T_{k+1}(t)}{k+1} - \frac{T_{k-1}(t)}{k-1}
-\right]_{t_{\mathrm{lo}}}^{t_{\mathrm{hi}}}.
+\frac{x_{\mathrm{hi}} - x_{\mathrm{lo}}}{2} \sum_{j} w_j\, \ell_i(y_j).
 $$
 
 **Accuracy:** Since Fejer-1 weights integrate degree $n-1$ polynomials exactly,
-the quadrature is exact for the represented dense interpolant on full-domain
-intervals, up to floating-point rounding. Sub-interval integration uses modified
-Chebyshev moments for the requested interval. For splines, each piece is clipped
+the quadrature is exact for the represented dense interpolant over the whole
+domain or part of it, up to floating-point rounding. For splines, each piece is clipped
 and integrated separately. For sliders and TT objects, integration is exact for
 the represented slider or TT approximation, not for any coupling or rank error
 that the approximation did not capture.
@@ -115,8 +107,8 @@ exact zeros when everything cancels up to rounding. The result is then zero ever
 the difference of two nearly equal models, or for a function that cancels by itself, where
 only noise is left. Check the size before you look for roots.
 
-For `ChebyshevSpline`, roots are found per-piece and merged with deduplication
-near knot boundaries. A knot where adjacent pieces have opposite signs is also
+For `ChebyshevSpline`, roots are found per piece. A root at a knot, found by both
+pieces, is reported once. A knot where adjacent pieces have opposite signs is also
 reported as a zero crossing, even when neither side is zero. Chebfun uses the
 same convention [4]. See [Piecewise Chebyshev Interpolation](spline.md) for details.
 

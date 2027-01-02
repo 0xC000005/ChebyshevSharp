@@ -67,15 +67,16 @@ The interpolation error $f(x) - p_n(x)$ comes from two sources: (1) the omitted 
 
 ### Why the Last Coefficient Estimates the Error
 
-For a function analytic in a [Bernstein ellipse](concepts.md#bernstein-ellipse) with parameter $\rho > 1$, the Chebyshev coefficients satisfy $|c_k| = O(\rho^{-k})$. This means each successive coefficient is roughly $\rho$ times smaller than the previous one. The last included coefficient $|c_{n-1}|$ is therefore:
+For a function analytic in a [Bernstein ellipse](concepts.md#bernstein-ellipse) with parameter $\rho > 1$, the Chebyshev coefficients satisfy $|c_k| = O(\rho^{-k})$. When the coefficients decay steadily at that rate, the last included coefficient $|c_{n-1}|$ suggests the size of both errors:
 
-1. **A scale estimate for the omitted tail.** Since $|c_k| \leq M \rho^{-k}$ and the tail sum $\sum_{k=n}^{\infty} |c_k|$ is a geometric series with ratio $\rho^{-1} < 1$, we have $\sum_{k=n}^{\infty} |c_k| \lesssim |c_{n-1}| / (\rho - 1)$. When $\rho$ is even moderately large (say, $\rho > 2$), the omitted tail is comparable in magnitude to $|c_{n-1}|$ itself.
+1. **The omitted tail.** If each coefficient is about $\rho$ times smaller than the one before, the omitted terms add up to about $|c_{n-1}| / (\rho - 1)$.
+2. **Aliasing.** The omitted terms that fold back onto lower coefficients have the same size.
 
-2. **A proxy for aliasing error.** The aliased contributions (omitted terms folding onto lower coefficients) are bounded by the same geometric decay, so they are also $O(|c_{n-1}|)$ for well-resolved functions.
+Real coefficients need not decay steadily, and the computed $\hat{c}_{n-1}$ is itself changed by aliasing. $T_3(x) = 4x^3 - 3x$ is zero at all three nodes of a three-node grid, so the fit is zero and so is the estimate, up to rounding. The error at $x = 1$ is 1.
 
 For an even or odd function every other coefficient is zero, so $|c_{n-1}|$ alone can be zero whatever the error. ChebyshevSharp therefore uses the larger of the last two.
 
-The practical rule: **if both of them are small, the truncation and aliasing errors are small, and the interpolant is well-converged.**
+The practical rule: **a large tail means that you need more nodes. A small tail is a good sign, not proof.** Check the values and derivatives you need at points that are not grid nodes.
 
 > **Warning: Heuristic, not a formal bound.**
 > This estimate is an empirical proxy, not a rigorous upper bound. Slowly
@@ -94,9 +95,16 @@ The practical rule: **if both of them are small, the truncation and aliasing err
 For automatic node selection, ChebyshevSharp does not rely on this coefficient
 proxy alone. Before accepting a candidate auto-N grid, it also evaluates the
 original function on denser off-grid Type-I probe nodes along each auto-sized
-dimension and compares those values against the interpolant. This validation
-step is designed to catch aliasing cases where a high-frequency component makes
-the last sampled coefficient accidentally small.
+dimension, and at two more points inside the domain, and compares those values
+against the interpolant. This catches many cases where aliasing makes the last
+coefficient accidentally small. It cannot catch all of them.
+
+The numbers therefore mean different things:
+
+| Number | Fixed node counts | Automatic node counts |
+|---|---|---|
+| `ErrorEstimate()` | Sum over dimensions of the larger of the last two coefficients | The larger of the sum of the last coefficients and the largest error at the check points |
+| `ErrorEstimatePerDim()` | The terms of that sum | The same coefficients as for fixed counts. They need not add up to `ErrorEstimate()` |
 
 ### Computing Coefficients via DCT-II
 
@@ -131,10 +139,10 @@ $$
 \hat{E} = \sum_{j=1}^{d} \max_{\text{slices along } j} \max(|c_{n_j - 2}|, |c_{n_j - 1}|)
 $$
 
-**Why sum across dimensions?** ChebyshevSharp evaluates a multi-dimensional interpolant via *dimensional decomposition* -- contracting one axis at a time ([2]; see also [Multi-Dimensional Extension](concepts.md#multi-dimensional-extension)). At each contraction step, the 1-D interpolation error for that dimension is injected into the remaining computation. In the worst case, these per-dimension errors add up. The summation therefore represents a **conservative heuristic**: the total error is at most the sum of the worst per-dimension errors, assuming the errors do not cancel.
+**Why sum across dimensions?** ChebyshevSharp evaluates a multi-dimensional interpolant via *dimensional decomposition* -- contracting one axis at a time ([2]; see also [Multi-Dimensional Extension](concepts.md#multi-dimensional-extension)). At each contraction step, the 1-D interpolation error for that dimension is injected into the remaining computation. These errors can add up, so the estimate adds them too. The sum is still a heuristic: each term is an estimate and can be too low.
 
 > **Note: Not a tight bound.**
-> In practice, $\hat{E}$ is often pessimistic because: (a) the worst-case slice rarely coincides across all other index combinations, and (b) errors from different dimensions tend to partially cancel rather than align. The estimate is best used as an order-of-magnitude indicator, not as a precise bound.
+> $\hat{E}$ can be too low, as above. For well-resolved functions it is often too high because: (a) the worst-case slice rarely coincides across all other index combinations, and (b) errors from different dimensions tend to partially cancel rather than align. The estimate is best used as an order-of-magnitude indicator, not as a precise bound.
 
 ## ChebyshevSpline Error Estimation
 

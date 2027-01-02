@@ -61,9 +61,10 @@ error is the sum of absolute errors divided by the sum of absolute reference val
 | Tree copy, 400 steps | `0.17` | 12.5% | `0.026` | 6.7% | 75 ms |
 | Tree copy, 1,600 steps | `0.19` | 15.0% | `0.005` | 3.7% | 2,000 ms |
 
-"The model" is the exact Hull-White value, computed by Dynamic Chebyshev with 161 nodes, twice
-the quadrature points and a wider range of rates. The trees confirm it independently: they
-move toward it as steps are added.
+"The model" is a refined Hull-White value: Dynamic Chebyshev with 161 nodes, twice the
+quadrature points and a wider range of rates. It uses the same method as two of the rows, so it
+is not an independent reference. The trees are a separate check: their price error against it
+falls as steps are added.
 
 Times are medians of five local runs on an Intel Core i7-12700K with 20 threads. Every method
 runs its bumps in parallel except QLNet, which runs them one after another. The two fits leave

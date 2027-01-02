@@ -263,7 +263,7 @@ When bounds span multiple pieces, the integration correctly clips to the overlap
 
 ### Root-finding
 
-Roots are found independently within each piece using the colleague matrix eigenvalue method, then merged and deduplicated near knot boundaries:
+Roots are found independently within each piece using the colleague matrix eigenvalue method, then merged:
 
 ```csharp
 // Roots of a 1D spline
@@ -276,7 +276,9 @@ double[] rootsAlongX = spline2d.Roots(
 );
 ```
 
-Roots at knot boundaries where two pieces meet are deduplicated to avoid reporting the same root twice. If the left and right piece limits have opposite signs at a knot, `Roots()` reports the knot as a zero crossing even when neither individual piece has an interior root. Neither side needs to be zero there. Chebfun uses the same convention [3].
+A root at a knot, found by both pieces, is reported once. If the spline has the same sign on both sides of a knot, two roots close to it stay separate. If the sign changes there, roots within 1e-10 of the domain width count as the knot itself.
+
+A knot where the two pieces have opposite signs is reported as a zero crossing, even when neither side is zero. Chebfun uses the same convention [3].
 
 ### Minimization and Maximization
 

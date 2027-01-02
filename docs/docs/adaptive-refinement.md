@@ -136,6 +136,9 @@ double v = tt.Eval(new[] { 0.3, -0.4, 0.5 });
 var realigned = tt.Reorder(new[] { 1, 2, 0 }, maxRank: 16, tolerance: 1e-10);
 ```
 
+Another order can need larger ranks. If `maxRank` is too small for it, the result loses
+accuracy and its `BuildWarning` is set.
+
 Binary algebra (`+`, `-`) between TTs requires matching `DimOrder`; call `Reorder` on one operand first if they differ.
 
 ## References

@@ -169,7 +169,8 @@ same Chebyshev Bellman API is not tied to option exercise.
 ## Choose the State Range
 
 The range must cover the states your transitions can reach, not only the states you want
-to query. Outside the range, `nextValue` returns the value at the nearest edge. Every
+to query. Outside the range, `nextValue` returns the value at the nearest edge. Only at the
+last step is it your terminal function, which receives the state unchanged. Every
 state beyond that edge then looks equally good. `model.ClampedLookups` counts how often
 this happened while solving. A count above zero is a reason to check the answers, not
 proof that they are wrong.

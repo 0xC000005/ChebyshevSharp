@@ -350,23 +350,25 @@ public class ChebyshevApproximation
 
         var tensorValues = sampled ?? SampleFixedGrid(total, progress);
 
-        // Rounded roots can coincide even after all function samples succeeded.
-        var weights = new double[NumDimensions][];
-        var diffMatrices = new double[NumDimensions][,];
-        for (int d = 0; d < NumDimensions; d++)
-        {
-            weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
-            diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], weights[d]);
-        }
+        StoreValues(tensorValues);
+        NEvaluations = sampled == null ? total : 0;
+
+        sw.Stop();
+        BuildTime = sw.Elapsed.TotalSeconds;
+    }
+
+    // Rounded nodes can coincide, which throws. Nothing is assigned before that,
+    // so a failed build leaves the model as it was.
+    private void StoreValues(double[] tensorValues)
+    {
+        EnsureGridNodes();
+        var weights = Array.ConvertAll(_nodeArrays, BarycentricKernel.RootWeights);
+        var diffMatrices = _nodeArrays.Zip(weights, BarycentricKernel.ComputeDifferentiationMatrix).ToArray();
 
         _tensorValues = tensorValues;
         _weights = weights;
         _diffMatrices = diffMatrices;
         _cachedErrorEstimate = null;
-        NEvaluations = sampled == null ? total : 0;
-
-        sw.Stop();
-        BuildTime = sw.Elapsed.TotalSeconds;
     }
 
     internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
@@ -520,7 +522,8 @@ public class ChebyshevApproximation
     internal static int TailStart(int n) => Math.Max(n - 2, Math.Min(1, n - 1));
 
     // Automatic sizing passes lastOnly because it also checks residuals between the nodes,
-    // and the second coefficient would only enlarge grids.
+    // and the second coefficient would only enlarge grids. A fixed axis with one node has only
+    // a constant term, which more nodes on the other axes cannot reduce.
     internal double[] ErrorEstimatePerDim(bool lastOnly)
     {
         if (_tensorValues == null)
@@ -530,7 +533,7 @@ public class ChebyshevApproximation
         for (int d = 0; d < NumDimensions; d++)
         {
             double maxErrThisDim = 0.0;
-            int start = lastOnly ? _nNodes[d] - 1 : TailStart(_nNodes[d]);
+            int start = lastOnly ? Math.Max(1, _nNodes[d] - 1) : TailStart(_nNodes[d]);
             int[] otherShape = _nNodes.Where((_, i) => i != d).ToArray();
             int otherTotal = TensorShape.Length(otherShape, nameof(ErrorEstimatePerDim));
 
@@ -837,27 +840,8 @@ public class ChebyshevApproximation
             MaxDerivativeOrder = maxDerivativeOrder,
             BuildTime = 0.0,
             NEvaluations = 0,
-            _cachedErrorEstimate = null,
         };
-
-        // Chebyshev nodes
-        obj._nodeArrays = new double[numDimensions][];
-        for (int d = 0; d < numDimensions; d++)
-            obj._nodeArrays[d] = BarycentricKernel.MakeNodesForDim(domain[d][0], domain[d][1], nNodes[d]);
-
-        obj._tensorValues = (double[])tensorValues.Clone();
-
-        // Barycentric weights
-        obj._weights = new double[numDimensions][];
-        for (int d = 0; d < numDimensions; d++)
-            obj._weights[d] = BarycentricKernel.RootWeights(obj._nodeArrays[d]);
-
-        // Differentiation matrices
-        obj._diffMatrices = new double[numDimensions][,];
-        for (int d = 0; d < numDimensions; d++)
-            obj._diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(obj._nodeArrays[d], obj._weights[d]);
-
-
+        obj.StoreValues((double[])tensorValues.Clone());
         obj._constructorType = "from_values";
 
         return obj;
@@ -1421,20 +1405,8 @@ public class ChebyshevApproximation
                 throw new ArgumentException("values contains NaN or Inf", nameof(values));
         }
 
-        EnsureGridNodes();
-
+        StoreValues((double[])values.Clone());
         Function = null;
-        _tensorValues = (double[])values.Clone();
-
-        _weights = new double[NumDimensions][];
-        for (int d = 0; d < NumDimensions; d++)
-            _weights[d] = BarycentricKernel.RootWeights(_nodeArrays[d]);
-
-        _diffMatrices = new double[NumDimensions][,];
-        for (int d = 0; d < NumDimensions; d++)
-            _diffMatrices[d] = BarycentricKernel.ComputeDifferentiationMatrix(_nodeArrays[d], _weights[d]);
-
-
         _evaluationPointsCache = null;
         _constructorType = "from_values";
     }

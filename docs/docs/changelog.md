@@ -14,6 +14,47 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Fixed
+
+- **TT-Cross could report success with a fit that disagreed with a value it had already sampled.**
+  On an 11 × 2 × 3 grid, one build sampled all 66 values and still returned 0 where the function
+  is 1. A fit that meets the tolerance is now compared with every sampled value, without new calls to
+  your function. If it disagrees, the sweeps go on from the worst point, or `BuildWarning` says that
+  the tolerance was not met. Some builds need more sweeps and calls than before.
+  A wrong fit can still pass: for a function with a kink, 33 of 100 seeds did, down from 51.
+- **Automatic node counts could depend on the order of the inputs.** A polynomial in four inputs was
+  accepted with an error of 1 in 8 of 24 orders. The two irregular check points now have coordinates
+  that do not depend on each other, and they never fall on the edge of the domain. Node counts can
+  change for some functions.
+- **Automatic node counts grew for no reason beside a fixed axis with one node.** The constant term
+  on that axis was counted as error, so a constant function reached `maxN` with a warning.
+- **`ChebyshevSpline.Roots()` merged two real roots** on either side of a knot when they were closer
+  than 1e-10 of the domain. Roots beside a knot are now kept when the spline has the same sign on
+  both sides of the knot.
+- **`+` and `-` accepted splines with different short pieces.** The ends were compared with the width
+  of the domain. They are now compared with the width of each piece.
+- **Integrals over a narrow part of a wide domain lost digits.** The integral of 1 over [0, 1] on the
+  domain [0, 1e12] gave 0.99998. This affected all four classes.
+- **A failed `SetOriginalFunctionValues()` left the model marked as built.** `Eval` then threw a
+  `NullReferenceException`. The model now stays unbuilt and keeps its function.
+- **A slider with one group lost small values beside a large pivot value.**
+
+### Changed
+
+- **`ChebyshevTT.Reorder()` sets `BuildWarning`** when `maxRank` is too small to keep `tolerance` in
+  the new order. The result was inaccurate without a sign.
+- **`TotalBuildEvals` after `ChebyshevTT.WithAutoOrder()`** counts the calls of all its builds. It
+  used to count only those of the build it returned.
+
+### Documentation
+
+- The error estimate is described as a signal, not a bound, and the fixed and automatic estimates
+  are compared. An automatic build that reaches `maxN` returns the last grid, which is not always the
+  best one.
+- The callable bond page no longer calls its refined reference exact.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading
