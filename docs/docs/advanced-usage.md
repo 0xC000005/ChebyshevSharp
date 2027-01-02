@@ -55,7 +55,7 @@ Without derivative orders, `Eval` and `EvalBatch` return values. Derivatives go 
 
 ## Multi-Output Evaluation
 
-Compute the function value and multiple derivatives at the same point in a single call using `EvalMulti`. Dense models and splines compute the interpolation weights once for all of them:
+Compute the function value and multiple derivatives at the same point in a single call using `EvalMulti`. Dense models and splines compute the interpolation weights once for all of them. A tensor train shares most of the work between the orders:
 
 ```csharp
 // Black-Scholes 3D: (spot, volatility, maturity)
@@ -89,8 +89,8 @@ These are raw derivatives. Desks usually quote them in other units:
 | Theta | $-\partial V / \partial T$, per year | divide by 365 for one calendar day |
 | Rho | per 1.00 of rate | divide by 10,000 for one basis point |
 
-The saving is small. On a 15 × 12 × 10 grid, a price and three derivatives took 1.5 µs together and
-1.8 µs as separate calls. On an 11-node 5-D grid there was no difference. Use it because it is
-convenient, not for speed.
+On dense models the saving is small. On a 15 × 12 × 10 grid, a price and three derivatives took 1.5 µs
+together and 1.8 µs as separate calls. On an 11-node 5-D grid there was no difference. There, use it
+because it is convenient, not for speed. On a [tensor train](tensor-train.md#batch-evaluation) it is much faster.
 
 For derivative orders and accuracy, see [Computing Greeks](greeks.md).
