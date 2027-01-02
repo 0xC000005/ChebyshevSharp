@@ -16,6 +16,14 @@ how-to guides, and API reference.
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-02
+
+### Upgrading
+
+- Recompile code that builds tensor trains.
+- Build tensor trains and models with automatic node counts again. Some could be wrong without a warning.
+- Compute Sobol indices again. They now assume uniform inputs.
+
 ### Fixed
 
 - **TT-Cross could report success with a fit that disagreed with a value it had already sampled.**
