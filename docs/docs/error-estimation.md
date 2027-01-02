@@ -24,7 +24,10 @@ This is useful for:
 
 - **Validating node counts** -- check whether your grid is fine enough before deploying.
 - **Adaptive refinement** -- increase nodes in dimensions where the error is large.
-- **Confidence reporting** -- attach an approximate error magnitude to interpolated values.
+
+It cannot see what a slider leaves out. For $x_1 x_2$ with one group per input and
+pivot $(0, 0)$, the estimate is 0 while the model is off by 1 at the corners of
+$[-1, 1]^2$. [Test the partition](slider.md#validate-the-partition) instead.
 
 ## Quick Start
 
@@ -50,11 +53,15 @@ tensor of function values that `Build()` or `FromValues()` already stored.
 
 Any sufficiently smooth function on $[-1, 1]$ can be expanded in Chebyshev polynomials:
 
-$$f(x) = \sum_{k=0}^{\infty} c_k\, T_k(x)$$
+$$
+f(x) = \sum_{k=0}^{\infty} c_k\, T_k(x)
+$$
 
 where $T_k$ is the Chebyshev polynomial of the first kind of degree $k$, and $c_k$ are the expansion coefficients. When we interpolate with $n$ nodes, we compute a degree-$(n{-}1)$ polynomial that implicitly truncates this series:
 
-$$p_n(x) = \sum_{k=0}^{n-1} \hat{c}_k\, T_k(x)$$
+$$
+p_n(x) = \sum_{k=0}^{n-1} \hat{c}_k\, T_k(x)
+$$
 
 The interpolation error $f(x) - p_n(x)$ comes from two sources: (1) the omitted high-degree terms $c_n, c_{n+1}, \ldots$ and (2) aliasing, where these omitted terms fold back onto the computed coefficients. For well-resolved functions, both sources are small when the trailing coefficients are small.
 
@@ -77,6 +84,14 @@ The practical rule: **a large tail means that you need more nodes. A small tail 
 > estimate optimistic. Use it as a convergence diagnostic and validate against
 > independent points or known solutions when accuracy matters.
 
+<figure>
+
+![The function wiggles between -1 and 1. The model is a flat line at zero, because the function is zero at all three nodes.](../images/aliasing-light.svg)
+![The function wiggles between -1 and 1. The model is a flat line at zero, because the function is zero at all three nodes.](../images/aliasing-dark.svg)
+
+<figcaption>Figure 1. A wrong model with a perfect error estimate. The function is zero at all three nodes, so the model is zero everywhere.</figcaption>
+</figure>
+
 For automatic node selection, ChebyshevSharp does not rely on this coefficient
 proxy alone. Before accepting a candidate auto-N grid, it also evaluates the
 original function on denser off-grid Type-I probe nodes along each auto-sized
@@ -93,34 +108,38 @@ The numbers therefore mean different things:
 
 ### Computing Coefficients via DCT-II
 
-ChebyshevSharp uses **Type I Chebyshev nodes** (roots of $T_n$, also called Gauss--Chebyshev nodes; see Trefethen 2013, Ch. 3):
+ChebyshevSharp uses **Type I Chebyshev nodes** (roots of $T_n$ [1, Ch. 3]), stored in ascending order:
 
-$$x_i = \cos\!\left(\frac{(2i - 1)\,\pi}{2n}\right), \quad i = 1, \ldots, n$$
+$$
+t_i = -\cos\left(\frac{(2i + 1)\pi}{2n}\right), \quad i = 0, \ldots, n-1
+$$
 
-For values sampled at these $n$ nodes, the Chebyshev expansion coefficients $c_k$ can be recovered exactly via the **Discrete Cosine Transform (DCT-II)** (Trefethen 2013, Ch. 3).
+From the values at these $n$ nodes, the **Discrete Cosine Transform (DCT-II)** gives the coefficients $\hat{c}_k$ of the interpolant, exact up to rounding [1, Ch. 3].
 
-**Why DCT-II works.** The connection comes from the orthogonality of Chebyshev polynomials. Evaluating $T_k(x_i)$ at the Type I nodes and exploiting the identity $T_k(\cos\theta) = \cos(k\theta)$ turns the coefficient formula into a discrete cosine sum -- precisely the DCT-II. The computation runs in $O(n \log n)$ via FFT.
+**Why DCT-II works.** The connection comes from the orthogonality of Chebyshev polynomials. Evaluating $T_k(t_i)$ at the Type I nodes and exploiting the identity $T_k(\cos\theta) = \cos(k\theta)$ turns the coefficient formula into a discrete cosine sum -- precisely the DCT-II. The computation runs in $O(n \log n)$ via FFT.
 
 In practice, the implementation:
 
-1. **Reverses** the node-order values because ChebyshevSharp stores nodes in ascending order, while the DCT expects descending (cosine) order.
+1. **Reverses** the values, because the DCT expects descending (cosine) order.
 2. **Scales** the cosine sums by $2/n$.
-3. **Halves** the first coefficient, so that the interpolant is $p(x) = \sum_{k=0}^{n-1} c_k T_k(x)$.
+3. **Halves** the first coefficient, so that the interpolant is $p_n(x) = \sum_{k=0}^{n-1} \hat{c}_k T_k(x)$.
 
 ChebyshevSharp uses an FFT-based DCT-II (via MathNet Numerics Fourier transform) for $n > 32$ nodes, falling back to a direct $O(n^2)$ summation for small $n$ where FFT overhead would dominate.
 
 ## Multi-Dimensional Error
 
-For a $D$-dimensional interpolant on a tensor grid with $n_d$ nodes in dimension $d$, the error estimate generalizes as follows:
+For an interpolant of $d$ inputs with $n_j$ nodes in input $j$, the error estimate generalizes as follows:
 
-1. **Extract 1-D slices.** For each dimension $d$, fix all other indices and extract every 1-D slice of the tensor along dimension $d$.
-2. **Compute per-slice error.** For each slice, compute the Chebyshev coefficients via DCT-II and take the larger magnitude of the last two coefficients, $\max(|c_{n_d - 2}|, |c_{n_d - 1}|)$. One of the two is zero for an even or odd function, so the larger one is used. The constant term $c_0$ is not counted.
-3. **Maximize over slices.** Take the maximum across all slices for dimension $d$. This worst-case slice represents the hardest-to-approximate 1-D cross-section of the function along that axis.
+1. **Extract 1-D slices.** For each dimension $j$, fix all other indices and extract every 1-D slice of the tensor along dimension $j$.
+2. **Compute per-slice error.** For each slice, compute the Chebyshev coefficients via DCT-II and take the larger magnitude of the last two coefficients, $\max(|c_{n_j - 2}|, |c_{n_j - 1}|)$. One of the two is zero for an even or odd function, so the larger one is used. The constant term $c_0$ is not counted.
+3. **Maximize over slices.** Take the maximum across all slices for dimension $j$. This worst-case slice represents the hardest-to-approximate 1-D cross-section of the function along that axis.
 4. **Sum across dimensions.** The total error estimate is the sum of per-dimension maxima:
 
-$$\hat{E} = \sum_{d=1}^{D} \max_{\text{slices along } d} \max(|c_{n_d - 2}|, |c_{n_d - 1}|)$$
+$$
+\hat{E} = \sum_{j=1}^{d} \max_{\text{slices along } j} \max(|c_{n_j - 2}|, |c_{n_j - 1}|)
+$$
 
-**Why sum across dimensions?** ChebyshevSharp evaluates a multi-dimensional interpolant via *dimensional decomposition* -- contracting one axis at a time (Berrut & Trefethen 2004; see also [Multi-Dimensional Extension](concepts.md#multi-dimensional-extension)). At each contraction step, the 1-D interpolation error for that dimension is injected into the remaining computation. These errors can add up, so the estimate adds them too. The sum is still a heuristic: each term is an estimate and can be too low.
+**Why sum across dimensions?** ChebyshevSharp evaluates a multi-dimensional interpolant via *dimensional decomposition* -- contracting one axis at a time ([2]; see also [Multi-Dimensional Extension](concepts.md#multi-dimensional-extension)). At each contraction step, the 1-D interpolation error for that dimension is injected into the remaining computation. These errors can add up, so the estimate adds them too. The sum is still a heuristic: each term is an estimate and can be too low.
 
 > **Note: Not a tight bound.**
 > $\hat{E}$ can be too low, as above. For well-resolved functions it is often too high because: (a) the worst-case slice rarely coincides across all other index combinations, and (b) errors from different dimensions tend to partially cancel rather than align. The estimate is best used as an order-of-magnitude indicator, not as a precise bound.
@@ -170,7 +189,7 @@ Console.WriteLine($"Slider error estimate: {slider.ErrorEstimate():E2}");
 ```
 
 > **Warning: Cross-group interaction error.**
-> The slider error estimate captures **per-slide interpolation error only** -- the error from approximating each slide's low-dimensional function with Chebyshev polynomials. Error from the additive sliding *decomposition itself* (i.e., the cross-group coupling that the sliding formula ignores) is **not** included. For example, if $f(x_1, x_2) = x_1 \cdot x_2$ and the partition is `[[0], [1]]`, the sliding approximation is structurally unable to represent the product term, regardless of node count. The error estimate will report near-zero (each 1-D slide is well-resolved), but the true error can be large. For strongly coupled functions, always validate with test points.
+> The slider error estimate captures **per-slide interpolation error only** -- the error from approximating each slide's low-dimensional function with Chebyshev polynomials. Error from the additive sliding *decomposition itself* (i.e., the cross-group coupling that the sliding formula ignores) is **not** included. More nodes do not reduce it. Always [validate the partition](slider.md#validate-the-partition) with test points.
 
 ## Convergence Example
 
@@ -247,6 +266,5 @@ Console.WriteLine($"TT error estimate: {tt.ErrorEstimate():E2}");
 
 ## References
 
-- Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501--517.
-- Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance. Section 3.4.
-- Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM. Chapters 3--4.
+1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
+2. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501--517.

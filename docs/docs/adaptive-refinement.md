@@ -4,8 +4,11 @@ title: Adaptive Refinement
 
 # Adaptive Refinement
 
-ChebyshevSharp provides adaptive-refinement APIs for selecting piecewise knots
-and per-dimension node counts.
+Three tools for a model that needs too many nodes or too high a rank:
+
+- **Find kinks**: [`AutoKnots`](#chebyshevsplineautoknots), for [splines](spline.md)
+- **Measure input effects**: [`SobolIndices`](#sobolindices)
+- **Reorder inputs**: [`WithAutoOrder` and `Reorder`](#chebyshevttwithautoorder--reorder), for [tensor trains](tensor-train.md)
 
 For smooth dense-grid interpolation, start with
 [Error-Driven Construction](error-driven-construction.md). It describes the
@@ -50,7 +53,7 @@ Like Chebfun's `detectedge`, `AutoKnots` narrows down each candidate until round
 - **Weak kinks can be missed.** Lower `thresholdFactor` to catch kinks that are small next to the function's own curvature. Raise it for noisy functions.
 - **Sharp but smooth bends can get a knot.** That costs some nodes but does no harm to accuracy.
 
-For a *known* kink (a strike, a barrier, an exercise boundary already located by root-finding), prefer declaring it with `WithSpecialPoints` -- exact and cheap -- over relying on the scan. Reference: Pachón, R., Platte, R. B. & Trefethen, L. N. (2010), "Piecewise smooth chebfuns," *IMA J. Numer. Anal.* 30, 898--916, and the Chebfun guide on `splitting on`.
+For a *known* kink (a strike, a barrier, an exercise boundary already located by root-finding), prefer declaring it with `WithSpecialPoints` -- exact and cheap -- over relying on the scan. For the method behind Chebfun's splitting, see [1].
 
 ## SobolIndices
 
@@ -58,7 +61,7 @@ Variance decomposition from spectral Chebyshev coefficients. No Monte Carlo, no 
 The reported variance uses independent Chebyshev inputs. On each normalized axis, X = cos(U) for U uniform on [0, π]. A spline chooses each interval in proportion to its length and uses this law locally. Adding knots can change the input distribution. These inputs fall near the edges of the domain more often than uniform ones, and they do not follow your market data.
 
 ```csharp
-double F(double[] p) => Math.Sin(p[0]) + p[1] * p[2];
+double F(double[] p) => p[0] * p[1] + 0.5 * p[2];
 var ap = new ChebyshevApproximation(
     function: F,
     domain: new[]
@@ -67,36 +70,48 @@ var ap = new ChebyshevApproximation(
         new[] { -1.0, 1.0 },
         new[] { -1.0, 1.0 }
     },
-    nNodes: new[] { 16, 16, 16 });
+    nNodes: new[] { 5, 5, 5 });
 ap.Build();
 SobolResult s = ap.SobolIndices();
-Console.WriteLine($"FirstOrder: [{string.Join(", ", s.FirstOrder)}]");
-Console.WriteLine($"TotalOrder: [{string.Join(", ", s.TotalOrder)}]");
-Console.WriteLine($"Variance: {s.Variance}");
+Console.WriteLine(string.Join(", ", s.FirstOrder.Select(v => v.ToString("F3")))); // 0.000, 0.000, 0.333
+Console.WriteLine(string.Join(", ", s.TotalOrder.Select(v => v.ToString("F3")))); // 0.667, 0.667, 0.333
+Console.WriteLine(s.Variance.ToString("F3")); // 0.375
 ```
+
+<figure>
+
+![Bars for x, y and z. x and y each have a total of 0.67, all of it together with another input. z has 0.33, all on its own.](../images/sobol-light.svg)
+![Bars for x, y and z. x and y each have a total of 0.67, all of it together with another input. z has 0.33, all on its own.](../images/sobol-dark.svg)
+
+<figcaption>Figure 1. Shares of the variance of xy + 0.5z. Alone, x and y explain nothing. Together they explain two thirds, and both totals count it.</figcaption>
+</figure>
 
 `s.Variance == 0` or a value at the documented numerical noise floor indicates a constant function; the indices are zero and meaningless. For `ChebyshevSpline`, indices are computed from the full piecewise expansion, combining within-piece Chebyshev variance, between-piece mean variance, and interactions between interval membership and local Chebyshev modes.
 
-For a Chebyshev expansion
+For a Chebyshev expansion, with $t_j$ for input $j$ scaled to $[-1, 1]$,
 
 $$
-f(x) = \sum_{\alpha} c_\alpha \prod_{j=1}^{d} T_{\alpha_j}(x_j),
+f(x) = \sum_{\alpha} c_\alpha \prod_{j=1}^{d} T_{\alpha_j}(t_j),
 $$
 
-the variance under the Chebyshev weight is the weighted energy of all non-constant coefficients:
+the variance under the Chebyshev weight is a sum over all non-constant terms:
 
 $$
-V = \sum_{\alpha \ne 0} c_\alpha^2 \prod_{j=1}^{d} \langle T_{\alpha_j}, T_{\alpha_j}\rangle,
+V = \sum_{\alpha \ne 0} E_\alpha,
 \qquad
-\langle T_0,T_0\rangle=1,\quad
-\langle T_k,T_k\rangle=1/2\ (k>0).
+E_\alpha = \frac{c_\alpha^2}{2^{s(\alpha)}},
 $$
 
-First-order energy for dimension $j$ sums coefficients with $\alpha_j>0$ and all other degrees zero — the main-effect (first-order) index of Sobol (2001). Total-order energy for dimension $j$ sums every coefficient with $\alpha_j>0$ — the total-effect (total-order) index introduced by Homma & Saltelli (1996), with the efficient estimator of Saltelli et al. (2010). The two are distinct: $S_j \le S_{T_j}$, with equality only when dimension $j$ has no interactions. `ChebyshevTT.SobolIndices()` computes the same quantities by contracting TT coefficient cores, avoiding dense coefficient materialization.
+where $s(\alpha)$ counts the nonzero degrees in $\alpha$.
+
+- **First-order index** $S_j$ [2]: the sum of $E_\alpha$ over terms where only $\alpha_j$ is nonzero, divided by $V$.
+- **Total-order index** $S_{T_j}$ [3]: the sum of $E_\alpha$ over all terms with $\alpha_j>0$, divided by $V$.
+
+So $S_j \le S_{T_j}$, and the gap is the share of the variance from interactions that involve input $j$. `ChebyshevTT.SobolIndices()` computes the same quantities by contracting TT coefficient cores, avoiding dense coefficient materialization.
 
 ## ChebyshevTT.WithAutoOrder + Reorder
 
-TT rank depends on dimension order: inputs that interact should sit next to each other. `WithAutoOrder` builds your order, then moves one dimension at a time through every position and keeps the order with the smallest ranks (*sifting*, Rudell 1993). That search runs on the finished model and never calls your function. Finally it builds the best order it found.
+TT rank depends on dimension order: inputs that interact should sit next to each other. `WithAutoOrder` builds your order, then moves one dimension at a time through every position and keeps the order with the smallest ranks (*sifting* [4]). That search runs on the finished model and never calls your function. Finally it builds the best order it found.
 
 - **Accuracy comes first.** A build that met `tolerance` always beats one that did not. Ranks only decide between builds that both met it. If neither did, you get the one with the smaller residual, and `BuildWarning` is set.
 - **Cost.** Two full builds at most. If your order misses `tolerance`, there is also one with at
@@ -128,8 +143,7 @@ Binary algebra (`+`, `-`) between TTs requires matching `DimOrder`; call `Reorde
 
 ## References
 
-- Rudell, R. (1993). "Dynamic Variable Ordering for Ordered Binary Decision Diagrams." *ICCAD*, 42--47.
-- Sobol, I. M. (2001). "Global Sensitivity Indices for Nonlinear Mathematical Models and Their Monte Carlo Estimates." (first-order/main-effect index)
-- Homma, T. & Saltelli, A. (1996). "Importance Measures in Global Sensitivity Analysis of Nonlinear Models." *Reliability Engineering & System Safety* 52(1):1--17. (total-order/total-effect index)
-- Saltelli, A. et al. (2010). "Variance Based Sensitivity Analysis of Model Output." (efficient total-index estimator)
-- Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
+1. Pachón, R., Platte, R. B. & Trefethen, L. N. (2010). "Piecewise-Smooth Chebfuns." *IMA Journal of Numerical Analysis* 30(4):898--916.
+2. Sobol, I. M. (2001). "Global Sensitivity Indices for Nonlinear Mathematical Models and Their Monte Carlo Estimates." *Mathematics and Computers in Simulation* 55(1--3):271--280.
+3. Homma, T. & Saltelli, A. (1996). "Importance Measures in Global Sensitivity Analysis of Nonlinear Models." *Reliability Engineering & System Safety* 52(1):1--17.
+4. Rudell, R. (1993). "Dynamic Variable Ordering for Ordered Binary Decision Diagrams." *ICCAD*, 42--47.

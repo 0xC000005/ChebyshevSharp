@@ -8,54 +8,11 @@ title: Piecewise Chebyshev Interpolation (Splines)
 
 Chebyshev interpolation converges **exponentially** for smooth (analytic) functions -- this is the spectral advantage that makes the method so powerful. But when the target function has a **discontinuity** or a **kink**, this advantage disappears.
 
-**Jump discontinuities.** For a function $f$ with a jump discontinuity at $c \in (a, b)$, the Chebyshev interpolant converges only as $O(1/n)$ pointwise away from $c$ (Trefethen 2013, Ch. 9). Near $c$, oscillations persist regardless of how many nodes you add -- this is the classical **Gibbs phenomenon**.
+**Jump discontinuities.** For a function $f$ with a jump discontinuity at $c \in (a, b)$, the Chebyshev interpolant converges only as $O(1/n)$ pointwise away from $c$ [1, Ch. 9]. Near $c$, oscillations persist regardless of how many nodes you add -- this is the classical **Gibbs phenomenon**.
 
 **Kinks.** For a function that is continuous but whose derivative is discontinuous at $c$ -- for example $|x|$ at $x = 0$ or a call payoff $\max(S - K, 0)$ at $S = K$ -- the situation is better but still algebraic: the error falls only as $O(1/n)$ instead of exponentially. Doubling the nodes halves it: for $|x|$ on $[-1,1]$ the largest error is `0.0501` with 20 nodes, `0.0250` with 40 and `0.0125` with 80.
 
 In quantitative finance this problem is ubiquitous: option payoffs have kinks at strike prices, barrier levels, and exercise boundaries. Applying global Chebyshev interpolation to such functions wastes nodes fighting the Gibbs oscillations instead of refining the smooth parts of the function.
-
-## Why Piecewise Chebyshev Restores Spectral Convergence
-
-The key to understanding why piecewise interpolation helps lies in the **Bernstein ellipse theorem** (Trefethen 2013, Ch. 8).
-
-### The Bernstein ellipse
-
-For a function $f$ analytic in the interior of the **Bernstein ellipse** $\mathcal{E}_\rho$ -- the ellipse in the complex plane with foci at $\pm 1$ and semi-axis sum $\rho > 1$ -- the Chebyshev interpolation error on $[-1, 1]$ with $n$ nodes satisfies:
-
-$$
-\| f - p_n \|_\infty \leq \frac{2 M}{\rho^n (\rho - 1)}
-$$
-
-where $M = \max_{z \in \mathcal{E}_\rho} |f(z)|$. The rate $\rho^{-n}$ is **exponential** in $n$ -- this is spectral convergence.
-
-### How kinks destroy analyticity
-
-A function with a kink at $c$ is **not analytic** at $c$. The Bernstein ellipse cannot extend past the singularity: it collapses to the real interval near $c$, forcing $\rho \to 1$ and reducing convergence to algebraic.
-
-### How splitting restores it
-
-By placing a **knot** at $c$ and interpolating each sub-interval separately, each piece sees a **smooth** function:
-
-- $|x|$ restricted to $[-1, 0]$ is just $-x$, which is entire (analytic everywhere in $\mathbb{C}$).
-- $|x|$ restricted to $[0, 1]$ is just $x$, also entire.
-
-Each piece has a large Bernstein ellipse parameter $\rho_k \gg 1$, and the error on piece $k$ with $n$ Chebyshev nodes is:
-
-$$
-E_k \leq \frac{2 M_k}{\rho_k^n (\rho_k - 1)}
-$$
-
-where $M_k = \max_{z \in \mathcal{E}_{\rho_k}} |f(z)|$ on that piece's Bernstein ellipse. Because pieces cover disjoint sub-domains, the actual spline error is the maximum of the actual piece errors, and the per-piece bounds give:
-
-$$
-\| f - \mathcal{S}_n f \|_\infty \leq \max_k \, E_k
-$$
-
-This is exponential in $n$ -- **spectral convergence is restored**.
-
-> **Book reference:** The Chebyshev spline technique is described in Section
-> 3.8 of Ruiz & Zeron (2022), including option-pricing examples where splitting
-> at payoff kinks reduces the number of nodes needed for a target accuracy.
 
 ## Quick Start
 
@@ -93,9 +50,47 @@ Console.WriteLine(spline);
 ```
 
 This spline uses two pieces of shape `15 x 15`, so it evaluates the function at
-`2 * 15 * 15 = 450` points. A global `ChebyshevApproximation` with `N` nodes per
-dimension evaluates `N * N` points on this two-dimensional domain; if the strike
-kink forces `N` upward, the dense global grid becomes expensive quickly.
+`2 * 15 * 15 = 450` points. Its largest error is about `1E-14`. A single
+`ChebyshevApproximation` of shape `21 x 21`, with 441 points, is off by up to
+`0.28` near the strike.
+
+## Why Piecewise Chebyshev Restores Spectral Convergence
+
+The key to understanding why piecewise interpolation helps lies in the **Bernstein ellipse theorem** [1, Ch. 8].
+
+### The Bernstein ellipse
+
+The **Bernstein ellipse** $\mathcal{E}_\rho$ is the ellipse in the complex plane with foci at $\pm 1$ and semi-axis sum $\rho > 1$. If $f$ is analytic on and inside it, the interpolation error on $[-1, 1]$ with $n$ nodes satisfies
+
+$$
+\| f - p \|_\infty \leq \frac{4 M \rho^{1-n}}{\rho - 1}
+\tag{1}
+$$
+
+where $M = \max_{z \in \mathcal{E}_\rho} |f(z)|$. The bound falls **exponentially** in $n$ -- this is spectral convergence.
+
+### How kinks destroy analyticity
+
+A function with a kink at $c$ is **not analytic** at $c$. Every Bernstein ellipse contains $c$, so bound (1) never applies and convergence is only algebraic.
+
+### How splitting restores it
+
+By placing a **knot** at $c$ and interpolating each sub-interval separately, each piece sees a **smooth** function:
+
+- $|x|$ restricted to $[-1, 0]$ is just $-x$, which is entire (analytic everywhere in $\mathbb{C}$).
+- $|x|$ restricted to $[0, 1]$ is just $x$, also entire.
+
+<figure>
+
+![Left: one polynomial through six nodes misses the corner of |x|. Right: two pieces with three nodes each follow it exactly.](../images/kink-light.svg)
+![Left: one polynomial through six nodes misses the corner of |x|. Right: two pieces with three nodes each follow it exactly.](../images/kink-dark.svg)
+
+<figcaption>Figure 1. The same six calls to |x|. One polynomial rounds off the corner; two pieces keep it.</figcaption>
+</figure>
+
+Scale each piece to $[-1, 1]$ and bound (1) holds on it, with that piece's own $M$ and $\rho$. The error of the spline is the largest piece error, so **spectral convergence is restored**.
+
+Ruiz and Zeron [2, Sec. 3.8] give option-pricing examples where splitting at payoff kinks reduces the nodes needed for a target accuracy.
 
 ## Choosing Knots
 
@@ -106,7 +101,7 @@ Place knots at the locations where the function is **non-smooth**:
 | Payoff kink | European call $\max(S - K, 0)$ | $S = K$ |
 | Barrier level | Knock-out option | $S = B$ |
 | Exercise boundary | American option price (if known) | $S = S^*(T)$ |
-| Absolute value | $\|x\|$ | $x = 0$ |
+| Absolute value | $\lvert x \rvert$ | $x = 0$ |
 
 **Guidelines:**
 
@@ -122,6 +117,16 @@ Place knots at the locations where the function is **non-smooth**:
   [American-option case study](american-option-dynamic-chebyshev.md) needs no knot:
   it interpolates the value of waiting, which is smooth, and applies the exercise
   `max` exactly. It splits the integral at the boundary instead.
+- **A strike that is also an input.** The kink of $\max(S-K, 0)$ then moves with $K$.
+  Model the payoff divided by $K$, with $S/K$ as an input and one knot at 1.
+
+<figure>
+
+![Left: with spot and strike as inputs, the kink is a diagonal line and a knot at 100 misses it. Right: with spot divided by strike as an input, the kink is a vertical line at 1.](../images/moving-kink-light.svg)
+![Left: with spot and strike as inputs, the kink is a diagonal line and a knot at 100 misses it. Right: with spot divided by strike as an input, the kink is a vertical line at 1.](../images/moving-kink-dark.svg)
+
+<figcaption>Figure 2. The kink of max(S − K, 0). Change the input and it stands still.</figcaption>
+</figure>
 
 ### Multiple knots in one dimension
 
@@ -271,7 +276,9 @@ double[] rootsAlongX = spline2d.Roots(
 );
 ```
 
-A root at a knot, found by both pieces, is reported once. Two roots on either side of a knot stay separate, however close they are, when the spline has the same sign on both sides of the knot. When the sign changes at the knot, roots within 1e-10 of the domain width count as the knot itself. If the left and right piece limits have opposite signs at a knot, `Roots()` reports the knot as a zero crossing even when neither individual piece has an interior root. This follows the piecewise rootfinding convention used by Chebfun for sign-changing jumps.
+A root at a knot, found by both pieces, is reported once. If the spline has the same sign on both sides of a knot, two roots close to it stay separate. If the sign changes there, roots within 1e-10 of the domain width count as the knot itself.
+
+A knot where the two pieces have opposite signs is reported as a zero crossing, even when neither side is zero. Chebfun uses the same convention [3].
 
 ### Minimization and Maximization
 
@@ -352,7 +359,7 @@ Fix one or more dimensions at specific values, reducing dimensionality:
 var spline1d = spline2d.Slice((1, 0.5));
 ```
 
-Slicing selects the piece containing the slice value along the sliced dimension, then performs barycentric interpolation within that piece. A slice exactly at an interior knot uses the right piece, matching value evaluation. Only pieces at the correct interval index survive; the rest are discarded.
+Slicing selects the piece containing the slice value along the sliced dimension, then performs barycentric interpolation [4] within that piece. A slice exactly at an interior knot uses the right piece, matching value evaluation. Only pieces at the correct interval index survive; the rest are discarded.
 
 ## Serialization
 
@@ -438,5 +445,5 @@ Do **not** use `ChebyshevSpline` when:
 
 1. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM. Chapters 8--9.
 2. Ruiz, I. & Zeron, M. (2022). *Machine Learning for Risk Calculations: A Practitioner's View.* Wiley Finance. Section 3.8.
-3. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501-517.
-4. Trefethen, L. N. (2009, revised 2019). "Rootfinding and Minima and Maxima." *Chebfun Guide*. https://www.chebfun.org/docs/guide/guide03.html
+3. Trefethen, L. N. (2009, revised 2019). "Rootfinding and Minima and Maxima." [*Chebfun Guide*, chapter 3](https://www.chebfun.org/docs/guide/guide03.html).
+4. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501-517.

@@ -7,14 +7,15 @@ ChebyshevSharp evaluates models with managed, vectorized arithmetic. It needs no
 `Eval` contracts an N-dimensional tensor one axis at a time until one number is left.
 
 - **Vectorized arithmetic.** Each contraction adds scaled rows of the tensor with [System.Numerics.Tensors](https://www.nuget.org/packages/System.Numerics.Tensors), starting with the first axis. Rows are processed in blocks that fit in the processor cache.
-- **Cheap derivatives.** A derivative changes the interpolation weights for its axis, not the whole tensor. A derivative therefore costs about the same as a value.
+- **Cheap derivatives.** A derivative changes the interpolation weights [1] for its axis, not the whole tensor. A derivative therefore costs about the same as a value.
 - **Reused buffers.** Intermediate tensors come from a shared pool. Large temporary arrays would trigger garbage collections that pause every thread.
 
 Models can be evaluated from several threads at once.
 
 ### Evaluation times
 
-Times for one evaluation on a Core i7-12700K with .NET 10 on Linux. "Before" is the earlier OpenBLAS code.
+Times for one evaluation on a Core i7-12700K with .NET 10 on Linux. "Before" is the OpenBLAS code,
+last released in 0.15.2. "Now" is the managed code that replaced it in 0.16.0.
 
 | Grid | Value: before → now | First derivative | Second derivative |
 |---|---:|---:|---:|
@@ -31,7 +32,7 @@ Values on some very large grids are slower than before. A 1,000 × 1,000 grid we
 
 ### FFT-based DCT-II
 
-Chebyshev coefficient extraction for `ErrorEstimate()` uses an O(n log n) DCT-II via FFT (MathNet.Numerics Fourier transform) for polynomial orders above 32. For small orders (n <= 32), a direct O(n^2) summation avoids the FFT setup overhead.
+Chebyshev coefficient extraction for `ErrorEstimate()` uses an O(n log n) DCT-II via FFT (MathNet.Numerics Fourier transform) for more than 32 nodes. For 32 or fewer, a direct O(n^2) summation avoids the FFT setup overhead.
 
 ## ChebyshevSpline Performance
 
@@ -65,7 +66,7 @@ Evaluation involves summing the contributions of each slide (one `Eval` per grou
 
 ## ChebyshevTT Performance
 
-`ChebyshevTT` uses TT-Cross to target about $O(d \cdot n \cdot r^2)$ function evaluations for bounded-rank tensors instead of the full $n^d$ grid. Evaluation contracts Chebyshev polynomial basis vectors against the TT coefficient cores with cost proportional to $\sum_k r_{k-1} n_k r_k$ per point.
+`ChebyshevTT` uses TT-Cross to target about $O(d \cdot n \cdot r^2)$ function evaluations for bounded-rank tensors instead of the full $n^d$ grid. Evaluation contracts Chebyshev polynomial basis vectors against the TT coefficient cores [2] with cost proportional to $\sum_k r_{k-1} n_k r_k$ per point.
 
 **Build cost comparison** (5D, 11 nodes per dim, bounded rank):
 - Full tensor (`ChebyshevApproximation`): 161,051 evaluations
@@ -86,5 +87,4 @@ target hardware when TT evaluation sits in a Monte Carlo or calibration loop.
 ## References
 
 1. Berrut, J.-P. & Trefethen, L. N. (2004). "Barycentric Lagrange Interpolation." *SIAM Review* 46(3):501-517.
-2. Trefethen, L. N. (2013). *Approximation Theory and Approximation Practice.* SIAM.
-3. Oseledets, I. V. (2011). "Tensor-Train Decomposition." *SIAM Journal on Scientific Computing* 33(5):2295--2317.
+2. Oseledets, I. V. (2011). "Tensor-Train Decomposition." *SIAM Journal on Scientific Computing* 33(5):2295--2317.

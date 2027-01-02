@@ -2,3 +2,17 @@
   overflow-x: auto;
   overflow-y: hidden;
 }
+figure {
+  margin: 1.5rem auto;
+  text-align: center;
+}
+figcaption {
+  max-width: 36rem;
+  margin: 0.5rem auto 0;
+  font-size: 0.9rem;
+  text-wrap: balance;
+}
+html:not([data-bs-theme=dark]) img[src$="-dark.svg"],
+html[data-bs-theme=dark] img[src$="-light.svg"] {
+  display: none;
+}

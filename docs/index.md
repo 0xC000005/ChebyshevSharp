@@ -40,8 +40,9 @@ price. The direct method in the example steps back through 252 days.
 The second argument of `Eval` says how many times to differentiate in each input. `KnockOutCall` is
 your pricer: it takes a `double[]` and returns a `double`. The full program is in
 [examples/QuickStart](https://github.com/0xC000005/ChebyshevSharp/blob/main/examples/QuickStart/Program.cs).
+It also checks the price at 100 random points.
 
-The errors are the largest over 200 random points and a grid that includes the edges of the domain,
+The errors in the table come from a larger check. They are the largest over 200 random points and a grid that includes the edges of the domain,
 against the direct price and its finite differences. Delta and Gamma are worst at the edges, so build
 on a slightly wider domain than you will query. The times are from one thread of an Intel Core i7-12700K,
 after .NET has warmed up.
@@ -74,5 +75,4 @@ It pays off when **all three** are true:
   risk. The Chebyshev model shows it.
 - **[Fixed-rate bond](docs/fixed-rate-bond-surrogate.md).** When *not* to use this library.
 
-These pages describe the development version. The [changelog](docs/changelog.md) lists what the
-latest release does not have yet.
+Coming from version 0.15? The [upgrade notes](docs/changelog.md#upgrading) say what to change.
