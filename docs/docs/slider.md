@@ -230,7 +230,7 @@ The runnable [SliderPartitionValidation](examples.md#sliderpartitionvalidation) 
 compares a good pairwise partition with an intentionally weak singleton partition. Start
 from it when you adapt this check.
 
-### Multi-output evaluation
+### Several derivatives at one point
 
 Compute function value and derivatives at the same point:
 
