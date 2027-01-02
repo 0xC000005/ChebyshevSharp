@@ -52,6 +52,16 @@ how-to guides, and API reference.
   prices: 2.16 instead of 6.08 with order 8. The default is now 201 nodes.
 - The QLNet reference in that example works for small strikes. Its Gamma used a fixed step of 0.5.
 
+### Added
+
+- **Functions that take many points per call.** All four model classes, `AutoKnots`,
+  `WithSpecialPoints` and `WithAutoOrder` also accept a `Func<double[,], double[]>`, with one point
+  per row. This lets a tensor train use several threads, a GPU or a batch pricer. See
+  [Take many points per call](parallel-build.md#take-many-points-per-call). Existing functions work
+  as before, but a lambda that only throws, or a plain `null`, may now need a cast to
+  `Func<double[], double>`.
+  A TT-SVD build now also holds its grid points in memory: 8 bytes per input for each point.
+
 ### Changed
 
 - **`ChebyshevTT.Reorder()` sets `BuildWarning`** when `maxRank` is too small to keep `tolerance` in

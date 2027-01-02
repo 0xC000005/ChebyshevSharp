@@ -312,7 +312,7 @@ public class TensorTrainCorrectnessTests
 
         var ex = Assert.Throws<OverflowException>(() => tt.Build(method: method));
         Assert.Contains(caller, ex.Message);
-        Assert.Contains("grid is too large", ex.Message);
+        Assert.Contains("exceeds long.MaxValue", ex.Message);
     }
 
     [Fact]
@@ -320,12 +320,12 @@ public class TensorTrainCorrectnessTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSharp.Internal.TensorTrainKernel.TtSvd(
-                _ => 0.0,
+                p => new double[p.GetLength(0)],
                 new[] { Array.Empty<double>() },
                 maxRank: 1,
                 tol: 1e-6));
 
-        Assert.Contains("Node counts must be positive", ex.Message);
+        Assert.Contains("dimensions must be positive", ex.Message);
     }
 
     [Fact]
@@ -333,7 +333,7 @@ public class TensorTrainCorrectnessTests
     {
         var ex = Assert.Throws<ArgumentException>(() =>
             ChebyshevSharp.Internal.TensorTrainKernel.TtCross(
-                _ => 0.0,
+                p => new double[p.GetLength(0)],
                 new[] { Array.Empty<double>(), new[] { 0.0 } },
                 maxRank: 1,
                 tol: 1e-6,

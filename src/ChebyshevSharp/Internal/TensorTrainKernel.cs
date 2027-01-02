@@ -252,7 +252,7 @@ internal static class TensorTrainKernel
     /// Returns value cores (not coefficient cores) and the number of unique function evaluations.
     /// </summary>
     internal static (TtCore[] Cores, int TotalEvals, CrossDiagnostics Diagnostics) TtCross(
-        Func<double[], double> func,
+        Func<double[,], double[]> func,
         double[][] grids,
         int maxRank,
         double tol,
@@ -270,21 +270,53 @@ internal static class TensorTrainKernel
                 throw new ArgumentException("Node counts must be positive.", nameof(grids));
         }
 
-        var cache = new Dictionary<TupleKey, double>();
+        // Every value so far, and where to find the value of a grid index.
+        var sampled = new List<double>();
+        var cache = new Dictionary<TupleKey, int>();
 
-        double EvalFunc(int[] gridIndices)
+        // Grid indices of every left row, node and right row, in that order. The array is reused.
+        IEnumerable<int[]> Cross(int[,] left, int[,] right)
         {
-            var key = new TupleKey(gridIndices);
+            int k = left.GetLength(1);
+            var index = new int[d];
+            for (int a = 0; a < left.GetLength(0); a++)
+                for (int i = 0; i < n[k]; i++)
+                    for (int b = 0; b < right.GetLength(0); b++)
+                    {
+                        for (int dd = 0; dd < k; dd++) index[dd] = left[a, dd];
+                        index[k] = i;
+                        for (int dd = k + 1; dd < d; dd++) index[dd] = right[b, dd - k - 1];
+                        yield return index;
+                    }
+        }
 
-            if (!cache.TryGetValue(key, out double val))
+        // Values at grid indices. One call gets all the points that are not in the cache yet.
+        double[] Sample(IEnumerable<int[]> indices)
+        {
+            var positions = new List<int>();
+            var missing = new List<TupleKey>();
+            foreach (var index in indices)
             {
-                double[] point = new double[d];
-                for (int dim = 0; dim < d; dim++)
-                    point[dim] = grids[dim][gridIndices[dim]];
-                val = func(point);
-                cache[key] = val;
+                var key = new TupleKey(index);
+                if (!cache.TryGetValue(key, out int position))
+                {
+                    position = cache.Count;
+                    cache.Add(key, position);
+                    missing.Add(key);
+                }
+                positions.Add(position);
             }
-            return val;
+            if (missing.Count > 0)
+            {
+                double[,] points = SampledFunction.NewPoints(missing.Count, d);
+                for (int row = 0; row < missing.Count; row++)
+                {
+                    int[] index = missing[row].Values;
+                    for (int dim = 0; dim < d; dim++) points[row, dim] = grids[dim][index[dim]];
+                }
+                sampled.AddRange(func(points));
+            }
+            return positions.Select(position => sampled[position]).ToArray();
         }
 
         double EvalTt(TtCore[] cores, int[] gridIndices)
@@ -392,9 +424,8 @@ internal static class TensorTrainKernel
         {
             double refNorm = 0, errNorm = 0, largest = -1;
             worst = [];
-            foreach (var point in points)
+            foreach (var (point, exact) in points.Zip(Sample(points)))
             {
-                double exact = EvalFunc(point);
                 double diff = Math.Abs(EvalTt(candidate, point) - exact);
                 refNorm = double.Hypot(refNorm, exact);
                 errNorm = double.Hypot(errNorm, diff);
@@ -467,21 +498,8 @@ internal static class TensorTrainKernel
                 int cap = rankCaps[k + 1];
                 int leftRows = TensorShape.Length([rl, nk], nameof(TtCross));
 
-                // Build cross matrix C of shape (rl * nk, rr)
-                double[,] C = new double[leftRows, rr];
-                int[] idxBuf = new int[d];
-                for (int a = 0; a < rl; a++)
-                    for (int i = 0; i < nk; i++)
-                        for (int b = 0; b < rr; b++)
-                        {
-                            // Compose index: left[a] + [i] + right[b]
-                            for (int dd = 0; dd < k; dd++) idxBuf[dd] = left[a, dd];
-                            idxBuf[k] = i;
-                            for (int dd = 0; dd < d - k - 1; dd++) idxBuf[k + 1 + dd] = right[b, dd];
-                            C[a * nk + i, b] = EvalFunc(idxBuf);
-                        }
-
-                var (pivots, cHat) = CrossStep(DenseMatrix.OfArray(C), cap, rankCutoff);
+                var cross = Matrix<double>.Build.DenseOfRowMajor(leftRows, rr, Sample(Cross(left, right)));
+                var (pivots, cHat) = CrossStep(cross, cap, rankCutoff);
                 int rank = pivots.Length;
 
                 // Reshape to 3D core (rl, nk, rank)
@@ -508,22 +526,8 @@ internal static class TensorTrainKernel
             }
 
             // Last core (from L→R)
-            {
-                int k = d - 1;
-                var left = J_left[k];
-                int rl = left.GetLength(0);
-                int nk = n[k];
-                var lastCore = new TtCore(rl, nk, 1);
-                int[] idxBuf = new int[d];
-                for (int a = 0; a < rl; a++)
-                    for (int i = 0; i < nk; i++)
-                    {
-                        for (int dd = 0; dd < k; dd++) idxBuf[dd] = left[a, dd];
-                        idxBuf[k] = i;
-                        lastCore[a, i, 0] = EvalFunc(idxBuf);
-                    }
-                cores[d - 1] = lastCore;
-            }
+            var lastLeft = J_left[d - 1];
+            cores[d - 1] = new TtCore(lastLeft.GetLength(0), n[d - 1], 1, Sample(Cross(lastLeft, J_right[d - 1])));
 
             // Half-sweep convergence check
             double relErrorLR = CheckError(cores, selection, out _);
@@ -547,20 +551,9 @@ internal static class TensorTrainKernel
                 int cap = rankCaps[k];
                 int rightCols = TensorShape.Length([nk, rr], nameof(TtCross));
 
-                // Build cross matrix C of shape (rl, nk * rr)
-                double[,] C = new double[rl, rightCols];
-                int[] idxBuf = new int[d];
-                for (int a = 0; a < rl; a++)
-                    for (int i = 0; i < nk; i++)
-                        for (int b = 0; b < rr; b++)
-                        {
-                            for (int dd = 0; dd < k; dd++) idxBuf[dd] = left[a, dd];
-                            idxBuf[k] = i;
-                            for (int dd = 0; dd < d - k - 1; dd++) idxBuf[k + 1 + dd] = right[b, dd];
-                            C[a, i * rr + b] = EvalFunc(idxBuf);
-                        }
-
-                var (pivots, cHatT) = CrossStep(DenseMatrix.OfArray(C).Transpose(), cap, rankCutoff);
+                // The row-major cross of shape (rl, nk * rr) is its own transpose in column-major order.
+                var cross = new DenseMatrix(rightCols, rl, Sample(Cross(left, right)));
+                var (pivots, cHatT) = CrossStep(cross, cap, rankCutoff);
                 int rank = pivots.Length;
 
                 // cores[k] = cHatT^T reshaped to (rank, nk, rr)
@@ -596,22 +589,8 @@ internal static class TensorTrainKernel
             }
 
             // First core (from R→L)
-            {
-                var right = J_right[0];
-                int rr = right.GetLength(0);
-                int nk = n[0];
-                var firstCore = new TtCore(1, nk, rr);
-                int[] idxBuf = new int[d];
-                for (int i = 0; i < nk; i++)
-                    for (int b = 0; b < rr; b++)
-                    {
-                        idxBuf[0] = i;
-                        for (int dd = 0; dd < right.GetLength(1); dd++)
-                            idxBuf[1 + dd] = right[b, dd];
-                        firstCore[0, i, b] = EvalFunc(idxBuf);
-                    }
-                cores[0] = firstCore;
-            }
+            var firstRight = J_right[0];
+            cores[0] = new TtCore(1, n[0], firstRight.GetLength(0), Sample(Cross(J_left[0], firstRight)));
 
             // Full convergence check after R→L
             double relError = CheckError(cores, selection, out _);
@@ -689,27 +668,6 @@ internal static class TensorTrainKernel
         return product;
     }
 
-    private static long FullGridSizeAsLong(int[] nNodes, string caller)
-    {
-        long total = 1;
-        for (int i = 0; i < nNodes.Length; i++)
-        {
-            if (nNodes[i] <= 0)
-                throw new ArgumentException("Node counts must be positive.", nameof(nNodes));
-            if (total > long.MaxValue / nNodes[i])
-                throw new OverflowException(
-                    $"{caller} requires materializing the full Chebyshev grid, but the grid is too large. " +
-                    "Use TT-Cross for high-dimensional sparse builds.");
-            total *= nNodes[i];
-        }
-
-        if (total > int.MaxValue)
-            throw new OverflowException(
-                $"{caller} requires materializing {total:N0} full Chebyshev grid points, exceeding int.MaxValue. " +
-                "Use TT-Cross for high-dimensional sparse builds.");
-        return total;
-    }
-
     // ------------------------------------------------------------------
     // TT-SVD — full tensor evaluation then sequential SVD decomposition
     // ------------------------------------------------------------------
@@ -720,7 +678,7 @@ internal static class TensorTrainKernel
     /// Only feasible for moderate dimensions (d ≤ 6).
     /// </summary>
     internal static (TtCore[] Cores, int TotalEvals, bool Capped) TtSvd(
-        Func<double[], double> func,
+        Func<double[,], double[]> func,
         double[][] grids,
         int maxRank,
         double tol)
@@ -729,34 +687,11 @@ internal static class TensorTrainKernel
         int[] n = new int[d];
         for (int i = 0; i < d; i++) n[i] = grids[i].Length;
 
-        long fullSize = FullGridSizeAsLong(n, "TT-SVD");
+        _ = TensorShape.Length(n, "TT-SVD");  // The error for a grid that is too large names the method.
+        double[] values = func(SampledFunction.GridPoints(grids));
+        var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(values, n, maxRank, tol);
 
-        // Build full tensor as flat array (row-major, dimensions ordered 0..d-1)
-        double[] T = new double[fullSize];
-        int[] idx = new int[d];
-        double[] point = new double[d];
-        int totalEvals = 0;
-
-        for (long flat = 0; flat < fullSize; flat++)
-        {
-            // Compute multi-index from flat index
-            long rem = flat;
-            for (int dim = d - 1; dim >= 0; dim--)
-            {
-                idx[dim] = (int)(rem % n[dim]);
-                rem /= n[dim];
-            }
-
-            for (int dim = 0; dim < d; dim++)
-                point[dim] = grids[dim][idx[dim]];
-
-            T[flat] = func(point);
-            totalEvals++;
-        }
-
-        var (cores, capped) = TensorTrainExtrude.FromValuesTtSvd(T, n, maxRank, tol);
-
-        return (cores, totalEvals, capped);
+        return (cores, values.Length, capped);
     }
 
     // ------------------------------------------------------------------

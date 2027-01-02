@@ -15,7 +15,7 @@ namespace ChebyshevSharp;
 /// </summary>
 public class ChebyshevTT
 {
-    private readonly Func<double[], double>? _function;
+    private readonly SampledFunction? _function;
     private readonly int _numDimensions;
     private readonly double[][] _domain;
     private readonly int[] _nNodes;
@@ -124,15 +124,45 @@ public class ChebyshevTT
         int maxSweeps = 10,
         int maxDerivativeOrder = 2,
         IProgress<int>? progress = null)
+        : this(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, maxDerivativeOrder, progress)
     {
-        ArgumentNullException.ThrowIfNull(function);
+    }
+
+    /// <summary>
+    /// Create a new ChebyshevTT interpolant from a function that takes many points per call.
+    /// The function gets a matrix with one point per row and returns one value per row.
+    /// </summary>
+    /// <inheritdoc cref="ChebyshevTT(Func{double[], double}, double[][], int[], int, double, int, int, IProgress{int})" path="/param[@name!='function']"/>
+    public ChebyshevTT(
+        Func<double[,], double[]> function,
+        double[][] domain,
+        int[] nNodes,
+        int maxRank = 10,
+        double tolerance = 1e-6,
+        int maxSweeps = 10,
+        int maxDerivativeOrder = 2,
+        IProgress<int>? progress = null)
+        : this(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, maxDerivativeOrder, progress)
+    {
+    }
+
+    private ChebyshevTT(
+        SampledFunction source,
+        double[][] domain,
+        int[] nNodes,
+        int maxRank,
+        double tolerance,
+        int maxSweeps,
+        int maxDerivativeOrder,
+        IProgress<int>? progress)
+    {
         ValidateFixedGridArguments(domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
         ValidatePositiveInteger(maxSweeps, nameof(maxSweeps));
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
-        _function = function;
+        _function = source;
         _numDimensions = domain.Length;
         _domain = CloneDomain(domain);
         _nNodes = (int[])nNodes.Clone();
@@ -238,19 +268,31 @@ public class ChebyshevTT
         // Step 2: Build value cores
         TensorTrainKernel.TtCore[] valueCores;
         int nEvals;
-        Func<double[], double> finiteFunction = point => ParallelBuild.FiniteValue(function, point);
+
+        // Cores are in storage order, and the function takes the caller's order.
+        // Each row is reordered in place, because the kernel does not read its points again.
+        double[] Sample(double[,] points)
+        {
+            var stored = new double[_numDimensions];
+            for (int row = 0; row < points.GetLength(0); row++)
+            {
+                for (int k = 0; k < stored.Length; k++) stored[k] = points[row, k];
+                for (int k = 0; k < stored.Length; k++) points[row, _dimOrder[k]] = stored[k];
+            }
+            return function.Evaluate(points, null);
+        }
 
         if (method == "cross")
         {
             (valueCores, nEvals, diagnostics) = TensorTrainKernel.TtCross(
-                finiteFunction, grids, _maxRank, _tolerance, _maxSweeps, seed, _progress);
+                Sample, grids, _maxRank, _tolerance, _maxSweeps, seed, _progress);
             if (diagnostics.StopReason != "tolerance")
                 warning = $"TT-Cross stopped ({diagnostics.StopReason}) without meeting tolerance {_tolerance:e2}.";
         }
         else
         {
             (valueCores, nEvals, bool capped) = TensorTrainKernel.TtSvd(
-                finiteFunction, grids, _maxRank, _tolerance);
+                Sample, grids, _maxRank, _tolerance);
             if (capped) warning = CapWarning("TT-SVD", _maxRank, _tolerance);
         }
 
@@ -295,7 +337,7 @@ public class ChebyshevTT
         return (int)total;
     }
 
-    private Func<double[], double> GetRequiredFunction(string caller)
+    private SampledFunction GetRequiredFunction(string caller)
     {
         if (_function == null)
         {
@@ -1689,9 +1731,38 @@ public class ChebyshevTT
         int maxSweeps = 10,
         int nTrials = 5,
         int? seed = 0,
-        IProgress<int>? progress = null)
+        IProgress<int>? progress = null) =>
+        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress);
+
+    /// <summary>
+    /// Build a TT from a function that takes many points per call, looking for a dimension order
+    /// that needs smaller ranks.
+    /// The function gets a matrix with one point per row and returns one value per row.
+    /// </summary>
+    /// <inheritdoc cref="WithAutoOrder(Func{double[], double}, double[][], int[], int, double, int, int, int?, IProgress{int})" path="/param[@name!='function'] | /returns | /remarks"/>
+    public static ChebyshevTT WithAutoOrder(
+        Func<double[,], double[]> function,
+        double[][] domain,
+        int[] nNodes,
+        int maxRank = 10,
+        double tolerance = 1e-6,
+        int maxSweeps = 10,
+        int nTrials = 5,
+        int? seed = 0,
+        IProgress<int>? progress = null) =>
+        WithAutoOrder(new SampledFunction(function), domain, nNodes, maxRank, tolerance, maxSweeps, nTrials, seed, progress);
+
+    private static ChebyshevTT WithAutoOrder(
+        SampledFunction source,
+        double[][] domain,
+        int[] nNodes,
+        int maxRank,
+        double tolerance,
+        int maxSweeps,
+        int nTrials,
+        int? seed,
+        IProgress<int>? progress)
     {
-        ArgumentNullException.ThrowIfNull(function);
         ValidateFixedGridArguments(domain, nNodes);
         ValidatePositiveRank(maxRank, nameof(maxRank));
         ValidatePositiveFiniteTolerance(tolerance, nameof(tolerance));
@@ -1703,19 +1774,11 @@ public class ChebyshevTT
         var total = RunningTotal.Of(progress);
         ChebyshevTT BuildWith(int[] order, int[] counts, int rank)
         {
-            // The build passes points in the new order. Map them back to the caller's.
-            double Permuted(double[] point)
-            {
-                var original = new double[domain.Length];
-                for (int k = 0; k < domain.Length; k++) original[order[k]] = point[k];
-                return function(original);
-            }
-            var tt = new ChebyshevTT(Permuted,
+            var tt = new ChebyshevTT(source,
                 order.Select(d => domain[d]).ToArray(), order.Select(d => counts[d]).ToArray(),
-                maxRank: rank, tolerance: tolerance, maxSweeps: maxSweeps,
-                progress: total);
+                rank, tolerance, maxSweeps, maxDerivativeOrder: 2, total)
+            { _dimOrder = (int[])order.Clone() };
             tt.Build(seed: seed);
-            tt._dimOrder = (int[])order.Clone();
             calls += tt._totalBuildEvals;
             return tt;
         }

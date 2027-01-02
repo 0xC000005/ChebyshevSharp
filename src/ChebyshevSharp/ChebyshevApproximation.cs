@@ -20,10 +20,13 @@ public class ChebyshevApproximation
     private double[][,]? _diffMatrices;
 
     /// <summary>
-    /// Function used by <see cref="Build"/>. Null for objects restored from saved
-    /// numerical state or created by value-based/transformation APIs.
+    /// Function of one point used by <see cref="Build"/>. Null if the function takes many points
+    /// per call, and for objects restored from saved numerical state or created by
+    /// value-based/transformation APIs.
     /// </summary>
-    public Func<double[], double>? Function { get; internal set; }
+    public Func<double[], double>? Function => Source?.Pointwise;
+
+    internal SampledFunction? Source { get; private set; }
 
     /// <summary>Number of input dimensions.</summary>
     public int NumDimensions { get; internal set; }
@@ -136,7 +139,6 @@ public class ChebyshevApproximation
     private double? _cachedErrorEstimate;
 
     private string _constructorType = "function";
-    private int? _nWorkers;
     private IProgress<int>? _progress;
     private double[]? _evaluationPointsCache;
     private readonly Dictionary<Internal.TupleKey, int> _derivativeIdRegistry = new();
@@ -170,17 +172,42 @@ public class ChebyshevApproximation
         bool deferBuild = false,
         int? nWorkers = null,
         IProgress<int>? progress = null)
+        : this(new SampledFunction(function, nWorkers), domain, nNodes, maxDerivativeOrder, deferBuild, progress)
     {
-        ArgumentNullException.ThrowIfNull(function);
+    }
+
+    /// <summary>
+    /// Create a new ChebyshevApproximation from a function that takes many points per call.
+    /// The function gets a matrix with one point per row and returns one value per row.
+    /// </summary>
+    /// <inheritdoc cref="ChebyshevApproximation(Func{double[], double}, double[][], int[], int, bool, int?, IProgress{int})" path="/param[@name!='function' and @name!='nWorkers']"/>
+    public ChebyshevApproximation(
+        Func<double[,], double[]> function,
+        double[][] domain,
+        int[] nNodes,
+        int maxDerivativeOrder = 2,
+        bool deferBuild = false,
+        IProgress<int>? progress = null)
+        : this(new SampledFunction(function), domain, nNodes, maxDerivativeOrder, deferBuild, progress)
+    {
+    }
+
+    internal ChebyshevApproximation(
+        SampledFunction source,
+        double[][] domain,
+        int[] nNodes,
+        int maxDerivativeOrder,
+        bool deferBuild,
+        IProgress<int>? progress)
+    {
         ValidateFixedGridArguments(nameof(ChebyshevApproximation), domain, nNodes);
         ArgumentOutOfRangeException.ThrowIfNegative(maxDerivativeOrder);
 
-        Function = function;
+        Source = source;
         NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         _nNodes = (int[])nNodes.Clone();
         MaxDerivativeOrder = maxDerivativeOrder;
-        _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
         if (!deferBuild) EnsureGridNodes();
@@ -224,8 +251,37 @@ public class ChebyshevApproximation
         int maxDerivativeOrder = 2,
         int? nWorkers = null,
         IProgress<int>? progress = null)
+        : this(new SampledFunction(function, nWorkers), domain, nNodes, errorThreshold, maxN, maxDerivativeOrder, progress)
     {
-        ArgumentNullException.ThrowIfNull(function);
+    }
+
+    /// <summary>
+    /// Create a new ChebyshevApproximation with optional error-driven auto-N construction
+    /// from a function that takes many points per call.
+    /// The function gets a matrix with one point per row and returns one value per row.
+    /// </summary>
+    /// <inheritdoc cref="ChebyshevApproximation(Func{double[], double}, double[][], Nullable{int}[], double?, int, int, int?, IProgress{int})" path="/param[@name!='function' and @name!='nWorkers']"/>
+    public ChebyshevApproximation(
+        Func<double[,], double[]> function,
+        double[][] domain,
+        int?[]? nNodes = null,
+        double? errorThreshold = null,
+        int maxN = 64,
+        int maxDerivativeOrder = 2,
+        IProgress<int>? progress = null)
+        : this(new SampledFunction(function), domain, nNodes, errorThreshold, maxN, maxDerivativeOrder, progress)
+    {
+    }
+
+    internal ChebyshevApproximation(
+        SampledFunction source,
+        double[][] domain,
+        int?[]? nNodes,
+        double? errorThreshold,
+        int maxN,
+        int maxDerivativeOrder,
+        IProgress<int>? progress)
+    {
         if (maxN < 3)
             throw new ArgumentException(
                 $"maxN must be at least 3 (the initial N of the doubling loop), got maxN={maxN}. " +
@@ -257,14 +313,13 @@ public class ChebyshevApproximation
                     "Null entries in nNodes require errorThreshold to be set (auto-N mode).");
         }
 
-        Function = function;
+        Source = source;
         NumDimensions = domain.Length;
         _domain = domain.Select(d => (double[])d.Clone()).ToArray();
         ErrorThreshold = errorThreshold;
         MaxN = maxN;
         MaxDerivativeOrder = maxDerivativeOrder;
         OriginalNNodes = (int?[])resolved.Clone();
-        _nWorkers = Internal.ParallelBuild.NormalizeNWorkers(nWorkers);
         _progress = progress;
 
         // If all entries are non-null, populate resolved node counts immediately.
@@ -289,11 +344,11 @@ public class ChebyshevApproximation
     /// dimension was constructed with a null entry in nNodes (auto-N), otherwise
     /// builds on the resolved fixed grid.
     /// </summary>
-    /// <exception cref="InvalidOperationException">If this object has no callable <see cref="Function"/>.</exception>
+    /// <exception cref="InvalidOperationException">If this object has no function.</exception>
     /// <exception cref="ArgumentException">If the function returns NaN or Infinity at a grid point.</exception>
     public void Build()
     {
-        if (Function == null)
+        if (Source == null)
             throw new InvalidOperationException(
                 "Cannot build: no function assigned. " +
                 "This object holds loaded or supplied values.");
@@ -313,13 +368,13 @@ public class ChebyshevApproximation
     private ChebyshevApproximation CreateAdaptiveBuildCandidate()
     {
         return new ChebyshevApproximation(
-            Function!,
+            Source!,
             _domain,
-            nNodes: OriginalNNodes,
-            errorThreshold: ErrorThreshold,
-            maxN: MaxN,
-            maxDerivativeOrder: MaxDerivativeOrder,
-            nWorkers: _nWorkers);
+            OriginalNNodes,
+            ErrorThreshold,
+            MaxN,
+            MaxDerivativeOrder,
+            progress: null);
     }
 
     private void CommitAdaptiveBuildState(ChebyshevApproximation candidate)
@@ -348,7 +403,7 @@ public class ChebyshevApproximation
 
         var sw = Stopwatch.StartNew();
 
-        var tensorValues = sampled ?? SampleFixedGrid(total, progress);
+        var tensorValues = sampled ?? Source!.Evaluate(SampledFunction.GridPoints(_nodeArrays), progress);
 
         StoreValues(tensorValues);
         NEvaluations = sampled == null ? total : 0;
@@ -369,31 +424,6 @@ public class ChebyshevApproximation
         _weights = weights;
         _diffMatrices = diffMatrices;
         _cachedErrorEstimate = null;
-    }
-
-    internal double[] EvaluateGrid(double[][] points, RunningTotal? progress) =>
-        Internal.ParallelBuild.EvaluateInParallel(Function!, points, _nWorkers, progress);
-
-    private double[] SampleFixedGrid(int total, RunningTotal? progress)
-    {
-        // Step 1: Materialize the full points array (C-order / ndindex), then
-        // evaluate sequentially or in parallel via ParallelBuild.
-        var points = new double[total][];
-        int[] indices = new int[NumDimensions];
-        for (int flat = 0; flat < total; flat++)
-        {
-            int rem = flat;
-            for (int d = NumDimensions - 1; d >= 0; d--)
-            {
-                indices[d] = rem % _nNodes[d];
-                rem /= _nNodes[d];
-            }
-            var pt = new double[NumDimensions];
-            for (int d = 0; d < NumDimensions; d++)
-                pt[d] = _nodeArrays[d][indices[d]];
-            points[flat] = pt;
-        }
-        return EvaluateGrid(points, progress);
     }
 
     /// <summary>Evaluate the interpolant at a point, without derivatives.</summary>
@@ -833,7 +863,6 @@ public class ChebyshevApproximation
 
         var obj = new ChebyshevApproximation
         {
-            Function = null,
             NumDimensions = numDimensions,
             _domain = domain.Select(d => (double[])d.Clone()).ToArray(),
             _nNodes = (int[])nNodes.Clone(),
@@ -855,7 +884,6 @@ public class ChebyshevApproximation
     {
         return new ChebyshevApproximation
         {
-            Function = null,
             NumDimensions = source.NumDimensions,
             _domain = source._domain.Select(d => (double[])d.Clone()).ToArray(),
             _nNodes = (int[])source._nNodes.Clone(),
@@ -915,7 +943,6 @@ public class ChebyshevApproximation
         int newNdim = NumDimensions + sorted.Length;
         var result = new ChebyshevApproximation
         {
-            Function = null,
             NumDimensions = newNdim,
             _domain = domain.ToArray(),
             _nNodes = nNodes.ToArray(),
@@ -973,7 +1000,6 @@ public class ChebyshevApproximation
         int newNdim = NumDimensions - sorted.Length;
         var result = new ChebyshevApproximation
         {
-            Function = null,
             NumDimensions = newNdim,
             _domain = domain.ToArray(),
             _nNodes = nNodes.ToArray(),
@@ -1053,7 +1079,6 @@ public class ChebyshevApproximation
         int newNdim = NumDimensions - ranges.Count;
         var result = new ChebyshevApproximation
         {
-            Function = null,
             NumDimensions = newNdim,
             _domain = domain.ToArray(),
             _nNodes = nNodes.ToArray(),
@@ -1406,7 +1431,7 @@ public class ChebyshevApproximation
         }
 
         StoreValues((double[])values.Clone());
-        Function = null;
+        Source = null;
         _evaluationPointsCache = null;
         _constructorType = "from_values";
     }
