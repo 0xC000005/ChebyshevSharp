@@ -2,15 +2,13 @@ namespace AmericanOptionDynamicChebyshev;
 
 public sealed record RegressionMonteCarloSettings(
     int PathCount = 10_000,
-    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
     int Seed = 12345);
 
 public sealed record RegressionMonteCarloResult(
     double Price,
     double StandardError,
     double ExercisedPathFraction,
-    int PathCount,
-    int ExerciseSteps);
+    int PathCount);
 
 public sealed class LongstaffSchwartzAmericanOptionPricer
 {
@@ -21,22 +19,22 @@ public sealed class LongstaffSchwartzAmericanOptionPricer
         Validate(request, settings);
 
         double maturityYears = (request.MaturityDate.Date - request.ValuationDate.Date).TotalDays / 365.0;
-        double dt = maturityYears / settings.ExerciseSteps;
+        double dt = maturityYears / request.ExerciseSteps;
         double drift = (request.RiskFreeRate - request.DividendYield - 0.5 * request.Volatility * request.Volatility) * dt;
         double diffusion = request.Volatility * Math.Sqrt(dt);
         double discountRate = request.RiskFreeRate * dt;
 
-        double[,] paths = SimulatePaths(request.Spot, drift, diffusion, settings);
+        double[,] paths = SimulatePaths(request, drift, diffusion, settings);
         var cashflows = new double[settings.PathCount];
         var cashflowStep = new int[settings.PathCount];
 
         for (int path = 0; path < settings.PathCount; path++)
         {
-            cashflows[path] = Payoff(request, paths[path, settings.ExerciseSteps]);
-            cashflowStep[path] = settings.ExerciseSteps;
+            cashflows[path] = Payoff(request, paths[path, request.ExerciseSteps]);
+            cashflowStep[path] = request.ExerciseSteps;
         }
 
-        for (int step = settings.ExerciseSteps - 1; step >= 1; step--)
+        for (int step = request.ExerciseSteps - 1; step >= 1; step--)
         {
             double[] coefficients = RegressContinuation(request, paths, cashflows, cashflowStep, step, discountRate);
 
@@ -62,7 +60,7 @@ public sealed class LongstaffSchwartzAmericanOptionPricer
         for (int path = 0; path < settings.PathCount; path++)
         {
             presentValues[path] = cashflows[path] * Math.Exp(-discountRate * cashflowStep[path]);
-            if (cashflowStep[path] < settings.ExerciseSteps)
+            if (cashflowStep[path] < request.ExerciseSteps)
             {
                 earlyExerciseCount++;
             }
@@ -77,23 +75,22 @@ public sealed class LongstaffSchwartzAmericanOptionPricer
             Price: Math.Max(Payoff(request, request.Spot), mean),
             StandardError: Math.Sqrt(variance / settings.PathCount),
             ExercisedPathFraction: earlyExerciseCount / (double)settings.PathCount,
-            PathCount: settings.PathCount,
-            ExerciseSteps: settings.ExerciseSteps);
+            PathCount: settings.PathCount);
     }
 
     private static double[,] SimulatePaths(
-        double spot,
+        AmericanOptionRequest request,
         double drift,
         double diffusion,
         RegressionMonteCarloSettings settings)
     {
         var rng = new NormalRandom(settings.Seed);
-        var paths = new double[settings.PathCount, settings.ExerciseSteps + 1];
+        var paths = new double[settings.PathCount, request.ExerciseSteps + 1];
 
         for (int path = 0; path < settings.PathCount; path++)
         {
-            paths[path, 0] = spot;
-            for (int step = 1; step <= settings.ExerciseSteps; step++)
+            paths[path, 0] = request.Spot;
+            for (int step = 1; step <= request.ExerciseSteps; step++)
             {
                 paths[path, step] = paths[path, step - 1] * Math.Exp(drift + diffusion * rng.Next());
             }
@@ -229,9 +226,9 @@ public sealed class LongstaffSchwartzAmericanOptionPricer
             throw new ArgumentOutOfRangeException(nameof(settings), "Path count must be positive.");
         }
 
-        if (settings.ExerciseSteps <= 0)
+        if (request.ExerciseSteps <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(settings), "Exercise steps must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(request), "Exercise steps must be positive.");
         }
     }
 

@@ -42,6 +42,7 @@ public static class Program
         {
             Console.WriteLine();
             PrintCaseAssessment(request, referencePricer, model);
+            PrintCallCheck(referencePricer);
         }
 
         if (args.Contains("--boundary-diagnostics", StringComparer.OrdinalIgnoreCase))
@@ -91,6 +92,22 @@ public static class Program
             spot => Bumped(spot, s => lspi.Price(request with { Spot = s }, PolicyIterationSettings).Price));
     }
 
+    private static void PrintCallCheck(QlNetAmericanOptionReferencePricer referencePricer)
+    {
+        AmericanOptionRequest call = AmericanOptionScenarios.StandardCall(dividendYield: 0.0);
+        DynamicChebyshevAmericanOptionModel model =
+            new DynamicChebyshevAmericanOptionPricer().Build(call, new DynamicChebyshevSettings());
+
+        Console.WriteLine("Call without dividends against the exact European call");
+        Console.WriteLine("Spot | European | Dynamic Chebyshev | error");
+        foreach (double spot in new[] { 40.0, 70.0, 100.0, 150.0, 200.0, 250.0 })
+        {
+            double exact = referencePricer.Price(call with { Spot = spot }).EuropeanPrice;
+            double price = model.Evaluate(spot).Price;
+            Console.WriteLine($"{spot:F0} | {exact:F5} | {price:F5} | {price - exact:F6}");
+        }
+    }
+
     private static void PrintCases(
         string method,
         double[] spots,
@@ -138,7 +155,7 @@ public static class Program
 
         Console.WriteLine();
         Console.WriteLine("Nodes | Build s | boundary | price(82) | gamma(82) | price(100) | gamma(100)");
-        foreach (int nodes in new[] { 41, 81, 121, 161, 241 })
+        foreach (int nodes in new[] { 41, 81, 121, 161, 201 })
         {
             DynamicChebyshevAmericanOptionModel refined = new DynamicChebyshevAmericanOptionPricer().Build(
                 request, new DynamicChebyshevSettings(SpotNodeCount: nodes));

@@ -10,10 +10,9 @@ public sealed class AmericanOptionLspiTests
     [Fact]
     public void Lspi_price_is_reproducible_for_fixed_seed()
     {
-        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut();
+        AmericanOptionRequest request = AmericanOptionScenarios.StandardPut() with { ExerciseSteps = 40 };
         var settings = new LspiSettings(
             PathCount: 4_000,
-            ExerciseSteps: 40,
             Seed: 24680);
         var pricer = new LspiAmericanOptionPricer();
 
@@ -45,7 +44,6 @@ public sealed class AmericanOptionLspiTests
         Assert.True(result.PolicyIterations > 0);
         Assert.Equal(7, result.FeatureCount);
         Assert.Equal(settings.PathCount, result.PathCount);
-        Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
     }
 
     [Fact]
@@ -54,20 +52,19 @@ public sealed class AmericanOptionLspiTests
         var pricer = new LspiAmericanOptionPricer();
         var settings = new LspiSettings(
             PathCount: 1,
-            ExerciseSteps: 3,
             Seed: 27182,
             MaxPolicyIterations: 2);
         AmericanOptionRequest call = AmericanOptionScenarios.StandardCall(
             spot: 110.0,
             strike: 100.0,
-            volatility: 0.0);
+            volatility: 0.0) with
+        { ExerciseSteps = 3 };
 
         LspiResult result = pricer.Price(call, settings);
 
         Assert.True(double.IsFinite(result.Price));
         Assert.True(double.IsFinite(result.StandardError));
         Assert.Equal(settings.PathCount, result.PathCount);
-        Assert.Equal(settings.ExerciseSteps, result.ExerciseSteps);
     }
 
     [Fact]
@@ -81,7 +78,7 @@ public sealed class AmericanOptionLspiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request, new LspiSettings(PathCount: 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            pricer.Price(request, new LspiSettings(ExerciseSteps: 0)));
+            pricer.Price(request with { ExerciseSteps = 0 }, new LspiSettings()));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             pricer.Price(request, new LspiSettings(MaxPolicyIterations: 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() =>

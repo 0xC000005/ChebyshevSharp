@@ -35,7 +35,8 @@ For a reusable recipe, see
 | Life | `2026-05-15` to `2027-05-15` |
 | Exercise dates | today, then every five days (73 dates) |
 
-Every method on this page prices this contract. A computer model of an American option
+Every method on this page prices this contract. The number of dates is set once, in
+`AmericanOptionRequest.ExerciseSteps`, and all four pricers read it there. A computer model of an American option
 always works with a finite set of exercise dates, and the number of dates changes the
 price. With daily exercise the same put is worth `6.0887` at spot 100 instead of `6.0823`.
 Comparing models with different dates would mix that gap into the error.
@@ -47,7 +48,7 @@ At spot 100:
 | Method | Price | Error | Time |
 | --- | ---: | ---: | --- |
 | QLNet finite differences | `6.0823` | reference | 0.5 s per spot |
-| Dynamic Chebyshev | `6.0823` | below `0.0001` | 0.3 s to build, then 9 µs per spot |
+| Dynamic Chebyshev | `6.0823` | below `0.0001` | 0.7 s to build, then 14 µs per spot |
 | Longstaff-Schwartz | `6.1415` | `0.0592` (standard error `0.0660`) | 45 ms per price |
 | LSPI | `5.9002` | `-0.1821` (standard error `0.0767`) | 1 s per price |
 
@@ -95,7 +96,7 @@ of waiting, or those of the payoff where exercising is worth more.
 ```csharp
 var model = new DynamicChebyshevAmericanOptionPricer().Build(
     request,
-    new DynamicChebyshevSettings());   // 161 nodes on [40, 250], 73 dates
+    new DynamicChebyshevSettings());   // 201 nodes on [40, 250]
 
 var valueAndGreeks = model.Evaluate(100.0);
 double? boundary = model.ExerciseBoundary;
@@ -120,11 +121,11 @@ Gauss-Legendre rule to each side. The results then settle as nodes are added:
 
 | Nodes | Boundary | Price at 82 | Gamma at 82 | Price at 100 | Gamma at 100 |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| `41` | `81.9334` | `18.00344` | `0.02487` | `6.09563` | `0.02386` |
-| `81` | `81.9501` | `18.00256` | `0.02656` | `6.08267` | `0.02313` |
+| `41` | `81.9337` | `18.00343` | `0.02487` | `6.09563` | `0.02386` |
+| `81` | `81.9501` | `18.00256` | `0.02656` | `6.08268` | `0.02312` |
 | `121` | `81.9708` | `18.00150` | `0.02754` | `6.08233` | `0.02298` |
 | `161` | `81.9715` | `18.00146` | `0.02761` | `6.08230` | `0.02298` |
-| `241` | `81.9715` | `18.00146` | `0.02761` | `6.08230` | `0.02298` |
+| `201` | `81.9715` | `18.00146` | `0.02761` | `6.08230` | `0.02298` |
 
 An earlier version of this example used one 8-point Gauss-Hermite rule across the kink.
 On `[5, 250]`, its Gamma at spot 82 was `0.0257` with 81 nodes and `0.0186` with 321.
@@ -134,6 +135,42 @@ More nodes made it worse.
 next step, so it is smooth through today's boundary and needs no knot there. Putting a
 `ChebyshevSpline` knot at the boundary was tried in that earlier version, and it made the
 nearby Gamma worse.
+
+## Continue the Curve Past the Edge
+
+The interpolant covers spots from 40 to 250, but the next spot can land outside. Far from the
+strike the value of waiting is close to a straight line, so the example extends it there
+along its slope at the edge.
+
+An earlier version, with 161 nodes, held it constant instead. For a call that made exercising look better than
+waiting near the top of the range, and the error spread inward. A call without dividends shows
+it, because exercising early never pays and the exact price is the European one:
+
+| Spot | European call | Dynamic Chebyshev | Held constant |
+| ---: | ---: | ---: | ---: |
+| `40` | `0.00002` | `0.00002` | `0.00221` |
+| `100` | `10.45058` | `10.45058` | `10.45086` |
+| `200` | `104.87772` | `104.87773` | `104.31899` |
+| `250` | `154.87706` | `154.87706` | `150.62469` |
+
+The tests compare this call with the Black-Scholes formula at every 2.5 from 40 to 250. Price
+and Delta are within `0.00002` and Gamma is within `0.0001`. The largest Gamma errors are at the
+two ends of the range, where Gamma itself is below `0.00001`, and more nodes do not reliably
+reduce them. Half a unit inside, the error for this call is about `0.000001`. A put with a zero interest rate
+passes the same test.
+
+**The straight line is an approximation, so choose a range wider than the spots you need.** It is poor
+when the curve still bends at the edge. Compared with a model on `[10, 1000]`, the largest price
+errors are:
+
+| Contract | Spots 40 to 250 | Spots 50 to 200 | Spots 60 to 180 |
+| --- | ---: | ---: | ---: |
+| Call, no dividends | `0.000005` | `0.000002` | `0.000002` |
+| Call, 2% dividends | `0.048` | `0.0032` | `0.0007` |
+| Call, no dividends, 40% volatility | `0.12` | `0.019` | `0.0070` |
+
+With 2% dividends the exercise boundary is at 278, just outside the range. Gamma at exactly
+250 is then wrong by `0.09`. At 249.5 the error is `0.003`.
 
 ## The Exercise Boundary
 
@@ -156,7 +193,8 @@ The table and the node comparison come from `-- --boundary-diagnostics`.
 
 ## Accuracy Across Spots
 
-`-- --case-assessment` compares all three methods with QLNet at ten spots.
+`-- --case-assessment` compares all three methods with QLNet at ten spots. It also prints the
+call check above.
 
 | Spot | QLNet price | Chebyshev price | QLNet Delta | Chebyshev Delta | QLNet Gamma | Chebyshev Gamma |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

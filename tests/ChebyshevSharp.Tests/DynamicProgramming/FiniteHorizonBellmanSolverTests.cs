@@ -35,23 +35,25 @@ public sealed class FiniteHorizonBellmanSolverTests
 
     // With square-root utility each action scales the value by a fixed factor, so the exact
     // answer is factor^3 * sqrt(wealth), using the all-risky factor because it is the largest.
-    [Theory]
-    [InlineData(50.0)]
-    [InlineData(100.0)]
-    [InlineData(200.0)]
-    public void Asset_allocation_matches_the_closed_form(double wealth)
+    // The documentation quotes these accuracies for wealth between 50 and 200.
+    [Fact]
+    public void Asset_allocation_matches_the_closed_form()
     {
-        FiniteHorizonBellmanProblem problem = Example.AssetAllocation();
         double factor = 0.45 * Math.Sqrt(0.90) + 0.55 * Math.Sqrt(1.18);
-        double exact = Math.Pow(factor, 3) * Math.Sqrt(wealth);
 
-        FiniteHorizonBellmanModel model = new FiniteHorizonBellmanSolver().Solve(problem);
-        BellmanEvaluation evaluation = model.Evaluate(wealth);
+        FiniteHorizonBellmanModel model = new FiniteHorizonBellmanSolver().Solve(Example.AssetAllocation());
 
-        Assert.Equal(exact, evaluation.Value, 5e-4);
-        Assert.Equal(0.5 * exact / wealth, evaluation.FirstDerivative, 2e-4);
-        Assert.Equal("risky", evaluation.Action.Name);
         Assert.Equal(3 * 3 * 61, model.BuildEvaluations);
+        for (double wealth = 50.0; wealth <= 200.0; wealth += 0.5)
+        {
+            double exact = Math.Pow(factor, 3) * Math.Sqrt(wealth);
+            BellmanEvaluation evaluation = model.Evaluate(wealth);
+
+            Assert.Equal("risky", evaluation.Action.Name);
+            Assert.Equal(exact, evaluation.Value, 2.5e-4);
+            Assert.Equal(1.0, evaluation.FirstDerivative / (0.5 * exact / wealth), 1.1e-3);
+            Assert.Equal(1.0, evaluation.SecondDerivative / (-0.25 * exact / (wealth * wealth)), 0.06);
+        }
     }
 
     [Theory]

@@ -2,7 +2,6 @@ namespace AmericanOptionDynamicChebyshev;
 
 public sealed record LspiSettings(
     int PathCount = 10_000,
-    int ExerciseSteps = AmericanOptionScenarios.ExerciseSteps,
     int Seed = 12345,
     int MaxPolicyIterations = 12);
 
@@ -12,8 +11,7 @@ public sealed record LspiResult(
     int BoundaryDecisionCount,
     int PolicyIterations,
     int FeatureCount,
-    int PathCount,
-    int ExerciseSteps);
+    int PathCount);
 
 public sealed class LspiAmericanOptionPricer
 {
@@ -24,13 +22,13 @@ public sealed class LspiAmericanOptionPricer
         Validate(request, settings);
 
         double maturityYears = (request.MaturityDate.Date - request.ValuationDate.Date).TotalDays / 365.0;
-        double dt = maturityYears / settings.ExerciseSteps;
+        double dt = maturityYears / request.ExerciseSteps;
         double drift = (request.RiskFreeRate - request.DividendYield - 0.5 * request.Volatility * request.Volatility) * dt;
         double diffusion = request.Volatility * Math.Sqrt(dt);
         double discount = Math.Exp(-request.RiskFreeRate * dt);
 
-        double[,] trainingPaths = SimulatePaths(request.Spot, drift, diffusion, settings.PathCount, settings.ExerciseSteps, settings.Seed);
-        int featureCount = Basis(request, settings, request.Spot, step: 0).Length;
+        double[,] trainingPaths = SimulatePaths(request.Spot, drift, diffusion, settings.PathCount, request.ExerciseSteps, settings.Seed);
+        int featureCount = Basis(request, request.Spot, step: 0).Length;
         double[] weights = new double[featureCount];
         int iterations = 0;
 
@@ -51,9 +49,9 @@ public sealed class LspiAmericanOptionPricer
             drift,
             diffusion,
             settings.PathCount,
-            settings.ExerciseSteps,
+            request.ExerciseSteps,
             settings.Seed + 7_919);
-        double[] presentValues = EvaluatePolicy(request, settings, evaluationPaths, weights, discount);
+        double[] presentValues = EvaluatePolicy(request, evaluationPaths, weights, discount);
         double price = presentValues.Average();
         double variance = presentValues.Sum(value => (value - price) * (value - price))
             / Math.Max(1, settings.PathCount - 1);
@@ -61,11 +59,10 @@ public sealed class LspiAmericanOptionPricer
         return new LspiResult(
             Price: price,
             StandardError: Math.Sqrt(variance / settings.PathCount),
-            BoundaryDecisionCount: CountBoundaryDecisions(request, settings, evaluationPaths, weights),
+            BoundaryDecisionCount: CountBoundaryDecisions(request, evaluationPaths, weights),
             PolicyIterations: iterations,
             FeatureCount: featureCount,
-            PathCount: settings.PathCount,
-            ExerciseSteps: settings.ExerciseSteps);
+            PathCount: settings.PathCount);
     }
 
     private static double[] PolicyEvaluation(
@@ -81,18 +78,18 @@ public sealed class LspiAmericanOptionPricer
 
         for (int path = 0; path < settings.PathCount; path++)
         {
-            for (int step = 0; step < settings.ExerciseSteps; step++)
+            for (int step = 0; step < request.ExerciseSteps; step++)
             {
                 double currentSpot = paths[path, step];
                 double nextSpot = paths[path, step + 1];
-                double[] phi = Basis(request, settings, currentSpot, step);
+                double[] phi = Basis(request, currentSpot, step);
                 double nextPayoff = Payoff(request, nextSpot);
-                double nextContinuation = EvaluateBasis(targetWeights, request, settings, nextSpot, step + 1);
-                bool nextPolicyContinues = step + 1 < settings.ExerciseSteps
+                double nextContinuation = EvaluateBasis(targetWeights, request, nextSpot, step + 1);
+                bool nextPolicyContinues = step + 1 < request.ExerciseSteps
                     && (nextPayoff <= 0.0 || nextContinuation >= nextPayoff);
 
                 double[] continuationPhi = nextPolicyContinues
-                    ? Basis(request, settings, nextSpot, step + 1)
+                    ? Basis(request, nextSpot, step + 1)
                     : new double[phi.Length];
                 double exerciseReward = nextPolicyContinues ? 0.0 : discount * nextPayoff;
 
@@ -113,7 +110,6 @@ public sealed class LspiAmericanOptionPricer
 
     private static double[] EvaluatePolicy(
         AmericanOptionRequest request,
-        LspiSettings settings,
         double[,] paths,
         double[] weights,
         double discount)
@@ -129,7 +125,7 @@ public sealed class LspiAmericanOptionPricer
             {
                 double spot = paths[path, step];
                 double payoff = Payoff(request, spot);
-                double continuation = EvaluateBasis(weights, request, settings, spot, step);
+                double continuation = EvaluateBasis(weights, request, spot, step);
                 if (payoff > 0.0 && payoff > continuation)
                 {
                     presentValues[path] = payoff * Math.Pow(discount, step);
@@ -150,7 +146,6 @@ public sealed class LspiAmericanOptionPricer
 
     private static int CountBoundaryDecisions(
         AmericanOptionRequest request,
-        LspiSettings settings,
         double[,] paths,
         double[] weights)
     {
@@ -163,7 +158,7 @@ public sealed class LspiAmericanOptionPricer
             {
                 double spot = paths[path, step];
                 double payoff = Payoff(request, spot);
-                double continuation = EvaluateBasis(weights, request, settings, spot, step);
+                double continuation = EvaluateBasis(weights, request, spot, step);
                 if (payoff > 0.0 && payoff > continuation)
                 {
                     count++;
@@ -210,15 +205,14 @@ public sealed class LspiAmericanOptionPricer
 
     private static double[] Basis(
         AmericanOptionRequest request,
-        LspiSettings settings,
         double spot,
         int step)
     {
         double x = spot / request.Strike;
         double exp = Math.Exp(-0.5 * x);
-        double remaining = Math.Max(settings.ExerciseSteps - step, 1);
-        double time = step / (double)settings.ExerciseSteps;
-        double normalizedRemaining = remaining / settings.ExerciseSteps;
+        double remaining = Math.Max(request.ExerciseSteps - step, 1);
+        double time = step / (double)request.ExerciseSteps;
+        double normalizedRemaining = remaining / request.ExerciseSteps;
 
         return
         [
@@ -235,11 +229,10 @@ public sealed class LspiAmericanOptionPricer
     private static double EvaluateBasis(
         double[] coefficients,
         AmericanOptionRequest request,
-        LspiSettings settings,
         double spot,
         int step)
     {
-        double[] basis = Basis(request, settings, spot, step);
+        double[] basis = Basis(request, spot, step);
         double value = 0.0;
         for (int i = 0; i < coefficients.Length; i++)
         {
@@ -339,9 +332,9 @@ public sealed class LspiAmericanOptionPricer
             throw new ArgumentOutOfRangeException(nameof(settings), "Path count must be positive.");
         }
 
-        if (settings.ExerciseSteps <= 0)
+        if (request.ExerciseSteps <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(settings), "Exercise steps must be positive.");
+            throw new ArgumentOutOfRangeException(nameof(request), "Exercise steps must be positive.");
         }
 
         if (settings.MaxPolicyIterations <= 0)

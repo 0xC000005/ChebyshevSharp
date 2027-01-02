@@ -169,7 +169,8 @@ The range must cover the states your transitions can reach, not only the states 
 to query. Outside the range, `nextValue` returns the value at the nearest edge. Every
 state beyond that edge then looks equally good. `model.ClampedLookups` counts how often
 this happened while solving. A count above zero is a reason to check the answers, not
-proof that they are wrong.
+proof that they are wrong. The last step is the exception: there `nextValue` is your own
+`TerminalValue`, which is called with the state as it is, and nothing is counted.
 
 The growth example shows how much this matters. From capital 1, the next capital is
 between 0.18 and 0.66. If the range starts at 0.5 instead of 0.05, the solver returns
@@ -179,11 +180,26 @@ Sometimes no range can hold every next state. In the allocation example, wealth 
 top of the range can always grow past it. The cut-off value puts a kink in the value
 function, and a single polynomial spreads that error over the whole range. This is why
 80 lookups fall outside the range above, and why the allocation results are off in the
-fourth decimal, even at wealth 50. Adding nodes helps only slowly.
+fourth decimal, even at wealth 50.
+
+Derivatives suffer more. These are the largest errors for wealth between 50 and 200, against
+the exact \(V(W)=c\sqrt{W}\):
+
+| Nodes | Value | First derivative | Second derivative |
+| ---: | ---: | ---: | ---: |
+| `61` | `0.00025` | `0.11%` | `5.6%` |
+| `121` | `0.00005` | `0.04%` | `5.2%` |
+| `241` | `0.00002` | `0.03%` | `6.8%` |
+
+More nodes improve the value but not the second derivative. Don't use the curvature of this
+model for more than a rough check. The growth example has no lookups outside its range. For
+capital between 1 and 6, its second derivative is within 0.15%.
 
 If you know how the value behaves beyond the range, continue it there inside
 `ActionValue`. In the allocation example, continuing it in proportion to \(\sqrt{W}\)
-makes the same 61 nodes accurate to about `1e-8`. Otherwise, extend the range well beyond
+makes the same 61 nodes accurate to about `2e-8`, and the second derivative to 0.0004%.
+The [American option example](american-option-dynamic-chebyshev.md#continue-the-curve-past-the-edge)
+continues its value in a straight line for the same reason. Otherwise, extend the range well beyond
 the states you query and check that the answers stop changing when you widen it again.
 
 With few steps and outcomes you can also compare with the exact value, as `ExactValue` in

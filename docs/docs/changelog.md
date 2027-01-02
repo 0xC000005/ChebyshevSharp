@@ -14,6 +14,26 @@ phases, parity tags, PyChebyshev, or MoCaX when those details were part of a
 specific release. Current user guidance is organized in the tutorials, concepts,
 how-to guides, and API reference.
 
+## [Unreleased]
+
+### Fixed
+
+- The American option example gave wrong call prices near the top of its spot range. A call
+  without dividends at spot 200 was worth 104.319, less than the 104.877 it must be worth at
+  least, and its Gamma at 250 was 91. The value of waiting now continues in a straight line
+  outside the range, and this call matches the European price from 40 to 250. The published put
+  prices are unchanged.
+- In the same example, the number of exercise dates is set only in
+  `AmericanOptionRequest.ExerciseSteps`. Each method also had its own setting, so a comparison
+  could mix contracts. The quadrature order is no longer a setting, because a low one gave wrong
+  prices: 2.16 instead of 6.08 with order 8. The default is now 201 nodes.
+- The QLNet reference in that example works for small strikes. Its Gamma used a fixed step of 0.5.
+
+### Documentation
+
+- The dynamic-programming page states the range and the error of each output. In the allocation
+  example the second derivative is off by up to 7%, and more nodes do not help.
+
 ## [0.16.0] - 2027-01-01
 
 ### Upgrading
