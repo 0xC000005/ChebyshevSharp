@@ -61,6 +61,10 @@ how-to guides, and API reference.
   as before, but a lambda that only throws, or a plain `null`, may now need a cast to
   `Func<double[], double>`.
   A TT-SVD build now also holds its grid points in memory: 8 bytes per input for each point.
+- **Functions that return several numbers.** `ChebyshevApproximation.BuildOutputs` takes a function
+  that returns a `double[]`, such as one price per strike. It calls the function once per node and
+  returns one ordinary model per number. See
+  [Return several numbers per call](parallel-build.md#return-several-numbers-per-call).
 
 ### Changed
 

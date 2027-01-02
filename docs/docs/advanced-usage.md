@@ -37,7 +37,7 @@ double[] deltas = cheb.EvalBatch(points, new[] { 1, 0, 0 });
 differentiate the grid once and reuse it. That is much faster than your own loop in one dimension and can
 help in two. In three or more dimensions it takes about as long as your own loop.
 
-## Multi-Output Evaluation
+## Several Derivatives at One Point
 
 Compute the function value and multiple derivatives at the same point in a single call using `EvalMulti`. Dense models and splines compute the interpolation weights once for all of them:
 
